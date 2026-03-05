@@ -251,6 +251,15 @@ ipcMain.on("app-get-version", (event) => {
   }
 });
 
+ipcMain.on("app-get-path", (event, name) => {
+  try {
+    event.returnValue = app.getPath(name || "userData");
+  } catch (err) {
+    console.error("[app] get path failed:", err);
+    event.returnValue = "";
+  }
+});
+
 // // 🚀 App Lifecycle
 process.on("unhandledRejection", (reason, promise) => {
   console.warn("⚠️ [Handled] Unhandled Rejection:", reason.message);

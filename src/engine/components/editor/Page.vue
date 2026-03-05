@@ -271,8 +271,7 @@
                   label="New name (A-Z a-z 0-9 and _ only)"
                   :hint="
                     renameOldExt
-                      ? 'Current extension: ' +
-                        renameOldExt
+                      ? 'Current extension: ' + renameOldExt
                       : 'Use letters, digits, and underscore only. Name must be unique.'
                   "
                   persistent-hint
@@ -953,10 +952,7 @@ export default {
       if (!e) return;
       if (!this._isMainWorkspaceEvent(e)) return;
       if (this._mutatorOpen) return;
-      const types = [
-        Blockly.Events.UNDO,
-        Blockly.Events.REDO,
-      ];
+      const types = [Blockly.Events.UNDO, Blockly.Events.REDO];
       if (!types.includes(e.type)) return;
 
       // NOTE: comment cleaned (garbled encoding).
@@ -1577,15 +1573,11 @@ export default {
 
         // NOTE: comment cleaned (garbled encoding).
         if (!this._isSubPath(includeLib, filePath)) {
-          alert(
-            'Please choose a file inside the board include/lib directory.'
-          );
+          alert("Please choose a file inside the board include/lib directory.");
           return;
         }
 
-        const ok = window.confirm(
-          `Delete this file?\n${filePath}`
-        );
+        const ok = window.confirm(`Delete this file?\n${filePath}`);
         if (!ok) return;
 
         // NOTE: comment cleaned (garbled encoding).
@@ -1599,10 +1591,7 @@ export default {
         );
         if (i >= 0) this.closeTab(this.files[i].id, { allowCloseMain: false });
       } catch (e) {
-        alert(
-          "Delete failed:\n" +
-            (e && e.message ? e.message : e)
-        );
+        alert("Delete failed:\n" + (e && e.message ? e.message : e));
       }
     },
     // NOTE: comment cleaned (garbled encoding).
@@ -1622,49 +1611,9 @@ export default {
         forceUserInteraction: !!opts.force, // NOTE: comment cleaned (garbled encoding).
       };
 
-      // NOTE: comment cleaned (garbled encoding).
-      if (ipc && typeof ipc.invoke === "function") {
-        try {
-          const res = await ipc.invoke("kbide:show-open-dialog", options);
-          if (!res) return null;
-          if (typeof res === "string") return res || null;
-          if (Array.isArray(res)) return res[0] || null;
-          if (typeof res === "object")
-            return res.canceled
-              ? null
-              : (res.filePaths && res.filePaths[0]) || null;
-        } catch (_) {
-          /* fallthrough */
-        }
-      }
-
-      // NOTE: comment cleaned (garbled encoding).
-      try {
-        const rd = electron.remote && electron.remote.dialog;
-        if (rd && typeof rd.showOpenDialog === "function") {
-          const win = electron.remote.getCurrentWindow
-            ? electron.remote.getCurrentWindow()
-            : undefined;
-          return await new Promise((resolve) => {
-            try {
-              rd.showOpenDialog(win, options, (filePaths) => {
-                resolve((filePaths && filePaths[0]) || null);
-              });
-            } catch (e) {
-              resolve(null);
-            }
-          });
-        }
-      } catch (_) {
-        /* fallthrough */
-      }
-
-      // NOTE: comment cleaned (garbled encoding).
       if (ipc && typeof ipc.send === "function") {
-        const reqId = `open-${Date.now()}-${Math.random()
-          .toString(36)
-          .slice(2)}`;
-        const replyCh = `kbide:show-open-dialog:result:${reqId}`;
+        const reqId = `open-${Date.now()}-${Math.random().toString(16).slice(2)}`;
+        const replyCh = `open-file-dialog-response:${reqId}`;
         return await new Promise((resolve) => {
           ipc.once(replyCh, (_e, res) => {
             if (!res) return resolve(null);
@@ -1678,7 +1627,7 @@ export default {
               );
             resolve(null);
           });
-          ipc.send("kbide:show-open-dialog", { options, reqId });
+          ipc.send("open-file-dialog", { requestId: reqId, options });
         });
       }
 
@@ -2115,16 +2064,12 @@ export default {
 
     _getUserDataDir() {
       try {
-        // NOTE: comment cleaned (garbled encoding).
-        if (electron.app && electron.app.getPath) {
-          return electron.app.getPath("userData");
-        }
-        if (
-          electron.remote &&
-          electron.remote.app &&
-          electron.remote.app.getPath
-        ) {
-          return electron.remote.app.getPath("userData");
+        const ipc = electron && electron.ipcRenderer;
+        if (ipc && typeof ipc.sendSync === "function") {
+          const userDataPath = ipc.sendSync("app-get-path", "userData");
+          if (userDataPath && typeof userDataPath === "string") {
+            return userDataPath;
+          }
         }
       } catch (_) {}
       // fallback
@@ -2290,10 +2235,7 @@ export default {
             "toolbox_item_select",
           ].includes(el);
           // Ignore high-frequency UI events not related to toolbox/category.
-          if (
-            el &&
-            !isImmediateToolboxUi
-          ) {
+          if (el && !isImmediateToolboxUi) {
             return;
           }
         }
@@ -2470,7 +2412,7 @@ export default {
         const mainIdx = this.files.findIndex((f) => f.isMain);
         if (mainIdx >= 0) {
           const want = window.confirm(
-            'A main.ino already exists. Replace it with this file?\nThe current main.ino content will be overwritten.'
+            "A main.ino already exists. Replace it with this file?\nThe current main.ino content will be overwritten."
           );
           if (!want) {
             return; // NOTE: comment cleaned (garbled encoding).
@@ -3359,9 +3301,7 @@ export default {
     async confirmNewFile() {
       const sanitized = this.sanitizeHeaderName(this.newFileName);
       if (!sanitized) {
-        alert(
-          "Invalid file name. Use A-Z, a-z, 0-9, and underscore only."
-        );
+        alert("Invalid file name. Use A-Z, a-z, 0-9, and underscore only.");
         return;
       }
       // NOTE: comment cleaned (garbled encoding).
@@ -3370,9 +3310,7 @@ export default {
       // NOTE: comment cleaned (garbled encoding).
       const includeLib = this._resolveIncludeDir();
       if (!includeLib) {
-        alert(
-          "Cannot resolve include/lib for the selected board."
-        );
+        alert("Cannot resolve include/lib for the selected board.");
         return;
       }
 
@@ -3421,10 +3359,7 @@ export default {
         // NOTE: comment cleaned (garbled encoding).
         this._snackbar && this._snackbar(`Created ${name} (auto-save)`);
       } catch (e) {
-        alert(
-          "Create file failed:\n" +
-            (e && e.message ? e.message : e)
-        );
+        alert("Create file failed:\n" + (e && e.message ? e.message : e));
       }
     },
 
@@ -3462,9 +3397,7 @@ export default {
 
       const base = this.sanitizeBaseName(this.renameFileName);
       if (!base) {
-        alert(
-          "Invalid new name. Use A-Z, a-z, 0-9, and underscore only."
-        );
+        alert("Invalid new name. Use A-Z, a-z, 0-9, and underscore only.");
         return;
       }
 
@@ -3612,10 +3545,7 @@ export default {
           this._trackSave(path.extname(f.filePath));
           this._syncHeaderTabsIntoBoardInclude();
         } catch (e) {
-          alert(
-            "Save failed:\n" +
-              (e && e.message ? e.message : e)
-          );
+          alert("Save failed:\n" + (e && e.message ? e.message : e));
         }
         return;
       }
@@ -3697,10 +3627,7 @@ export default {
         this._trackSave(path.extname(filePath));
         this._syncHeaderTabsIntoBoardInclude();
       } catch (e) {
-        alert(
-          "Save As failed:\n" +
-            (e && e.message ? e.message : e)
-        );
+        alert("Save As failed:\n" + (e && e.message ? e.message : e));
       }
       if (
         (f.isMain || (f.name && f.name.toLowerCase() === "main.ino")) &&
@@ -3725,47 +3652,9 @@ export default {
         forceUserInteraction: !!opts.force,
       };
 
-      // NOTE: comment cleaned (garbled encoding).
-      if (ipc && typeof ipc.invoke === "function") {
-        try {
-          const res = await ipc.invoke("kbide:show-save-dialog", options);
-          if (!res) return null;
-          if (typeof res === "string") return res || null;
-          if (typeof res === "object")
-            return res.canceled ? null : res.filePath || null;
-          return null;
-        } catch (_) {
-          /* fallthrough */
-        }
-      }
-
-      // NOTE: comment cleaned (garbled encoding).
-      try {
-        const rd = electron.remote && electron.remote.dialog;
-        if (rd && typeof rd.showSaveDialog === "function") {
-          const win = electron.remote.getCurrentWindow
-            ? electron.remote.getCurrentWindow()
-            : undefined;
-          return await new Promise((resolve) => {
-            try {
-              rd.showSaveDialog(win, options, (filePath) => {
-                resolve(filePath || null);
-              });
-            } catch (e) {
-              resolve(null);
-            }
-          });
-        }
-      } catch (_) {
-        /* fallthrough */
-      }
-
-      // NOTE: comment cleaned (garbled encoding).
       if (ipc && typeof ipc.send === "function") {
-        const reqId = `save-${Date.now()}-${Math.random()
-          .toString(36)
-          .slice(2)}`;
-        const replyCh = `kbide:show-save-dialog:result:${reqId}`;
+        const reqId = `save-${Date.now()}-${Math.random().toString(16).slice(2)}`;
+        const replyCh = `save-file-dialog-response:${reqId}`;
         return await new Promise((resolve) => {
           ipc.once(replyCh, (_e, res) => {
             if (!res) return resolve(null);
@@ -3774,7 +3663,7 @@ export default {
               return resolve(res.canceled ? null : res.filePath || null);
             resolve(null);
           });
-          ipc.send("kbide:show-save-dialog", { options, reqId });
+          ipc.send("save-file-dialog", { requestId: reqId, options });
         });
       }
 
@@ -4258,14 +4147,15 @@ export default {
       while (stack.length) {
         const b = stack.pop();
         const parent = b && b.getParent ? b.getParent() : null;
-        const thisAutoDisabled =
-          !!(b && (b.data === "auto-disabled" || (b.disabled && b.data)));
-        const parentAutoDisabled =
-          !!(
-            parent &&
-            (parent.data === "auto-disabled" ||
-              (parent.disabled && parent.data === "auto-disabled"))
-          );
+        const thisAutoDisabled = !!(
+          b &&
+          (b.data === "auto-disabled" || (b.disabled && b.data))
+        );
+        const parentAutoDisabled = !!(
+          parent &&
+          (parent.data === "auto-disabled" ||
+            (parent.disabled && parent.data === "auto-disabled"))
+        );
         const skipShadowFix = thisAutoDisabled || parentAutoDisabled;
 
         (b.inputList || []).forEach((inp) => {
