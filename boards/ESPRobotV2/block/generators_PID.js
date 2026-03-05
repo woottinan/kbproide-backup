@@ -223,7 +223,7 @@ Blockly.JavaScript['PID_setSensitive_B'] = function(block) {
   var value_Sensitive = Blockly.JavaScript.valueToCode(block, 'Sensitive', Blockly.JavaScript.ORDER_ATOMIC) || '0';
   var code = '';
   //code += 'PID_NumPin = ' + value_numSensor+';\t';
-  code += 'Black_sensitive('+value_Sensitive+');\n';
+  code += 'Black_sensitive = ' + value_Sensitive + ';\n';
   return code;
 };
 

@@ -54,6 +54,7 @@ module.exports = {
               //       xml: `<sep gap="25"></sep><label text="ใช้งาน IMU รุ่นใหม่ " web-class="main-content"></label>`
               //   },
                 'IMU_begin',
+                'IMU_resetTo180',
                 {xml:
                       `<block type="IMU_set_dataFor_turnDirection">
                             <value name="S0">
@@ -245,7 +246,34 @@ module.exports = {
               },
               'read_Encoder',
               'reset_Encoder',
-                
+
+              //เพิ่มใหม่ 10/10/2025
+             {
+  xml:
+    `<block type="spin_until_sensor_black">
+        <field name="DIR">LEFT</field>
+        <field name="SENSOR_IDX">1</field>
+
+        <value name="SPEED">
+          <shadow type="math_number"><field name="NUM">30</field></shadow>
+        </value>
+        <value name="PRE_TURN_MS">
+          <shadow type="math_number"><field name="NUM">200</field></shadow>
+        </value>
+        <value name="TIMEOUT_MS">
+          <shadow type="math_number"><field name="NUM">300</field></shadow>
+        </value>
+     </block>`
+},
+ {
+                    xml:
+                        `<block type="move_Go_Straight_Fix_LoopOnly">
+      <value name="S1"><shadow type="math_number"><field name="NUM">50</field></shadow></value>
+      <value name="S3"><shadow type="math_number"><field name="NUM">1</field></shadow></value>
+      <value name="S4"><shadow type="math_number"><field name="NUM">0</field></shadow></value>
+      <value name="S5"><shadow type="math_number"><field name="NUM">0.5</field></shadow></value>
+    </block>`
+                },
             ]
         },
          {
@@ -366,7 +394,7 @@ module.exports = {
                     </block>`
                 },
                 {xml:`<block type="Move_To_partB">
-                            <value name="S0"><shadow type="math_number"><field name="NUM">3650</field></shadow></value>
+                            <value name="S0"><shadow type="math_number"><field name="NUM">3800</field></shadow></value>
                     </block>`
                 },
                 
@@ -722,8 +750,7 @@ module.exports = {
                         </value>
                     </block>`
                 },
-                
-                
+
 
                 ]
         },
@@ -735,7 +762,7 @@ module.exports = {
             //icon: "/static/icons/icons8_workflow_128px.png",
             icon: `file:///${dirIcon}/static/PID.png`,
             blocks : [
-               
+              
               {
                 xml: `<sep gap="25"></sep><label text="1.ตั้งค่าการเชื่อมต่อเซ็นเซอร์ เริ่มจากซ้ายไปขวา" web-class="headline"></label>`
               },
@@ -869,6 +896,16 @@ module.exports = {
                             
                         </block>`
               },
+              {xml:
+                      `<block type="set_offset_setpoint">
+                            <value name="speed">
+                                <shadow type="math_number">
+                                    <field name="NUM">0</field>
+                                </shadow>
+                            </value>
+                            
+                        </block>`
+              },
 
 	          {
 	              xml:
@@ -924,6 +961,44 @@ module.exports = {
               'PID_readSumSensor',
               "PID_readLine",
               'Read_number_of_sum',
+              
+              //เพิ่มใหม่ 9/10/2025
+              {
+  xml:
+    `<block type="move_PID_Encoder_Advanced">
+        <field name="DO_STOP">TRUE</field>
+
+        <value name="SPEED">
+          <shadow type="math_number">
+            <field name="NUM">30</field>
+          </shadow>
+        </value>
+
+        <value name="KP">
+          <shadow type="math_number">
+            <field name="NUM">0.2</field>
+          </shadow>
+        </value>
+
+        <value name="KD">
+          <shadow type="math_number">
+            <field name="NUM">0</field>
+          </shadow>
+        </value>
+
+        <value name="PULSE">
+          <shadow type="math_number">
+            <field name="NUM">1000</field>
+          </shadow>
+        </value>
+
+        <value name="STOP_DELAY">
+          <shadow type="math_number">
+            <field name="NUM">0</field>
+          </shadow>
+        </value>
+     </block>`
+},
 
                 ]
         },
@@ -1081,6 +1156,14 @@ module.exports = {
             color : '230',
             icon : '/static/icons/calculator.png',
             blocks : [
+                {
+                    xml: `
+  <block type="kb_abs">
+    <value name="X">
+      <shadow type="math_number"><field name="NUM">-5</field></shadow>
+    </value>
+  </block>
+`},
                 'math_number',
                 {
                     xml : 

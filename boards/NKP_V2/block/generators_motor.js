@@ -140,6 +140,13 @@ Blockly.JavaScript['NKP_motor_stop'] = function(block) {
   return code;
 };
 
+
+
+Blockly.JavaScript['NKP_motor_stop_delay'] = function(block) {
+  var value_delay = Blockly.JavaScript.valueToCode(block, 'delay', Blockly.JavaScript.ORDER_ATOMIC) || '0';
+  var code = 'aot(' + value_delay + ');\n';
+  return code;
+};
 Blockly.JavaScript['NKP_motor_stop_ch'] = function(block) {
   var dropdown_ch = block.getFieldValue('ch');
   var code = 'motor('+dropdown_ch+',0);';

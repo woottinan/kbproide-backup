@@ -65,10 +65,7 @@ module.exports = function(Blockly) {
     return out;   // The function returns the product of p1 and p2
   }
 
-  Blockly.JavaScript['Read_ADC_ALL'] = function(block) {  
-  var code = 'ReadADCAll();';  
-  return code;
-};
+
 
   Blockly.JavaScript["tft_display_fillScreen"] = function(block) {
     let color = block.getFieldValue("COLOR");

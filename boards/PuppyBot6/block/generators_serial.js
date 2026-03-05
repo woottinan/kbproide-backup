@@ -36,4 +36,29 @@ Blockly.JavaScript['serial_read_until'] = function(block) {
   return [code, Blockly.JavaScript.ORDER_ATOMIC];
 };
 
+
+Blockly.JavaScript['EditTextCode'] = function(block) {
+  //var value_text = Blockly.JavaScript.valueToCode(block, 'Text', Blockly.JavaScript.ORDER_ATOMIC);
+  var value_text = Blockly.JavaScript.valueToCode(block, 'Text', Blockly.JavaScript.ORDER_ATOMIC) || '0';
+  var code = '';
+  code += ''+value_text+'\n';
+  code = code.substring(8,code.length - 3);
+  return code;
+};
+Blockly.JavaScript['EditTextCode_INPUT'] = function(block) {
+  //var value_text = Blockly.JavaScript.valueToCode(block, 'Text', Blockly.JavaScript.ORDER_ATOMIC);
+  var value_text = Blockly.JavaScript.valueToCode(block, 'Text', Blockly.JavaScript.ORDER_ATOMIC) || '0';
+  var code = '';
+  code += ''+value_text+'\n';
+  code = code.substring(8,code.length - 3);
+  return [code, Blockly.JavaScript.ORDER_ATOMIC];
+};
+
+Blockly.JavaScript['BlockComment'] = function(block) {
+  //var value_text = Blockly.JavaScript.valueToCode(block, 'Text', Blockly.JavaScript.ORDER_ATOMIC);
+  var value_text = Blockly.JavaScript.valueToCode(block, 'Text', Blockly.JavaScript.ORDER_ATOMIC) || '0';
+  var code = '';
+  return code;
+};
+
 }

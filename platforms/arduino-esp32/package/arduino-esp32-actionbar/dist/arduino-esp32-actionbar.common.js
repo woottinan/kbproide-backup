@@ -6507,7 +6507,7 @@ function VTooltip_defineProperty(obj, key, value) { if (key in obj) { Object.def
     }
 });
 //# sourceMappingURL=VTooltip.js.map
-// CONCATENATED MODULE: ./node_modules/cache-loader/dist/cjs.js?{"cacheDirectory":"node_modules/.cache/vue-loader","cacheIdentifier":"598bf99c-vue-loader-template"}!./node_modules/vuetify-loader/lib/loader.js??ref--4!./node_modules/cache-loader/dist/cjs.js??ref--12-0!./node_modules/babel-loader/lib!./node_modules/vue-loader/lib/loaders/templateLoader.js??ref--7!./node_modules/cache-loader/dist/cjs.js??ref--0-0!./node_modules/vue-loader/lib??vue-loader-options!./src/actionbar/ActionbarBuild.vue?vue&type=template&id=3881d296
+// CONCATENATED MODULE: ./node_modules/cache-loader/dist/cjs.js?{"cacheDirectory":"node_modules/.cache/vue-loader","cacheIdentifier":"0eb0d748-vue-loader-template"}!./node_modules/vuetify-loader/lib/loader.js??ref--4!./node_modules/cache-loader/dist/cjs.js??ref--12-0!./node_modules/babel-loader/lib!./node_modules/vue-loader/lib/loaders/templateLoader.js??ref--7!./node_modules/cache-loader/dist/cjs.js??ref--0-0!./node_modules/vue-loader/lib??vue-loader-options!./src/actionbar/ActionbarBuild.vue?vue&type=template&id=cf1f01d2
 
 
 
@@ -6527,7 +6527,7 @@ function VTooltip_defineProperty(obj, key, value) { if (key in obj) { Object.def
 
 
 
-var ActionbarBuildvue_type_template_id_3881d296_render = function render() {
+var ActionbarBuildvue_type_template_id_cf1f01d2_render = function render() {
   var _vm = this,
     _c = _vm._self._c;
   return _c('div', [_c(VTooltip, {
@@ -6662,10 +6662,10 @@ var ActionbarBuildvue_type_template_id_3881d296_render = function render() {
 };
 var staticRenderFns = [];
 
-// CONCATENATED MODULE: ./src/actionbar/ActionbarBuild.vue?vue&type=template&id=3881d296
+// CONCATENATED MODULE: ./src/actionbar/ActionbarBuild.vue?vue&type=template&id=cf1f01d2
 
-// EXTERNAL MODULE: ./node_modules/core-js/modules/es6.regexp.replace.js
-var es6_regexp_replace = __webpack_require__("a481");
+// EXTERNAL MODULE: ./node_modules/core-js/modules/es6.regexp.split.js
+var es6_regexp_split = __webpack_require__("28a5");
 
 // CONCATENATED MODULE: ./node_modules/cache-loader/dist/cjs.js??ref--12-0!./node_modules/thread-loader/dist/cjs.js!./node_modules/babel-loader/lib!./node_modules/cache-loader/dist/cjs.js??ref--0-0!./node_modules/vue-loader/lib??vue-loader-options!./src/actionbar/ActionbarBuild.vue?vue&type=script&lang=js
 
@@ -6702,61 +6702,88 @@ var boardName = "";
   mounted: function mounted() {},
   beforeDestroy: function beforeDestroy() {},
   methods: {
+    _translateCompileErrorThai: function _translateCompileErrorThai(errors) {
+      var raw = Array.isArray(errors) ? errors.filter(Boolean).map(function (e) {
+        return typeof e === "string" ? e : e && (e.stderr || e.message || e.error) ? e.stderr || e.message || e.error : String(e);
+      }).join("\n") : typeof errors === "string" ? errors : errors && (errors.stderr || errors.message || errors.error) ? errors.stderr || errors.message || errors.error : String(errors || "");
+      var full = raw.trim();
+      var generic = "\u0E04\u0E2D\u0E21\u0E44\u0E1E\u0E25\u0E4C\u0E44\u0E21\u0E48\u0E1C\u0E48\u0E32\u0E19: \u0E42\u0E04\u0E49\u0E14\u0E1C\u0E34\u0E14\u0E2B\u0E23\u0E37\u0E2D\u0E40\u0E02\u0E35\u0E22\u0E19\u0E42\u0E04\u0E49\u0E14\u0E44\u0E21\u0E48\u0E04\u0E23\u0E1A";
+      var noBoardMsg = "\u0E44\u0E21\u0E48\u0E1E\u0E1A\u0E1A\u0E2D\u0E23\u0E4C\u0E14: \u0E44\u0E21\u0E48\u0E44\u0E14\u0E49\u0E40\u0E2A\u0E35\u0E22\u0E1A\u0E2A\u0E32\u0E22\u0E2D\u0E31\u0E1B\u0E42\u0E2B\u0E25\u0E14";
+      if (!full) return generic;
+      if (/Failed to connect to Espressif device|No serial data received|could not open port|access is denied|permission denied|Cannot find COMPORT|PortNotOpenError|serial\.serialutil/i.test(full)) {
+        return noBoardMsg;
+      }
+      return generic;
+    },
+    getRealComPort: function getRealComPort() {
+      var rawPort = G.board.package["arduino-esp32-actionbar"].comport;
+      if (!rawPort || typeof rawPort !== "string") return "";
+      return rawPort.split(" ")[0];
+    },
     run: function run() {
       var _this = this;
       //find port and mac
+      var SKIP_UPLOAD = {
+        skip: true
+      };
+      var noBoardMsg = "\u0E44\u0E21\u0E48\u0E1E\u0E1A\u0E1A\u0E2D\u0E23\u0E4C\u0E14: \u0E44\u0E21\u0E48\u0E44\u0E14\u0E49\u0E40\u0E2A\u0E35\u0E22\u0E1A\u0E2A\u0E32\u0E22\u0E2D\u0E31\u0E1B\u0E42\u0E2B\u0E25\u0E14";
       G.$emit("compile-begin"); //<<<<< fire event
       console.log("---> step 1 <---");
-      comport = G.board.package["arduino-esp32-actionbar"].comport;
-      baudrate = G.board.package["arduino-esp32-actionbar"].baudrate;
-      this.stepResult["1"].msg = "Finding board using ".concat(comport);
-      if (!comport) {
-        console.log("------ process error ------");
-        this.stepResult["1"].msg = "Cannot find COMPORT : ".concat(comport);
-        this.stepResult["1"].result = false;
-        this.failed = true;
-        return;
-      }
-      boardCompiler.readMac({
-        portName: comport,
-        baudrate: baudrate
-      }).then(function (boardMac) {
-        _this.stepResult["1"].msg += " MAC ".concat(boardMac.mac);
-        mac = boardMac.mac;
-        boardName = mac.replace(/:/g, "-");
-        console.log("[STEP 1] got it boardName = ".concat(boardName, " mac = ").concat(mac));
-        _this.compileStep = 2;
-        console.log("---> step 2 <---");
-        _this.stepResult["2"].msg = "Compile board ... ";
-        //setInterval(() => {
-        //console.log("running..");
-        //this.stepResult["2"].msg += ".";
-        //}, 100);
-        //------ just update it prevent unupdated data -------//
-        G.editor.rawCode = G.editor.Blockly.JavaScript.workspaceToCode(G.editor.workspace);
-        var xml = G.editor.Blockly.Xml.domToText(G.editor.Blockly.Xml.workspaceToDom(G.editor.Blockly.mainWorkspace));
-        G.editor.blockCode = xml;
-        //----------------------------------------------------//
-        var rawCode = G.editor.mode >= 3 ? G.editor.sourceCode : G.editor.rawCode;
-        var isSourceCode = G.editor.mode >= 3 ? true : false;
-        var config = {
-          board_mac_addr: mac,
-          isSourceCode: isSourceCode
-        };
-        var compileCb = function compileCb(status) {
-          console.log("compileCb called.");
-          _this.stepResult["2"].msg = status;
-        };
-        return boardCompiler.compile(rawCode, boardName, config, compileCb);
-      }).then(function () {
+      this.compileStep = 1;
+      this.failed = false;
+      this.stepResult["1"].result = true;
+      this.stepResult["2"].result = true;
+      this.stepResult["3"].result = true;
+      this.stepResult["1"].msg = "check";
+      this.stepResult["2"].msg = "";
+      this.stepResult["3"].msg = "";
+      this.compileStep = 2;
+      console.log("---> step 2 <---");
+      this.stepResult["2"].msg = "Compile board ... ";
+      //------ just update it prevent unupdated data -------//
+      G.editor.rawCode = G.editor.Blockly.JavaScript.workspaceToCode(G.editor.workspace);
+      var xml = G.editor.Blockly.Xml.domToText(G.editor.Blockly.Xml.workspaceToDom(G.editor.Blockly.mainWorkspace));
+      G.editor.blockCode = xml;
+      //----------------------------------------------------//
+      var rawCode = G.editor.mode >= 3 ? G.editor.sourceCode : G.editor.rawCode;
+      var isSourceCode = G.editor.mode >= 3 ? true : false;
+      boardName = "ff-ff-ff-ff-ff-ff";
+      var compileConfig = {
+        board_mac_addr: "ff:ff:ff:ff:ff:ff",
+        isSourceCode: isSourceCode
+      };
+      var compileCb = function compileCb(status) {
+        // Keep full compile details in console only.
+        console.log("[compile] ".concat(status));
+      };
+      boardCompiler.compile(rawCode, boardName, compileConfig, compileCb).then(function () {
         G.$emit("compile-success"); //<<<<< fire event
         _this.stepResult["2"].msg = "Compile done!";
         _this.compileStep = 3;
-        _this.stepResult["3"].msg = "Uploading ... ";
         console.log("---> step 3 <---");
+        comport = _this.getRealComPort();
+        baudrate = G.board.package["arduino-esp32-actionbar"].baudrate;
+        _this.stepResult["3"].msg = "Finding board using ".concat(comport || "-");
+        if (!comport) {
+          _this.stepResult["3"].msg = noBoardMsg;
+          _this.stepResult["3"].result = false;
+          _this.failed = true;
+          return SKIP_UPLOAD;
+        }
+        return boardCompiler.readMac({
+          portName: comport,
+          baudrate: baudrate
+        });
+      }).then(function (boardMac) {
+        if (boardMac === SKIP_UPLOAD) return SKIP_UPLOAD;
+        _this.stepResult["3"].msg += " MAC ".concat(boardMac.mac);
+        mac = boardMac.mac;
+        console.log("[STEP 3] got it boardName = ".concat(boardName, " mac = ").concat(mac));
+        _this.stepResult["3"].msg = "Uploading ... ";
         G.$emit("upload-begin"); //<<<<< fire event
         return boardCompiler.flash(comport, baudrate);
-      }).then(function () {
+      }).then(function (uploadResult) {
+        if (uploadResult === SKIP_UPLOAD) return;
         _this.stepResult["3"].msg = "Upload success";
         _this.compileStep = 4;
         G.$emit("upload-success"); //<<<<< fire event
@@ -6768,18 +6795,26 @@ var boardName = "";
           console.error("errors:", errors);
           G.$emit("compile-error", errors); //<<<<< fire event
           if (_this.compileStep === 1) {
-            _this.stepResult["1"].msg = "Cannot find KidBright : " + err;
+            _this.stepResult["1"].msg = noBoardMsg;
             _this.stepResult["1"].result = false;
           } else if (_this.compileStep === 2) {
-            _this.stepResult["2"].msg = "".concat(errors.join("\n"));
+            _this.stepResult["2"].msg = _this._translateCompileErrorThai(errors);
             _this.stepResult["2"].result = false;
           } else if (_this.compileStep === 3) {
-            _this.stepResult["3"].msg = "Cannot upload program : " + err;
+            _this.stepResult["3"].msg = _this._translateCompileErrorThai([errors, err]);
             _this.stepResult["3"].result = false;
           }
         }).catch(function (e) {
-          _this.stepResult["1"].msg = "".concat(err);
-          _this.stepResult["1"].result = false;
+          if (_this.compileStep === 1) {
+            _this.stepResult["1"].msg = noBoardMsg;
+            _this.stepResult["1"].result = false;
+          } else if (_this.compileStep === 2) {
+            _this.stepResult["2"].msg = _this._translateCompileErrorThai([err]);
+            _this.stepResult["2"].result = false;
+          } else if (_this.compileStep === 3) {
+            _this.stepResult["3"].msg = _this._translateCompileErrorThai([err]);
+            _this.stepResult["3"].result = false;
+          }
           _this.failed = true;
         });
       });
@@ -6909,7 +6944,7 @@ function normalizeComponent(
 
 var component = normalizeComponent(
   actionbar_ActionbarBuildvue_type_script_lang_js,
-  ActionbarBuildvue_type_template_id_3881d296_render,
+  ActionbarBuildvue_type_template_id_cf1f01d2_render,
   staticRenderFns,
   false,
   null,
@@ -6919,7 +6954,7 @@ var component = normalizeComponent(
 )
 
 /* harmony default export */ var ActionbarBuild = (component.exports);
-// CONCATENATED MODULE: ./node_modules/cache-loader/dist/cjs.js?{"cacheDirectory":"node_modules/.cache/vue-loader","cacheIdentifier":"598bf99c-vue-loader-template"}!./node_modules/vuetify-loader/lib/loader.js??ref--4!./node_modules/cache-loader/dist/cjs.js??ref--12-0!./node_modules/babel-loader/lib!./node_modules/vue-loader/lib/loaders/templateLoader.js??ref--7!./node_modules/cache-loader/dist/cjs.js??ref--0-0!./node_modules/vue-loader/lib??vue-loader-options!./src/actionbar/ActionbarJustCompile.vue?vue&type=template&id=3adacbb6
+// CONCATENATED MODULE: ./node_modules/cache-loader/dist/cjs.js?{"cacheDirectory":"node_modules/.cache/vue-loader","cacheIdentifier":"0eb0d748-vue-loader-template"}!./node_modules/vuetify-loader/lib/loader.js??ref--4!./node_modules/cache-loader/dist/cjs.js??ref--12-0!./node_modules/babel-loader/lib!./node_modules/vue-loader/lib/loaders/templateLoader.js??ref--7!./node_modules/cache-loader/dist/cjs.js??ref--0-0!./node_modules/vue-loader/lib??vue-loader-options!./src/actionbar/ActionbarJustCompile.vue?vue&type=template&id=34ea41d8
 
 
 
@@ -6938,7 +6973,7 @@ var component = normalizeComponent(
 
 
 
-var ActionbarJustCompilevue_type_template_id_3adacbb6_render = function render() {
+var ActionbarJustCompilevue_type_template_id_34ea41d8_render = function render() {
   var _vm = this,
     _c = _vm._self._c;
   return _c('div', [_c(VTooltip, {
@@ -7062,15 +7097,15 @@ var ActionbarJustCompilevue_type_template_id_3adacbb6_render = function render()
     }
   }, [_vm._v("Close\n        ")])], 1)], 1)], 1)], 1);
 };
-var ActionbarJustCompilevue_type_template_id_3adacbb6_staticRenderFns = [];
+var ActionbarJustCompilevue_type_template_id_34ea41d8_staticRenderFns = [];
 
-// CONCATENATED MODULE: ./src/actionbar/ActionbarJustCompile.vue?vue&type=template&id=3adacbb6
+// CONCATENATED MODULE: ./src/actionbar/ActionbarJustCompile.vue?vue&type=template&id=34ea41d8
+
+// EXTERNAL MODULE: ./node_modules/core-js/modules/es6.regexp.replace.js
+var es6_regexp_replace = __webpack_require__("a481");
 
 // EXTERNAL MODULE: ./node_modules/core-js/modules/es6.promise.js
 var es6_promise = __webpack_require__("551c");
-
-// EXTERNAL MODULE: ./node_modules/core-js/modules/es6.regexp.split.js
-var es6_regexp_split = __webpack_require__("28a5");
 
 // CONCATENATED MODULE: ./node_modules/cache-loader/dist/cjs.js??ref--12-0!./node_modules/thread-loader/dist/cjs.js!./node_modules/babel-loader/lib!./node_modules/cache-loader/dist/cjs.js??ref--0-0!./node_modules/vue-loader/lib??vue-loader-options!./src/actionbar/ActionbarJustCompile.vue?vue&type=script&lang=js
 
@@ -7110,9 +7145,20 @@ var ActionbarJustCompilevue_type_script_lang_js_boardName = "";
     updateCompileStep: function updateCompileStep(step) {
       this.compileStep = step;
     },
+    _translateCompileErrorThai: function _translateCompileErrorThai(errors) {
+      var raw = Array.isArray(errors) ? errors.filter(Boolean).map(function (e) {
+        return typeof e === "string" ? e : e && (e.stderr || e.message || e.error) ? e.stderr || e.message || e.error : String(e);
+      }).join("\n") : typeof errors === "string" ? errors : errors && (errors.stderr || errors.message || errors.error) ? errors.stderr || errors.message || errors.error : String(errors || "");
+      var full = raw.trim();
+      var generic = "\u0E04\u0E2D\u0E21\u0E44\u0E1E\u0E25\u0E4C\u0E44\u0E21\u0E48\u0E1C\u0E48\u0E32\u0E19: \u0E42\u0E04\u0E49\u0E14\u0E1C\u0E34\u0E14\u0E2B\u0E23\u0E37\u0E2D\u0E40\u0E02\u0E35\u0E22\u0E19\u0E42\u0E04\u0E49\u0E14\u0E44\u0E21\u0E48\u0E04\u0E23\u0E1A";
+      if (!full) return generic;
+      // Just compile should always report compile-oriented feedback.
+      return generic;
+    },
     getRealComPort: function getRealComPort() {
       var rawPort = ActionbarJustCompilevue_type_script_lang_js_G.board.package["arduino-esp32-actionbar"].comport;
-      return rawPort.split(" ")[0]; // ตัด (CH340) ออก
+      if (!rawPort || typeof rawPort !== "string") return "";
+      return rawPort.split(" ")[0];
     },
     run: function run() {
       var _this = this;
@@ -7124,7 +7170,8 @@ var ActionbarJustCompilevue_type_script_lang_js_boardName = "";
       this.stepResult["3"].result = true;
       this.failed = false;
       console.log("---> step 1 <---");
-      this.stepResult["1"].msg = "Compiling..";
+      this.stepResult["1"].msg = "Finding board ...";
+      var realComPort = this.getRealComPort();
       var p = new Promise(function (resolve, reject) {
         resolve({
           mac: "ff:ff:ff:ff:ff:ff"
@@ -7133,6 +7180,7 @@ var ActionbarJustCompilevue_type_script_lang_js_boardName = "";
       p.then(function (boardMac) {
         ActionbarJustCompilevue_type_script_lang_js_mac = boardMac.mac;
         ActionbarJustCompilevue_type_script_lang_js_boardName = ActionbarJustCompilevue_type_script_lang_js_mac.replace(/:/g, "-");
+        _this.stepResult["1"].msg = realComPort ? "Found ".concat(realComPort) : "check";
         _this.updateCompileStep(2);
         console.log("---> step 2 <---");
         _this.stepResult["2"].msg = "Compile board ... ";
@@ -7146,14 +7194,13 @@ var ActionbarJustCompilevue_type_script_lang_js_boardName = "";
         var config = {
           board_mac_addr: ActionbarJustCompilevue_type_script_lang_js_mac,
           isSourceCode: isSourceCode,
-          comport: _this.getRealComPort() //ใส่ comport ลงใน config ตอน compile
+          comport: realComPort
         };
         //console.log(`calling boardCompiler.. from ActionbarJustCompile.`);
         return ActionbarJustCompilevue_type_script_lang_js_boardCompiler.compile(rawCode, ActionbarJustCompilevue_type_script_lang_js_boardName, config, function (status) {
           _this.updateCompileStep(2);
-          if (!_this.failed) {
-            _this.stepResult["2"].msg = status;
-          }
+          // Keep full compile details in console only.
+          console.log("[compile] ".concat(status));
         });
       }).then(function () {
         _this.updateCompileStep(3);
@@ -7167,17 +7214,29 @@ var ActionbarJustCompilevue_type_script_lang_js_boardName = "";
           ActionbarJustCompilevue_type_script_lang_js_G.$emit("compile-error", errors); //<<<<< fire event
           _this.failed = true;
           if (_this.compileStep == 1) {
-            _this.stepResult["1"].msg = "";
-            _this.stepResult["1"].result = false;
+            _this.updateCompileStep(2);
+            _this.stepResult["2"].msg = _this._translateCompileErrorThai(errors);
+            _this.stepResult["2"].result = false;
           } else if (_this.compileStep == 2) {
-            _this.stepResult["2"].msg = "".concat(errors.join("\n"));
+            _this.stepResult["2"].msg = _this._translateCompileErrorThai(errors);
             _this.stepResult["2"].result = false;
           } else if (_this.compileStep == 3) {
-            _this.stepResult["3"].msg = "Cannot upload program : " + err;
+            _this.stepResult["3"].msg = _this._translateCompileErrorThai([errors, err]);
             _this.stepResult["3"].result = false;
           }
         }).catch(function (errors) {
           console.log("errors", errors, err);
+          if (_this.compileStep == 1) {
+            _this.updateCompileStep(2);
+            _this.stepResult["2"].msg = _this._translateCompileErrorThai([err]);
+            _this.stepResult["2"].result = false;
+          } else if (_this.compileStep == 2) {
+            _this.stepResult["2"].msg = _this._translateCompileErrorThai([err]);
+            _this.stepResult["2"].result = false;
+          } else if (_this.compileStep == 3) {
+            _this.stepResult["3"].msg = _this._translateCompileErrorThai([err]);
+            _this.stepResult["3"].result = false;
+          }
           _this.failed = true;
         });
         _this.failed = true;
@@ -7205,8 +7264,8 @@ var ActionbarJustCompilevue_type_script_lang_js_boardName = "";
 
 var ActionbarJustCompile_component = normalizeComponent(
   actionbar_ActionbarJustCompilevue_type_script_lang_js,
-  ActionbarJustCompilevue_type_template_id_3adacbb6_render,
-  ActionbarJustCompilevue_type_template_id_3adacbb6_staticRenderFns,
+  ActionbarJustCompilevue_type_template_id_34ea41d8_render,
+  ActionbarJustCompilevue_type_template_id_34ea41d8_staticRenderFns,
   false,
   null,
   null,
@@ -11288,7 +11347,7 @@ var VAutocomplete_defaultMenuProps = VAutocomplete_extends({}, defaultMenuProps,
     }
 });
 //# sourceMappingURL=VCombobox.js.map
-// CONCATENATED MODULE: ./node_modules/cache-loader/dist/cjs.js?{"cacheDirectory":"node_modules/.cache/vue-loader","cacheIdentifier":"598bf99c-vue-loader-template"}!./node_modules/vuetify-loader/lib/loader.js??ref--4!./node_modules/cache-loader/dist/cjs.js??ref--12-0!./node_modules/babel-loader/lib!./node_modules/vue-loader/lib/loaders/templateLoader.js??ref--7!./node_modules/cache-loader/dist/cjs.js??ref--0-0!./node_modules/vue-loader/lib??vue-loader-options!./src/actionbar/ActionbarSetting.vue?vue&type=template&id=17a837ca
+// CONCATENATED MODULE: ./node_modules/cache-loader/dist/cjs.js?{"cacheDirectory":"node_modules/.cache/vue-loader","cacheIdentifier":"0eb0d748-vue-loader-template"}!./node_modules/vuetify-loader/lib/loader.js??ref--4!./node_modules/cache-loader/dist/cjs.js??ref--12-0!./node_modules/babel-loader/lib!./node_modules/vue-loader/lib/loaders/templateLoader.js??ref--7!./node_modules/cache-loader/dist/cjs.js??ref--0-0!./node_modules/vue-loader/lib??vue-loader-options!./src/actionbar/ActionbarSetting.vue?vue&type=template&id=648055b0
 
 
 
@@ -11305,7 +11364,7 @@ var VAutocomplete_defaultMenuProps = VAutocomplete_extends({}, defaultMenuProps,
 
 
 
-var ActionbarSettingvue_type_template_id_17a837ca_render = function render() {
+var ActionbarSettingvue_type_template_id_648055b0_render = function render() {
   var _vm = this,
     _c = _vm._self._c;
   return _c('div', [_c(VTooltip, {
@@ -11396,9 +11455,9 @@ var ActionbarSettingvue_type_template_id_17a837ca_render = function render() {
     }
   }, [_vm._v("Close")])], 1)], 1)], 1)], 1);
 };
-var ActionbarSettingvue_type_template_id_17a837ca_staticRenderFns = [];
+var ActionbarSettingvue_type_template_id_648055b0_staticRenderFns = [];
 
-// CONCATENATED MODULE: ./src/actionbar/ActionbarSetting.vue?vue&type=template&id=17a837ca
+// CONCATENATED MODULE: ./src/actionbar/ActionbarSetting.vue?vue&type=template&id=648055b0
 
 // CONCATENATED MODULE: ./node_modules/@babel/runtime/helpers/esm/typeof.js
 function typeof_typeof(o) {
@@ -11457,14 +11516,14 @@ var SerialPort = ActionbarSettingvue_type_script_lang_js_engine.util.requireFunc
             var label = port.comName;
             var description = "".concat(port.pnpId || "", " ").concat(port.manufacturer || "", " ").concat(port.friendlyName || "").toUpperCase();
             var isCH340 = description.includes("CH340") || description.includes("USB-SERIAL") || description.includes("WCH") || description.includes("VID_1A86") || description.includes("CH9102") || description.includes("USB SERIAL") || description.includes("USB SERIAL DEVICE") || description.includes("VID_2E8A");
-            if (isCH340) label += " (CH340)";
+            if (isCH340) label += " (ROBOT)";
             return {
               value: port.comName,
               text: label
             };
           });
           var preferredPortObj = _this.comports.find(function (p) {
-            return p.text.includes("CH340");
+            return p.text.includes("ROBOT");
           }) || _this.comports[0];
           _this.currentPort = preferredPortObj;
           _this.baudrate = 921600;
@@ -11510,8 +11569,8 @@ var SerialPort = ActionbarSettingvue_type_script_lang_js_engine.util.requireFunc
 
 var ActionbarSetting_component = normalizeComponent(
   actionbar_ActionbarSettingvue_type_script_lang_js,
-  ActionbarSettingvue_type_template_id_17a837ca_render,
-  ActionbarSettingvue_type_template_id_17a837ca_staticRenderFns,
+  ActionbarSettingvue_type_template_id_648055b0_render,
+  ActionbarSettingvue_type_template_id_648055b0_staticRenderFns,
   false,
   null,
   null,

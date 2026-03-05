@@ -64,12 +64,12 @@ module.exports = function(Blockly) {
                 //--- resize image ---//
                 let image = nativeImage.createFromPath(imageFileName);
                 let size = image.getSize();
-                if (size.width > 128) {
-                  image = image.resize({ width: 128 });
+                if (size.width > 160) {
+                  image = image.resize({ width: 160 });
                   size = image.getSize();
                 }
-                if (size.height > 64) {
-                  image = image.resize({ height: 64 });
+                if (size.height > 128) {
+                  image = image.resize({ height: 128 });
                   size = image.getSize();
                 }
                 var buff = image.getBitmap();
@@ -84,7 +84,7 @@ module.exports = function(Blockly) {
             });
           },
           true));
-      this.appendDummyInput().appendField("image size 128 x 64");
+      this.appendDummyInput().appendField("image size 160 x 128");
 
       this.setOutput(true, "std::vector<uint16_t>");
       this.setColour(230);

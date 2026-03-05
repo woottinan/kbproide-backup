@@ -309,6 +309,59 @@ module.exports = {
               },
               {xml:`<block type="LineSonic_PID_setPin"></block>`
               },
+              'Set_Mode_Sensor',
+              'Set_pin_for_PID',
+              {xml:
+                      `<block type="Set_Min_for_PID">
+                            <value name="ADD0">
+                                <shadow type="math_number">
+                                    <field name="NUM">100</field>
+                                </shadow>
+                            </value>
+                            <value name="ADD1">
+                                <shadow type="math_number">
+                                    <field name="NUM">100</field>
+                                </shadow>
+                            </value>
+                            <value name="ADD2">
+                                <shadow type="math_number">
+                                    <field name="NUM">100</field>
+                                </shadow>
+                            </value>
+                            <value name="ADD3">
+                                <shadow type="math_number">
+                                    <field name="NUM">100</field>
+                                </shadow>
+                            </value>
+                            
+                        </block>`
+              },
+               {xml:
+                      `<block type="Set_Max_for_PID">
+                            <value name="ADD0">
+                                <shadow type="math_number">
+                                    <field name="NUM">100</field>
+                                </shadow>
+                            </value>
+                            <value name="ADD1">
+                                <shadow type="math_number">
+                                    <field name="NUM">100</field>
+                                </shadow>
+                            </value>
+                            <value name="ADD2">
+                                <shadow type="math_number">
+                                    <field name="NUM">100</field>
+                                </shadow>
+                            </value>
+                            <value name="ADD3">
+                                <shadow type="math_number">
+                                    <field name="NUM">100</field>
+                                </shadow>
+                            </value>
+                            
+                        </block>`
+              },
+              
 
               
               
@@ -536,6 +589,7 @@ module.exports = {
                             </value>
                         </block>`
               },
+
 
                
               

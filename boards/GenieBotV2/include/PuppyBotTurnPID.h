@@ -12,6 +12,7 @@ float integral_turn = 0;
 float turnDirection_PID_KP=2,turnDirection_PID_KD=0;
 int speedMin_turnDirection = 15,speedMax_turnDirection = 60;
 int error_for_turnPID = 1;
+int Set_Mode_Gyro = 0;
 
 
 void set_data_for_turnDirection(int error_PID,int speedMin,int speedMax,float KP,float KD){
@@ -26,224 +27,245 @@ float shortestAngle(float currentAngle, float targetAngle) {
     float error = fmod((targetAngle - currentAngle + 540), 360) - 180;
     return error;
 }
+void turnPID(int condition, float targetYaw_turnPID, int speedTurn_min, int speedTurn_max, float kp_turnPID, float kd_turnPID) {
+  unsigned long startTime = millis();
+  integral_turn = 0;
+  int stableCount = 0;
+  int overshootCount = 0;
+  bool hasOvershoot = false;
+  
+  float preverror_turnPID = shortestAngle(Con_yaw_loop1, targetYaw_turnPID);
+  unsigned long now2 = millis();
+  while (true) {
+    
+    float current_Yaw = Con_yaw_loop1;
 
-// ฟังก์ชัน normalize มุมให้อยู่ในช่วง 0-360 (ใช้เมื่อจำเป็น)
-float normalize360(float angle) {
-    while (angle < 0) angle += 360;
-    while (angle >= 360) angle -= 360;
-    return angle;
-}
-void turnPID(float targetYaw_turnPID, int speedTurn_min, int speedTurn_max, float kp_turnPID, float kd_turnPID) {
-    // ao();
-    // delay(50);
-    unsigned long startTime = millis();
-    integral_turn = 0;
-    int stableCount = 0;
-    int overshootCount = 0;
-    bool hasOvershoot = false;
-    // for (int i = 0; i < 10; i++) updateContinuousYaw();
-    unsigned long now2 = millis();
-    float preverror_turnPID = shortestAngle(conYaw, targetYaw_turnPID);
+    float error_turnPID = shortestAngle(current_Yaw, targetYaw_turnPID);
 
-    while (true) {
-        // updateContinuousYaw();
-        float current_Yaw = conYaw;
-
-        float error_turnPID = shortestAngle(current_Yaw, targetYaw_turnPID);
-
-        // ตรวจจับ overshoot
-        if ((preverror_turnPID > 0 && error_turnPID < 0) || (preverror_turnPID < 0 && error_turnPID > 0)) {
-            hasOvershoot = true;
-            overshootCount++;
-        }
-
-        unsigned long now = millis();
-        float deltaTime = max((now - startTime) / 1000.0, 0.001);
-        startTime = now;
-
-        integral_turn += error_turnPID * deltaTime;
-        integral_turn = constrain(integral_turn, -50, 50);
-        float derivative = (error_turnPID - preverror_turnPID) / deltaTime;
-        float output = kp_turnPID * error_turnPID + kd_turnPID * derivative;
-
-        int speed_L = constrain(abs(output), speedTurn_min, speedTurn_max);
-        int speed_R = constrain(abs(output), speedTurn_min, speedTurn_max);
-
-        if (output < 0) {
-            // เลี้ยวซ้าย
-            motor(1, -speed_L);
-            motor(2, speed_R);
-        } else {
-            // เลี้ยวขวา
-            motor(1, speed_L);
-            motor(2, -speed_R);
-        }
-
-        if (overshootCount > 5) {
-            ao();
-            break;
-        }
-
-        if (abs(error_turnPID) < error_for_turnPID && hasOvershoot && overshootCount >= 2) {
-            stableCount++;
-            if (stableCount > 5) {
-                ao();
-                break;
-            }
-        } else {
-            stableCount = 0;
-        }
-
-        if (millis() - now2 > 2500) {
-            Serial.println("Timeout! Exiting loop...");
-            ao();
-            break;
-        }
-        delay(1);
-        preverror_turnPID = error_turnPID;
-    }
-}
-
-void turn_check(float targetYaw_turnPID,int error_traget, int speedTurn_min,int time_out_of_turn,int condition_turn=0) {
-    unsigned long now2 = millis();
-    float target_check = conYaw + targetYaw_turnPID;
-    while (true) {
-        float current_Yaw = conYaw;
-        if (targetYaw_turnPID < 0) {
-          if(condition_turn == 0){motor(1, -speedTurn_min);}
-          else{motor(1, 0);}
-            motor(2, speedTurn_min);
-            if (current_Yaw < target_check + error_traget) {
-                ao();
-                break;
-            }
-
-        } else {
-            motor(1, speedTurn_min);
-            if(condition_turn == 0){motor(2, -speedTurn_min);}
-            else{motor(2, 0);}
-            if (current_Yaw > target_check - error_traget) {
-                ao();
-                break;
-            }
-
-            
-        }
-        if (millis() - now2 > time_out_of_turn) {
-            ao();
-            break;
-        }
-        // delay(1);
-    }
-}
-
-
-void turnByAngle(float turnAngle) {
-  //for (int i = 0; i < 10; i++) updateContinuousYaw();
-  float currentYaw = conYaw;  // ห้าม reset ก่อน
-  float targetYaw = normalize360(currentYaw + turnAngle);
-
-  Serial.print("From "); Serial.print(currentYaw);
-  Serial.print(" → To "); Serial.println(targetYaw);
-
-  turnPID(targetYaw, speedMin_turnDirection, speedMax_turnDirection, turnDirection_PID_KP, turnDirection_PID_KD);
-
-  state_resetYaw = 1;  // reset ทีหลัง
-}
-
-void turn_45() {
-  float targetYaw_turnPID = offset_Yaw - 135;
-  targetYaw_turnPID = fmod(targetYaw_turnPID, 360);  //รักษาให้อยู่ใน 0-359°
-  turnPID(targetYaw_turnPID,speedMin_turnDirection,speedMax_turnDirection,turnDirection_PID_KP,turnDirection_PID_KD);
-  state_resetYaw = 1;
-}
-void turn_90() {
-  float targetYaw_turnPID = offset_Yaw -90 ;
-  targetYaw_turnPID = fmod(targetYaw_turnPID, 360);  //รักษาให้อยู่ใน 0-359°
-  turnPID(targetYaw_turnPID,speedMin_turnDirection,speedMax_turnDirection,turnDirection_PID_KP,turnDirection_PID_KD);
-  state_resetYaw = 1;
-}
-void turn_135() {
-  float targetYaw_turnPID = offset_Yaw -45 ;
-  targetYaw_turnPID = fmod(targetYaw_turnPID, 360);  //รักษาให้อยู่ใน 0-359°
-  turnPID(targetYaw_turnPID,speedMin_turnDirection,speedMax_turnDirection,turnDirection_PID_KP,turnDirection_PID_KD);
-  state_resetYaw = 1;
-}
-void turn_180() {
-  float targetYaw_turnPID = offset_Yaw ;
-  targetYaw_turnPID = fmod(targetYaw_turnPID, 360);  //รักษาให้อยู่ใน 0-359°
-  turnPID(targetYaw_turnPID,speedMin_turnDirection,speedMax_turnDirection,turnDirection_PID_KP,turnDirection_PID_KD);
-  state_resetYaw = 1;
-}
-void turn_225() {
-  float targetYaw_turnPID = offset_Yaw + 45 ;
-  targetYaw_turnPID = fmod(targetYaw_turnPID, 360);  //รักษาให้อยู่ใน 0-359°
-  turnPID(targetYaw_turnPID,speedMin_turnDirection,speedMax_turnDirection,turnDirection_PID_KP,turnDirection_PID_KD);
-  state_resetYaw = 1;
-}
-void turn_270() {
-  float targetYaw_turnPID = offset_Yaw + 90 ;
-  targetYaw_turnPID = fmod(targetYaw_turnPID, 360);  //รักษาให้อยู่ใน 0-359°
-  turnPID(targetYaw_turnPID,speedMin_turnDirection,speedMax_turnDirection,turnDirection_PID_KP,turnDirection_PID_KD);
-  state_resetYaw = 1;
-}
-void turn_315() {
-  float targetYaw_turnPID = offset_Yaw +135 ;
-  targetYaw_turnPID = fmod(targetYaw_turnPID, 360);  //รักษาให้อยู่ใน 0-359°
-  turnPID(targetYaw_turnPID,speedMin_turnDirection,speedMax_turnDirection,turnDirection_PID_KP,turnDirection_PID_KD);
-  state_resetYaw = 1;
-}
-void turn_360() {
-  float targetYaw_turnPID = offset_Yaw +180 ;
-  targetYaw_turnPID = fmod(targetYaw_turnPID, 360);  //รักษาให้อยู่ใน 0-359°
-  turnPID(targetYaw_turnPID,speedMin_turnDirection,speedMax_turnDirection,turnDirection_PID_KP,turnDirection_PID_KD);
-  state_resetYaw = 1;
-}
-
-
-
-
-int getClosestAngle(float currentAngle) {
-    // ปรับให้อยู่ในช่วง 0-360
-    while (currentAngle < 0) currentAngle += 360;
-    while (currentAngle >= 360) currentAngle -= 360;
-
-    int angles[] = {0, 90, 180, 270, 360};
-    int closest = angles[0];
-    float minDiff = fabs(currentAngle - angles[0]);
-
-    for (int i = 1; i < 5; i++) {
-        float diff = fabs(currentAngle - angles[i]);
-        if (diff < minDiff) {
-            minDiff = diff;
-            closest = angles[i];
-        }
+    if ((preverror_turnPID > 0 && error_turnPID < 0) || (preverror_turnPID < 0 && error_turnPID > 0)) {
+      hasOvershoot = true;
+      overshootCount++;
     }
 
-    // แปลง 360 กลับเป็น 0 เพื่อความสอดคล้อง
-    if (closest == 360) closest = 0 ;
+    unsigned long now = millis();
+    float deltaTime = max((now - startTime) / 1000.0, 0.001);
+    startTime = now;
 
-    return closest + Ref_offset;
-}
-void turnByAngle_fix(int turnAngle) {
-  //for (int i = 0; i < 10; i++) updateContinuousYaw();
-  //updateContinuousYaw();                      // อัปเดตค่า Yaw ต่อเนื่อง
-  ao();
-  float currentYaw = 0.00;
-  for(int i =0;i<100;i++){
-    currentYaw += conYaw;
-    delay(0.5);
+    integral_turn += error_turnPID * deltaTime;
+    integral_turn = constrain(integral_turn, -50, 50);
+    float derivative = (error_turnPID - preverror_turnPID) / deltaTime;
+    float output = kp_turnPID * error_turnPID + kd_turnPID * derivative;
+
+    int speed_L = constrain(abs(output), speedTurn_min, speedTurn_max);
+    int speed_R = constrain(abs(output), speedTurn_min, speedTurn_max);
+
+    if (output < 0) {
+      // เลี้ยวซ้าย
+      if (condition == 1) {
+        // 2 ล้อ (ซ้ายหยุด ขวาหมุนหน้า)
+        motor(1, 0);
+        motor(2, speed_R);
+        if(Set_Mode_Gyro == 0){
+          motor(3, 0);
+          motor(4, speed_R);
+        }
+      } else if (condition == 0) {
+        // 4 ล้อ (เลี้ยวรถถัง)
+        motor(1, -speed_L);
+        motor(2, speed_R);
+        if(Set_Mode_Gyro == 0){
+          motor(3, -speed_L);
+          motor(4, speed_R);
+        }
+      }
+    } else {
+      // เลี้ยวขวา
+      if (condition == 1) {
+        // 2 ล้อ (ขวาหยุด ซ้ายหมุนหน้า)
+        motor(1, speed_L);
+        motor(2, 0);
+        if(Set_Mode_Gyro == 0){
+          motor(3, speed_L);
+          motor(4, 0);
+        }
+      } else if (condition == 0) {
+        // 4 ล้อ (เลี้ยวรถถัง)
+        motor(1, speed_L);
+        motor(2, -speed_R);
+        if(Set_Mode_Gyro == 0){
+          motor(3, speed_L);
+          motor(4, -speed_R);
+        }
+      }
+    }
+
+    if (overshootCount > 5) {
+      ao(); 
+      break;
+    }
+
+    if (abs(error_turnPID) < error_for_turnPID /*&& hasOvershoot && overshootCount >= 2*/) {
+      stableCount++;
+      if (stableCount > 5) {
+        ao(); 
+        break;
+      }
+    } else {
+      stableCount = 0;
+    }
+
+    if (millis() - now2 > 2500) {
+      Serial.println("Timeout! Exiting loop...");
+      ao();
+      break;
+    }
+
+    preverror_turnPID = error_turnPID;
   }
-  currentYaw = currentYaw /100;
-         // อ่านค่า Yaw ปัจจุบัน
+}
 
-  float roughTargetYaw = currentYaw + turnAngle;  // มุมเป้าหมายโดยตรง
-  int snappedTargetYaw = getClosestAngle(roughTargetYaw);  // Snap ไปมุม 0,90,180,270,360
+// void turnPID(int condition,float targetYaw_turnPID, int speedTurn_min, int speedTurn_max, float kp_turnPID, float kd_turnPID) {
+//   unsigned long startTime = millis();
+//   integral_turn = 0;
+//   int stableCount = 0;
+//   int overshootCount = 0;
+//   bool hasOvershoot = false;
+  
+//   float preverror_turnPID = shortestAngle(Con_yaw_loop1, targetYaw_turnPID);
 
-  // เรียกใช้ PID เพื่อเลี้ยวไปที่มุมที่ snap แล้ว
-  turnPID(snappedTargetYaw, speedMin_turnDirection, speedMax_turnDirection, turnDirection_PID_KP, turnDirection_PID_KD);
+//   while (true) {
+//     
+//     float current_Yaw = Con_yaw_loop1;
 
-  state_resetYaw = 1;  // รีเซ็ต Yaw หลังเลี้ยวเสร็จ
+//     // เรียกใช้ shortestAngle อย่างถูกต้องเพื่อจัดการ wrap-around
+//     float error_turnPID = shortestAngle(current_Yaw, targetYaw_turnPID);
+
+//     if ((preverror_turnPID > 0 && error_turnPID < 0) || (preverror_turnPID < 0 && error_turnPID > 0)) {
+//       hasOvershoot = true;
+//       overshootCount++;
+//     }
+
+//     unsigned long now = millis();
+//     float deltaTime = max((now - startTime) / 1000.0, 0.001);
+//     startTime = now;
+
+//     integral_turn += error_turnPID * deltaTime;
+//     integral_turn = constrain(integral_turn, -50, 50);
+//     float derivative = (error_turnPID - preverror_turnPID) / deltaTime;
+//     float output = kp_turnPID * error_turnPID + kd_turnPID * derivative;
+
+//     int speed_L = constrain(abs(output), speedTurn_min, speedTurn_max);
+//     int speed_R = constrain(abs(output), speedTurn_min, speedTurn_max);
+//     if (output < 0) {
+//        motor(1, -speed_L);
+//        motor(2, speed_R);
+      
+//       if(Set_Mode_Gyro == 0){
+//         motor(3, -speed_L);
+//         motor(4, speed_R);
+//       }
+     
+//     } else {
+//       motor(1, speed_L);
+//       motor(2, -speed_R);
+
+//       if(Set_Mode_Gyro == 0){
+//         motor(3, speed_L);
+//         motor(4, -speed_R);
+//       }
+//     }
+
+//     if (overshootCount > 5) {
+//       ao();
+//       delay(10);
+//       ao();
+//       break;
+//     }
+
+//     if (abs(error_turnPID) < error_for_turnPID && hasOvershoot && overshootCount >= 2) {
+//       stableCount++;
+//       if (stableCount > 5) {
+//         ao();
+//         delay(10);
+//         ao();
+//         break;
+//       }
+//     } else {
+//       stableCount = 0;
+//     }
+
+//     if (millis() - startTime > 5000) {
+//       Serial.println("Timeout! Exiting loop...");
+//       ao();
+//       break;
+//     }
+//     preverror_turnPID = error_turnPID;
+//   }
+// }
+
+
+
+
+void turn_45(int condition) {
+  float targetYaw_turnPID = offset_yaw_loop1 - 135;
+  targetYaw_turnPID = fmod(targetYaw_turnPID, 360);  //รักษาให้อยู่ใน 0-359°
+  turnPID(condition,targetYaw_turnPID,speedMin_turnDirection,speedMax_turnDirection,turnDirection_PID_KP,turnDirection_PID_KD);
+  status_resetYaw = 1;
+}
+void turn_90(int condition) {
+  float targetYaw_turnPID = offset_yaw_loop1 -90 ;
+  targetYaw_turnPID = fmod(targetYaw_turnPID, 360);  //รักษาให้อยู่ใน 0-359°
+  turnPID(condition,targetYaw_turnPID,speedMin_turnDirection,speedMax_turnDirection,turnDirection_PID_KP,turnDirection_PID_KD);
+  status_resetYaw = 1;
+}
+void turn_135(int condition) {
+  float targetYaw_turnPID = offset_yaw_loop1 -45 ;
+  targetYaw_turnPID = fmod(targetYaw_turnPID, 360);  //รักษาให้อยู่ใน 0-359°
+  turnPID(condition,targetYaw_turnPID,speedMin_turnDirection,speedMax_turnDirection,turnDirection_PID_KP,turnDirection_PID_KD);
+  status_resetYaw = 1;
+}
+void turn_180(int condition) {
+  float targetYaw_turnPID = offset_yaw_loop1 ;
+  targetYaw_turnPID = fmod(targetYaw_turnPID, 360);  //รักษาให้อยู่ใน 0-359°
+  turnPID(condition,targetYaw_turnPID,speedMin_turnDirection,speedMax_turnDirection,turnDirection_PID_KP,turnDirection_PID_KD);
+  status_resetYaw = 1;
+}
+void turn_225(int condition) {
+  float targetYaw_turnPID = offset_yaw_loop1 + 45 ;
+  targetYaw_turnPID = fmod(targetYaw_turnPID, 360);  //รักษาให้อยู่ใน 0-359°
+  turnPID(condition,targetYaw_turnPID,speedMin_turnDirection,speedMax_turnDirection,turnDirection_PID_KP,turnDirection_PID_KD);
+  status_resetYaw = 1;
+}
+void turn_270(int condition) {
+  float targetYaw_turnPID = offset_yaw_loop1 + 90 ;
+  targetYaw_turnPID = fmod(targetYaw_turnPID, 360);  //รักษาให้อยู่ใน 0-359°
+  turnPID(condition,targetYaw_turnPID,speedMin_turnDirection,speedMax_turnDirection,turnDirection_PID_KP,turnDirection_PID_KD);
+  status_resetYaw = 1;
+}
+void turn_315(int condition) {
+  float targetYaw_turnPID = offset_yaw_loop1 +135 ;
+  targetYaw_turnPID = fmod(targetYaw_turnPID, 360);  //รักษาให้อยู่ใน 0-359°
+  turnPID(condition,targetYaw_turnPID,speedMin_turnDirection,speedMax_turnDirection,turnDirection_PID_KP,turnDirection_PID_KD);
+  status_resetYaw = 1;
+}
+void turn_360(int condition) {
+  float targetYaw_turnPID = offset_yaw_loop1 +180 ;
+  targetYaw_turnPID = fmod(targetYaw_turnPID, 360);  //รักษาให้อยู่ใน 0-359°
+  turnPID(condition,targetYaw_turnPID,speedMin_turnDirection,speedMax_turnDirection,turnDirection_PID_KP,turnDirection_PID_KD);
+  status_resetYaw = 1;
+}
+
+
+void turnByAngle(int condition,int turnAngle) {
+  
+  float currentYaw = Con_yaw_loop1;  
+  float targetYaw = currentYaw + turnAngle;
+
+  targetYaw = fmod(targetYaw, 360);
+
+  turnPID(condition,targetYaw, speedMin_turnDirection, speedMax_turnDirection, turnDirection_PID_KP, turnDirection_PID_KD);
+
+  status_resetYaw = 1;
 }
 
 
@@ -260,8 +282,8 @@ void moveStraightPID(int Movedirection, float targetYaw_straight, int speedBase,
     float integral_straight = 0, preverror_straight = 0;
 
     while (millis() < endTime) {  
-        //updateContinuousYaw();  
-        float current_Yaw = conYaw;
+          
+        float current_Yaw = Con_yaw_loop1;
         
         // 🔥 ใช้ normalizeAngle() เพื่อลดปัญหาการเปลี่ยนทิศทางผิดพลาด
         float error_straight = normalizeAngle(targetYaw_straight - current_Yaw);
@@ -299,33 +321,36 @@ void moveStraightPID(int Movedirection, float targetYaw_straight, int speedBase,
           leftSpeed = constrain(speedBase + output, 20, 100);
         }
 
+    
         if (Movedirection == 0) {  // เดินหน้า
             motor(1, leftSpeed);
             motor(2, rightSpeed);
-
+            if(Set_Mode_Gyro == 0){
+              motor(3, leftSpeed);
+              motor(4, rightSpeed);
+            }
+            
         } else {  // ถอยหลัง
             motor(1, -rightSpeed);
             motor(2, -leftSpeed);
+            if(Set_Mode_Gyro == 0){
+              motor(3, -rightSpeed);
+              motor(4, -leftSpeed);
+            } 
         }
-
-        // 🔍 Debug แสดงค่ามุมและค่า PID
-        // Serial.print("Current Yaw: "); Serial.print(current_Yaw);
-        // Serial.print(" Target Yaw: "); Serial.print(targetYaw_straight);
-        // Serial.print(" Error: "); Serial.print(error_straight);
-        // Serial.print(" PID Output: "); Serial.print(output);
-        // Serial.print(" Left Speed: "); Serial.print(leftSpeed);
-        // Serial.print(" Right Speed: "); Serial.println(rightSpeed);
     }
-    ao();
+
+    ao(); delay(10);
+    ao(); 
 }
 
 
 void MoveStraightDirection(int Movedirection, int targetYaw_straight, int speedBase, float duration, float kp_straight, float ki_straight, float kd_straight,int Slow) {
     float targetYaw_MovePID = 0;
-    float currentYaw = offset_Yaw; // อ่านค่าปัจจุบัน
-
-    if (conYaw >= 360 || conYaw <= 0) {
-        state_resetYaw = 1;
+    float currentYaw = offset_yaw_loop1; // อ่านค่าปัจจุบัน
+    
+    if (Con_yaw_loop1 >= 360 || Con_yaw_loop1 <= 0) {
+        status_resetYaw = 1;
     }
 
     // คำนวณเป้าหมายตามทิศทาง
@@ -366,33 +391,6 @@ void MoveStraightDirection(int Movedirection, int targetYaw_straight, int speedB
 }
 
 
-void MoveDirection_East() {
-  float targetYaw_turnPID = offset_Yaw + 90;
-  //updateContinuousYaw();
-  if (conYaw < 100) {
-    targetYaw_turnPID = targetYaw_turnPID - 360;
-  }
-  turnPID(targetYaw_turnPID,speedMin_turnDirection,speedMax_turnDirection,turnDirection_PID_KP,turnDirection_PID_KD);
-  state_resetYaw = 1;
-}
-
-void MoveDirection_South() {
-  float targetYaw_turnPID = offset_Yaw + 180;
-  if (conYaw < 100) {
-    targetYaw_turnPID = targetYaw_turnPID - 360;
-  }
-  turnPID(targetYaw_turnPID,speedMin_turnDirection,speedMax_turnDirection,turnDirection_PID_KP,turnDirection_PID_KD);
-  state_resetYaw = 1;
-}
-
-void MoveDirection_West() {
-  float targetYaw_turnPID = offset_Yaw - 90;
-  if (conYaw >= 300) {
-    targetYaw_turnPID = targetYaw_turnPID + 360;
-  }
-  turnPID(targetYaw_turnPID,speedMin_turnDirection,speedMax_turnDirection,turnDirection_PID_KP,turnDirection_PID_KD);
-  state_resetYaw = 1;
-}
 
 
 
@@ -404,8 +402,8 @@ void moveStraightPID_Encoder(int Movedirection, float targetYaw_straight, int sp
     float integral_straight = 0, preverror_straight = 0;
 
     while (abs(get_pulse_Encoder() - initialEncoderCount) < target_encoder) { 
-        //updateContinuousYaw();  
-        float current_Yaw = conYaw;
+          
+        float current_Yaw = Con_yaw_loop1;
         float error_straight = normalizeAngle(targetYaw_straight - current_Yaw);
 
         unsigned long now = millis();
@@ -437,33 +435,35 @@ void moveStraightPID_Encoder(int Movedirection, float targetYaw_straight, int sp
           leftSpeed = constrain(speedBase + output, 0, 100);
 
         }
+
         if (Movedirection == 0) {  // เดินหน้า
             motor(1, leftSpeed);
             motor(2, rightSpeed);
-
+            if(Set_Mode_Gyro == 0){
+              motor(3, leftSpeed);
+              motor(4, rightSpeed);
+            }
+            
         } else {  // ถอยหลัง
             motor(1, -rightSpeed);
             motor(2, -leftSpeed);
-
+            if(Set_Mode_Gyro == 0){
+              motor(3, -rightSpeed);
+              motor(4, -leftSpeed);
+            } 
         }
     }
 
-    ao();
+    ao(); delay(10);
+    ao(); 
 }
-void moveStraightSnapToNearest(int Movedirection, int speedBase, int target_encoder, float kp, float ki, float kd, int Slow) {
-  //for (int i = 0; i < 5; i++) updateContinuousYaw();
-    // updateContinuousYaw(); // สำคัญมาก ต้องอัปเดตค่า Yaw ก่อนอ่าน
-    float currentYaw = conYaw;   // อ่านมุมจริงจาก Gyro
-    int snappedYaw = getClosestAngle(currentYaw); // หามุมเป้าหมายใกล้สุด เช่น 0, 90, ...
 
-    moveStraightPID_Encoder(Movedirection, snappedYaw, speedBase, target_encoder, kp, ki, kd, Slow);
-}
 void MoveStraightDirection_Encoder(int Movedirection, int targetYaw_straight, int speedBase, float duration, float kp_straight, float ki_straight, float kd_straight,int Slow) {
     float targetYaw_MovePID = 0;
-    float currentYaw = offset_Yaw; // อ่านค่าปัจจุบัน
+    float currentYaw = offset_yaw_loop1; // อ่านค่าปัจจุบัน
 
-    if (conYaw >= 360 || conYaw <= 0) {
-        state_resetYaw = 1;
+    if (Con_yaw_loop1 >= 360 || Con_yaw_loop1 <= 0) {
+        status_resetYaw = 1;
     }
     switch (targetYaw_straight) {
         case 0: // N (North)
@@ -493,4 +493,173 @@ void MoveStraightDirection_Encoder(int Movedirection, int targetYaw_straight, in
     }
     targetYaw_MovePID = normalizeAngle(targetYaw_MovePID);
     moveStraightPID_Encoder(Movedirection, targetYaw_MovePID, speedBase, duration, kp_straight, ki_straight, kd_straight,Slow);
+}
+void moveStraightPID_step(int Movedirection, float targetYaw_straight, int speedBase, float kp_straight, float kd_straight) {
+    static float integral_straight = 0;
+    static float preverror_straight = 0;
+    static unsigned long lastTime = millis();
+
+      
+    float current_Yaw = Con_yaw_loop1;
+    float error_straight = normalizeAngle(targetYaw_straight - current_Yaw);
+
+    unsigned long now = millis();
+    float deltaTime = max((now - lastTime) / 1000.0, 0.001);
+    lastTime = now;  // สำคัญ! ต้องใช้ static
+
+    integral_straight += error_straight * deltaTime;
+    integral_straight = constrain(integral_straight, -50, 50);
+    float derivative = (error_straight - preverror_straight) / deltaTime;
+    preverror_straight = error_straight;
+
+    float output = kp_straight * error_straight + kd_straight * derivative;
+
+    int rightSpeed = constrain(speedBase - output, 0, 100);
+    int leftSpeed  = constrain(speedBase + output, 0, 100);
+
+    if (Movedirection == 0) {
+        motor(1, leftSpeed);
+        motor(2, rightSpeed);
+        if(Set_Mode_Gyro == 0){
+            motor(3, leftSpeed);
+            motor(4, rightSpeed);
+        }
+    } else {
+        motor(1, -rightSpeed);
+        motor(2, -leftSpeed);
+        if(Set_Mode_Gyro == 0){
+            motor(3, -rightSpeed);
+            motor(4, -leftSpeed);
+        } 
+    }
+}
+
+void MoveStraightDirection_step(int Movedirection, int targetYaw_straight, int speedBase, float kp_straight, float kd_straight) {
+    float targetYaw_MovePID = 0;
+    float currentYaw = offset_yaw_loop1; // อ่านค่าปัจจุบัน
+
+    if (Con_yaw_loop1 >= 360 || Con_yaw_loop1 <= 0) {
+        status_resetYaw = 1;
+    }
+    switch (targetYaw_straight) {
+        case 0: // N (North)
+            targetYaw_MovePID = currentYaw;
+            break;
+        case 1: // E (East)
+            targetYaw_MovePID = currentYaw + 90;
+            break;
+        case 2: // S (South)
+            targetYaw_MovePID = currentYaw + 180;
+            break;
+        case 3: // W (West)
+            targetYaw_MovePID = currentYaw - 90;
+            break;
+        case 4: // W (West)
+            targetYaw_MovePID = currentYaw - 135;
+            break;
+        case 5: // W (West)
+            targetYaw_MovePID = currentYaw - 45;
+            break;
+        case 6: // W (West)
+            targetYaw_MovePID = currentYaw + 45;
+            break;
+        case 7: // W (West)
+            targetYaw_MovePID = currentYaw + 135;
+            break;
+    }
+    targetYaw_MovePID = normalizeAngle(targetYaw_MovePID);
+    moveStraightPID_step(Movedirection, targetYaw_MovePID, speedBase, kp_straight, kd_straight);
+}
+
+int getClosestAngle(float currentAngle) {
+    // ปรับให้อยู่ในช่วง 0-360
+    while (currentAngle < 0) currentAngle += 360;
+    while (currentAngle >= 360) currentAngle -= 360;
+
+    int angles[] = {0, 90, 180, 270, 360};
+    int closest = angles[0];
+    float minDiff = fabs(currentAngle - angles[0]);
+
+    for (int i = 1; i < 5; i++) {
+        float diff = fabs(currentAngle - angles[i]);
+        if (diff < minDiff) {
+            minDiff = diff;
+            closest = angles[i];
+        }
+    }
+
+    // แปลง 360 กลับเป็น 0 เพื่อความสอดคล้อง
+    if (closest == 360) closest = 0;
+
+    return closest + Ref_offset;
+}
+void turnByAngle_fix(int condition,int turnAngle) {
+  //                      // อัปเดตค่า Yaw ต่อเนื่อง
+  float currentYaw = Con_yaw_loop1;      // อ่านค่า Yaw ปัจจุบัน
+
+  float roughTargetYaw = currentYaw + turnAngle;  // มุมเป้าหมายโดยตรง
+  int snappedTargetYaw = getClosestAngle(roughTargetYaw);  // Snap ไปมุม 0,90,180,270,360
+
+  // เรียกใช้ PID เพื่อเลี้ยวไปที่มุมที่ snap แล้ว
+  turnPID(condition,snappedTargetYaw, speedMin_turnDirection, speedMax_turnDirection, turnDirection_PID_KP, turnDirection_PID_KD);
+
+  status_resetYaw = 1;  // รีเซ็ต Yaw หลังเลี้ยวเสร็จ
+}
+void moveStraightSnapToNearest(int Movedirection, int speedBase, int target_encoder, float kp, float ki, float kd, int Slow) {
+    float currentYaw = Con_yaw_loop1;   // อ่านมุมจริงจาก Gyro
+    int snappedYaw = getClosestAngle(currentYaw); // หามุมเป้าหมายใกล้สุด เช่น 0, 90, ...
+    moveStraightPID_Encoder(Movedirection, snappedYaw, speedBase, target_encoder, kp, ki, kd, Slow);
+}
+
+// ────────────────────────────────────────────────────────────────
+// Snap เข้ามุมหลักที่ใกล้สุด แล้ว "ขับทีละสเต็ป" — เรียกซ้ำ ๆ ภายใน loop
+static inline void moveStraightSnapToNearest_step(int Movedirection, int speedBase,
+                                                  float kp, float ki, float kd)
+{
+  // อัปเดต yaw แล้ว snap ไปยัง 0/90/180/270 ใกล้สุด
+  
+  float currentYaw = Con_yaw_loop1;
+  int   snappedYaw = getClosestAngle(currentYaw);
+
+  // ขับแบบ step (ไม่บล็อก) — เรียกทุกครั้งที่วนลูป
+  // หมายเหตุ: ฟังก์ชัน step ใช้ KP/KD เป็นหลัก (คงพารามิเตอร์ KI ไว้เพื่อความเข้ากันได้กับบล็อก)
+  moveStraightPID_step(Movedirection, snappedYaw, speedBase, kp, kd);
+}
+
+// ────────────────────────────────────────────────────────────────
+// เวอร์ชัน "บล็อกกิ้ง" แบบเดิม (ใช้กับบล็อกที่ยังเรียก moveStraightSnapToNearest)
+// จะสั่งวิ่งตามจำนวนพัลส์แล้วจบในตัว
+static inline void moveStraightSnapToNearest(int Movedirection, int speedBase, long targetPulse,
+                                             float kp, float ki, float kd, int SlowBeforeStop)
+{
+  // Snap เข้ามุมหลักที่ใกล้สุด แล้วเรียกตัวขับแบบ Encoder ที่มีอยู่เดิม
+  
+  float currentYaw = Con_yaw_loop1;
+  int   snappedYaw = getClosestAngle(currentYaw);
+
+  // ใช้ฟังก์ชันเดิมของบอร์ด (มีอยู่แล้วในชุด PuppyBot)
+  // prototype โดยทั่วไป: moveStraightPID_Encoder(dir, targetYaw, speed, pulses, kp, ki, kd, slowFlag)
+  moveStraightPID_Encoder(Movedirection, snappedYaw, speedBase, (long)targetPulse,
+                          kp, ki, kd, SlowBeforeStop);
+}
+
+// ---- Backward compatibility shims ----
+static inline void turnByAngle_fix(int turnAngle) {
+    // ถ้าโปรเจกต์เดิมต้องการ condition=0 ให้เปลี่ยน 1 เป็น 0
+    turnByAngle_fix(0, turnAngle);
+}
+
+static inline void turnByAngle(int turnAngle) {
+    turnByAngle(0,turnAngle);
+}
+
+static inline void turnPID(float targetYaw, int speedTurn_min, int speedTurn_max,
+                           float kp, float kd) {
+    turnPID(1, targetYaw, speedTurn_min, speedTurn_max, kp, kd);
+}
+
+static inline void turn_check(int angle, int speed_min, int speed_max,
+                              int timeout_ms, int condition) {
+    (void)speed_min; (void)speed_max; (void)timeout_ms;
+    turnByAngle_fix(condition, angle);
 }

@@ -2,7 +2,7 @@
 #ifndef _PUPPYBOT_IMU_H
 #define _PUPPYBOT_IMU_H
 
-#include <ICM20948.h>
+#include <ICM20948wire1.h>
 #include <Wire.h>
 #include <pio_encoder.h>
 
@@ -19,6 +19,7 @@ namespace PuppyBotIMU {
     static float roll = 0;
     static int state_begin_Encoder = 0;
     static float Ref_offset = 0;
+    static float Ref_offset_Con = 0;
 
     void resetBoard() {
         Serial.println("Rebooting...");
@@ -28,11 +29,13 @@ namespace PuppyBotIMU {
         encoder_PIO.begin();
     }
     void initIMU() {
-        Wire.begin();
+        Wire1.setSDA(14);
+        Wire1.setSCL(15);
+        Wire1.begin();
         int code = icm.begin();
         icm.setFusionMode(FUSION_6_AXIS);
-        //Wire.setClock(400000);
         Wire.setClock(1000000);
+        
 
         switch (code) {
             case ICM_SUCCESS:
@@ -134,11 +137,18 @@ namespace PuppyBotIMU {
         encoder_PIO.reset();
     }
 
-
+    static inline float normalize360(float a) {
+        a = fmod(a, 360.0f);
+        if (a < 0) a += 360.0f;
+        return a;
+    }
     float getPitch() { updateIMU(); return pitch; }
     float getRoll() { updateIMU(); return roll; }
     float getOffsetYaw() { return offset_yaw; }
-    float getContinuousYaw() { updateContinuousYaw(); return continuousYaw; }
+    float getContinuousYaw() { updateContinuousYaw(); return continuousYaw + Ref_offset_Con ; }
+    void resetGyro() {float y = getContinuousYaw();   
+        Ref_offset_Con = 180.0f - y;
+        continuousYaw = y;  }
     void resetContinuousYaw() { continuousYaw = getYaw(); }
 }
 

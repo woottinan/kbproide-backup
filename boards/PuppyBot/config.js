@@ -10,5 +10,5 @@ module.exports = {
   download_url:
     "https://woottinan.github.io/kbide-board-repo/boards/PuppyBot/PuppyBot.zip",
   image: "/static/cover.jpg",
-  version: "2.9.0",
+  version: "3.1.4",
 };

@@ -98,15 +98,14 @@ export default {
                   description.includes("USB SERIAL DEVICE") ||
                   description.includes("VID_2E8A");
 
-                if (isCH340) label += " (CH340)";
+                if (isCH340) label += " (ROBOT)";
 
                 return {
                   value: port.comName,
                   text: label,
                 };
               });
-
-            const preferredPortObj = this.comports.find((p) => p.text.includes("CH340")) || this.comports[0];
+            const preferredPortObj = this.comports.find((p) => p.text.includes("ROBOT")) || this.comports[0];
             this.currentPort = preferredPortObj;
             this.baudrate = 921600;
 

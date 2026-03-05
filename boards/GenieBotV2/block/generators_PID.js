@@ -4,6 +4,12 @@
 
 module.exports = function(Blockly) {
 
+Blockly.JavaScript['set_offset_setpoint'] = function(block) {
+  var value_speed = Blockly.JavaScript.valueToCode(block, 'speed', Blockly.JavaScript.ORDER_ATOMIC) || '0';
+  var code = '';
+  code += 'offset_setpoint=  ' + value_speed + ';\n';
+  return code;
+};
 Blockly.JavaScript['Run_following_of_line'] = function(block) {
   var value_speed = Blockly.JavaScript.valueToCode(block, 'speed', Blockly.JavaScript.ORDER_ATOMIC) || '0';
   var code = '';
@@ -46,7 +52,8 @@ Blockly.JavaScript['PuppyBot_PID_setline_color_front'] = function(block) {
 Blockly.JavaScript['PID_readLine'] = function(block) {
     //var value_pin = block.getFieldValue('pin');
     //var code = `readline(${value_pin})`;  
-    var code = `readline()`;
+    // var code = `readline()`;
+    var code = `readline_2(1)`;
     return [code, Blockly.JavaScript.ORDER_ATOMIC];
 };
 Blockly.JavaScript['PID_readSumSensor'] = function(block) {
@@ -94,8 +101,8 @@ Blockly.JavaScript['PuppyBot_Run_PID'] = function(block) {
   var value_KP = Blockly.JavaScript.valueToCode(block, 'KP', Blockly.JavaScript.ORDER_ATOMIC) || '0';
   var value_KD = Blockly.JavaScript.valueToCode(block, 'KD', Blockly.JavaScript.ORDER_ATOMIC) || '0';
   var code = '';
-  if(value_Driver == '0'){code += 'Run_PID('+ value_speed+','+value_KP+','+value_KD+');\n';}
-  if(value_Driver == '1'){code += 'Run_PID4DW('+ value_speed+','+value_KP+','+value_KD+');\n';}
+  if(value_Driver == '0'){code += 'Run_PID_2('+ value_speed+','+value_KP+','+value_KD+',1);\n';}
+  if(value_Driver == '1'){code += 'Run_PID4DW_2('+ value_speed+','+value_KP+','+value_KD+',1);\n';}
   
   return code;
 };
@@ -106,8 +113,8 @@ Blockly.JavaScript['PuppyBot_Run_PID_until_frontSensor'] = function(block) {
   var value_KD = Blockly.JavaScript.valueToCode(block, 'KD', Blockly.JavaScript.ORDER_ATOMIC) || '0';
   var value_sum = Blockly.JavaScript.valueToCode(block, 'sumSensor', Blockly.JavaScript.ORDER_ATOMIC) || '0';
   var code = '';
-  if(value_Driver == '0'){code += 'Run_PID_until_frontSensor('+ value_speed+','+value_KP+','+value_KD+','+value_sum+');\n';}
-  if(value_Driver == '1'){code += 'Run_PID4DW_until_frontSensor('+ value_speed+','+value_KP+','+value_KD+','+value_sum+');\n';}
+  if(value_Driver == '0'){code += 'Run_PID_until_frontSensor('+ value_speed+','+value_KP+','+value_KD+','+value_sum+',1);\n';}
+  if(value_Driver == '1'){code += 'Run_PID4DW_until_frontSensor('+ value_speed+','+value_KP+','+value_KD+','+value_sum+',1);\n';}
   
   return code;
 };
@@ -346,6 +353,7 @@ Blockly.JavaScript['BlockComment'] = function(block) {
   //   if(${variable_instance}.decode(&results)) \n{${statements_code}\n${variable_instance}.resume();}\n`;
   return code;
   };
+
 
 
 

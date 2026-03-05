@@ -5,7 +5,18 @@ module.exports = function(Blockly){
   'use strict';
 
 
-
+Blockly.Blocks['set_offset_setpoint'] = {
+  init: function() {
+    this.appendValueInput("speed")
+      .setCheck("Number")
+      .appendField("Set Offset Setpoint");
+    this.setInputsInline(true);
+    this.setPreviousStatement(true, null);
+    this.setNextStatement(true, null);
+    this.setColour(330);
+    this.setTooltip("");
+  }
+};
 Blockly.Blocks['Run_following_of_line'] = {
   init: function() {
     this.appendValueInput("speed")
@@ -46,9 +57,9 @@ Blockly.Blocks['PuppyBot_PID_setPin'] = {
     this.appendDummyInput()
       .appendField("S6_Pin")
       .appendField(new Blockly.FieldDropdown([["-", "11"],["A0", "0"],["A1", "1"],["A2", "2"],["A3", "3"],["A4", "4"],["A5", "5"],["A6", "6"],["A7", "7"],["A8", "8"],["A9", "9"],["A10", "10"]]), "S6_Pin");
-    this.appendDummyInput()
-      .appendField("S7_Pin")
-      .appendField(new Blockly.FieldDropdown([["-", "11"],["A0", "0"],["A1", "1"],["A2", "2"],["A3", "3"],["A4", "4"],["A5", "5"],["A6", "6"],["A7", "7"],["A8", "8"],["A9", "9"],["A10", "10"]]), "S7_Pin");
+    // this.appendDummyInput()
+    //   .appendField("S7_Pin")
+    //   .appendField(new Blockly.FieldDropdown([["-", "11"],["A0", "0"],["A1", "1"],["A2", "2"],["A3", "3"],["A4", "4"],["A5", "5"],["A6", "6"],["A7", "7"],["A8", "8"],["A9", "9"],["A10", "10"]]), "S7_Pin");
     
     this.setInputsInline(true);
     this.setPreviousStatement(true, null);

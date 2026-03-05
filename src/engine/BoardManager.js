@@ -20,46 +20,77 @@ let listedPackagesBoard = "";
 
 const listBoard = async function () {
   let context = [];
-  let dirs = await fs.readdir(util.boardDir);
+  // [FIX] กันกรณีโฟลเดอร์ไม่พร้อม
+  let dirs = [];
+  try {
+    dirs = await fs.readdir(util.boardDir);
+  } catch (e) {
+    console.warn("[BoardManager] boardDir not found:", util.boardDir);
+    return context;
+  }
+
   for (let i in dirs) {
     let dir = `${util.boardDir}/${dirs[i]}`;
-    if ((await fs.lstat(dir)).isFile()) {
+    try {
+      if ((await fs.lstat(dir)).isFile()) continue;
+    } catch (_) {
       continue;
     }
-    let dirBoards = await fs.readdir(dir);
-    if (!dirBoards.includes("config.js")) {
-      continue; // only folder that contain config.js
+
+    let dirBoards = [];
+    try {
+      dirBoards = await fs.readdir(dir);
+    } catch (_) {
+      continue;
     }
-    let config = util.requireFunc(dir + "/config");
-    config["dir"] = dir;
-    context.push(config);
+    if (!dirBoards.includes("config.js")) continue; // only folder that contain config.js
+
+    try {
+      let config = util.requireFunc(dir + "/config");
+      config["dir"] = dir;
+      context.push(config);
+    } catch (e) {
+      console.warn("[BoardManager] cannot import board config:", dir, e);
+    }
   }
   return context;
 };
 
 const listPackage = async function (boardName, includePlatform = true) {
+  // [FIX] กันพารามิเตอร์ว่าง
+  if (!boardName || typeof boardName !== "string") {
+    console.warn("[BoardManager] listPackage called without boardName");
+    return {};
+  }
+
   let targetBoardDir = `${util.boardDir}/${boardName}`;
   let targetBoardPackage = `${targetBoardDir}/package`;
   let context = {};
+
+  // -------- packages ใต้บอร์ด --------
   if (await fileExists(targetBoardPackage)) {
-    let packageName = await fs.readdir(targetBoardPackage);
+    let packageName = [];
+    try {
+      packageName = await fs.readdir(targetBoardPackage);
+    } catch (e) {
+      console.warn("[BoardManager] readdir board package failed:", e);
+      packageName = [];
+    }
+
     for (let i in packageName) {
       let element = packageName[i];
       let fullPathPackage = `${targetBoardPackage}/${element}`;
       let configFile = `${fullPathPackage}/config.js`;
       let packageJsFile = `${fullPathPackage}/dist/${element}.umd.js`;
-      if ((await fs.lstat(fullPathPackage)).isFile()) {
-        // skip file
+
+      try {
+        if ((await fs.lstat(fullPathPackage)).isFile()) continue; // skip file
+      } catch (_) {
         continue;
       }
-      if (!(await fileExists(configFile))) {
-        //package must contain config.js
-        continue;
-      }
-      if (!(await fileExists(packageJsFile))) {
-        //package must contain js umd file
-        continue;
-      }
+      if (!(await fileExists(configFile))) continue; // package must contain config.js
+      if (!(await fileExists(packageJsFile))) continue; // package must contain js umd file
+
       if (!(element in context)) {
         context[element] = {};
         try {
@@ -68,49 +99,69 @@ const listPackage = async function (boardName, includePlatform = true) {
           context[element]["js"] = packageJsFile;
           context[element]["scope"] = "board";
         } catch (error) {
-          console.log("connot import config : " + fullPathPackage);
+          console.log("cannot import config : " + fullPathPackage, error);
         }
       }
     }
   }
+
+  // -------- packages ใต้ platform --------
   if (includePlatform) {
-    let targetBoard = (await boards()).find((obj) => obj.name === boardName);
-    let platformName = targetBoard.platform;
-    let platformPackageDir = `${util.platformDir}/${platformName}/package`;
-    if (await fileExists(platformPackageDir)) {
-      let platformPackageName = await fs.readdir(platformPackageDir);
-      for (let i in platformPackageName) {
-        let element = platformPackageName[i];
-        let fullPathPackage = `${platformPackageDir}/${element}`;
-        let configFile = `${fullPathPackage}/config.js`;
-        let packageJsFile = `${fullPathPackage}/dist/${element}.umd.js`;
-        if ((await fs.lstat(fullPathPackage)).isFile()) {
-          // skip file
-          continue;
+    // [FIX] กัน targetBoard ว่าง → ไม่อ้าง .platform ตรง ๆ
+    let targetBoard = (await boards()).find(
+      (obj) => obj && obj.name === boardName
+    );
+    const platformName = targetBoard && targetBoard.platform; // อาจเป็น string หรือ undefined
+
+    if (!platformName) {
+      // ไม่มี platform → ข้ามส่วน platform ไป
+      // (ยังคงคืน context ของ board ตามปกติ)
+    } else {
+      let platformPackageDir = `${util.platformDir}/${platformName}/package`;
+      if (await fileExists(platformPackageDir)) {
+        let platformPackageName = [];
+        try {
+          platformPackageName = await fs.readdir(platformPackageDir);
+        } catch (e) {
+          console.warn(
+            "[BoardManager] readdir platform package failed:",
+            platformPackageDir,
+            e
+          );
+          platformPackageName = [];
         }
-        if (!(await fileExists(configFile))) {
-          //package must contain config.js
-          continue;
-        }
-        if (!(await fileExists(packageJsFile))) {
-          //package must contain js umd file
-          continue;
-        }
-        if (!(element in context)) {
-          context[element] = {};
+
+        for (let i in platformPackageName) {
+          let element = platformPackageName[i];
+          let fullPathPackage = `${platformPackageDir}/${element}`;
+          let configFile = `${fullPathPackage}/config.js`;
+          let packageJsFile = `${fullPathPackage}/dist/${element}.umd.js`;
+
           try {
-            context[element]["config"] = util.requireFunc(configFile);
-            context[element]["dir"] = fullPathPackage;
-            context[element]["js"] = packageJsFile;
-            context[element]["scope"] = "platform";
-          } catch (error) {
-            console.log("connot import config : " + fullPathPackage);
+            if ((await fs.lstat(fullPathPackage)).isFile()) continue; // skip file
+          } catch (_) {
+            continue;
+          }
+          if (!(await fileExists(configFile))) continue; // package must contain config.js
+          if (!(await fileExists(packageJsFile))) continue; // package must contain js umd file
+
+          if (!(element in context)) {
+            context[element] = {};
+            try {
+              context[element]["config"] = util.requireFunc(configFile);
+              context[element]["dir"] = fullPathPackage;
+              context[element]["js"] = packageJsFile;
+              context[element]["scope"] = "platform";
+            } catch (error) {
+              console.log("cannot import config : " + fullPathPackage, error);
+            }
           }
         }
       }
     }
   }
-  //sort menu by config index
+
+  // sort menu by config index
   let orderedContext = {};
   Object.keys(context)
     .sort(function (a, b) {
@@ -401,6 +452,13 @@ const clearListedBoard = function () {
   });
 };
 const packages = async function (selectedBoard) {
+  // [FIX] กันค่า selectedBoard ว่าง จะไม่พัง
+  if (!selectedBoard || typeof selectedBoard !== "string") {
+    listedPackages = {};
+    listedPackagesBoard = "";
+    return {};
+  }
+
   if (
     (Object.entries(listedPackages).length === 0 &&
       listedPackages.constructor === Object) ||

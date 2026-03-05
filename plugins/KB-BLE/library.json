@@ -1,0 +1,15 @@
+{
+  "name": "KB-BLE",
+  "title" : "KB-BLE",
+  "keywords": "sensors, control, device, smartphone, mobile, app, web, cloud, communication, protocol, iot, m2m, wifi, ble, bluetooth, ethernet, usb, serial, gsm, gprs, 3g, data, esp8266, http",
+  "description": "Build a smartphone app for your project in minutes. Blynk allows creating IoT solutions easily.",
+  "category":"Communication",
+  "license": "MIT",
+  "git": "https://github.com/PrinceBot-Ratthanin/kbide-blynkV2/",
+  "author": "block by PrinceBot",
+  "email": "",
+  "url": "https://blynk.io/",
+  "version": "1.0.5",
+  "platform": ["arduino-esp32","arduino-esp32c3","arduino-pico","arduino-rp2350"],
+  "image" : "/static/kb-ble.png"
+}

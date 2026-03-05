@@ -13,12 +13,12 @@ let platformName = "arduino-avr";
 let platformDir = `${engine.util.platformDir}/${platformName}`;
 let platformLibDir = `${platformDir}/lib`;
 
-const log = msg => {
+const log = (msg) => {
   console.log(`[arduino-avr] : ${msg}`);
-  GB.$emit("compile-log",`[arduino-avr] : ${msg}`);
+  GB.$emit("compile-log", `[arduino-avr] : ${msg}`);
 };
 
-const ospath = function(p) {
+const ospath = function (p) {
   if (process.platform == "win32") {
     return p.replace(/\//g, "\\");
   }
@@ -31,28 +31,38 @@ const getFileName = (file) => path.basename(file);
 var G = {};
 
 const setConfig = (context) => {
-  let localContext = JSON.parse(fs.readFileSync(`${platformDir}/context.json`,
-    "utf8"));
+  let localContext = JSON.parse(
+    fs.readFileSync(`${platformDir}/context.json`, "utf8")
+  );
   G = Object.assign({}, localContext);
-  G.board_name = context.board_name;   //require boardname
-  G.app_dir = context.app_dir;         //require app_dir
+  G.board_name = context.board_name; //require boardname
+  G.app_dir = context.app_dir; //require app_dir
   G.process_dir = context.process_dir; //require working dir
-  G.cb = context.cb || function() {};
+  G.cb = context.cb || function () {};
   G.board_context = context.board_context;
 
   if (!G.cpp_options) {
     G.cpp_options = [];
   }
 
-  G.cflags = G.cflags.map(f => f.replace(/\{platform\}/g, platformDir));
-  G.cppflags = G.cppflags.map(f => f.replace(/\{platform\}/g, platformDir));
-  G.ldflags = G.ldflags.map(f => f.replace(/\{platform\}/g, platformDir));
-  G.ldlibflag = G.ldlibflag.map(f => f.replace(/\{platform\}/g, platformDir));
-  
-  G.core_files = fs.readdirSync(`${platformDir}/sdk/cores/arduino`).filter(
-    f => f.endsWith(".cpp") || f.endsWith(".c") || f.endsWith(".s") || f.endsWith(".S"));
+  G.cflags = G.cflags.map((f) => f.replace(/\{platform\}/g, platformDir));
+  G.cppflags = G.cppflags.map((f) => f.replace(/\{platform\}/g, platformDir));
+  G.ldflags = G.ldflags.map((f) => f.replace(/\{platform\}/g, platformDir));
+  G.ldlibflag = G.ldlibflag.map((f) => f.replace(/\{platform\}/g, platformDir));
 
-  G.core_files = G.core_files.map(f => `${platformDir}/sdk/cores/arduino/${f}`);
+  G.core_files = fs
+    .readdirSync(`${platformDir}/sdk/cores/arduino`)
+    .filter(
+      (f) =>
+        f.endsWith(".cpp") ||
+        f.endsWith(".c") ||
+        f.endsWith(".s") ||
+        f.endsWith(".S")
+    );
+
+  G.core_files = G.core_files.map(
+    (f) => `${platformDir}/sdk/cores/arduino/${f}`
+  );
 
   G.COMPILER_AR = `${platformDir}/${G.toolchain_dir}/avr-ar`;
   G.COMPILER_GCC = `${platformDir}/${G.toolchain_dir}/avr-gcc`;
@@ -75,7 +85,9 @@ function compile(rawCode, boardName, config, cb) {
     let platformDirectory = `${engine.util.platformDir}/${GB.board.board_info.platform}`;
     let boardIncludeDir = `${boardDirectory}/include`;
     let platformIncludeDir = `${platformDirectory}/include`;
-    let context = JSON.parse(fs.readFileSync(boardDirectory + "/context.json", "utf8"));
+    let context = JSON.parse(
+      fs.readFileSync(boardDirectory + "/context.json", "utf8")
+    );
 
     log(`compiler.compile platformDir = ${platformDirectory}`);
     //--- init ---//
@@ -87,13 +99,21 @@ function compile(rawCode, boardName, config, cb) {
     }
     //---- inc folder ----//
     let app_dir = `${boardDirectory}/build/${boardName}`;
-    let inc_src = engine.util.walk(boardIncludeDir)
-      .filter(file => path.extname(file) === ".cpp" || path.extname(file) === ".c");
-    inc_src = inc_src.concat(engine.util.walk(platformIncludeDir)
-      .filter(file => path.extname(file) === ".cpp" || path.extname(file) === ".c"));
+    let inc_src = engine.util
+      .walk(boardIncludeDir)
+      .filter(
+        (file) => path.extname(file) === ".cpp" || path.extname(file) === ".c"
+      );
+    inc_src = inc_src.concat(
+      engine.util
+        .walk(platformIncludeDir)
+        .filter(
+          (file) => path.extname(file) === ".cpp" || path.extname(file) === ".c"
+        )
+    );
     let inc_switch = [];
     //--- step 1 load template and create full code ---//
-    let sourceCode = null
+    let sourceCode = null;
     let codeContext = null;
     if (config.isSourceCode) {
       sourceCode = rawCode;
@@ -105,20 +125,22 @@ function compile(rawCode, boardName, config, cb) {
       let pluginInfo = GB.plugin.pluginInfo;
       let incsRex = /#include\s*(?:\<|\")(.*?\.h)(?:\>|\")/gm;
       let m;
-      while (m = incsRex.exec(sourceCode)) {
+      while ((m = incsRex.exec(sourceCode))) {
         let incFile = m[1].trim();
         //lookup plugin exist inc file and not added to compiled files.
         let includedPlugin = pluginInfo.categories.find(
-          obj=>
+          (obj) =>
             obj.sourceFile.includes(incFile) &&
             !codeContext.plugins_includes_switch.includes(obj.sourceIncludeDir)
         );
         if (includedPlugin) {
           log("Include Plugin to compiler => " + includedPlugin.category.name);
-          codeContext.plugins_includes_switch.push(includedPlugin.sourceIncludeDir);
+          codeContext.plugins_includes_switch.push(
+            includedPlugin.sourceIncludeDir
+          );
           let cppFiles = includedPlugin.sourceFile
-            .filter(el=>el.endsWith(".cpp") || el.endsWith(".c"))
-            .map(el=>includedPlugin.sourceIncludeDir + "/" +el);
+            .filter((el) => el.endsWith(".cpp") || el.endsWith(".c"))
+            .map((el) => includedPlugin.sourceIncludeDir + "/" + el);
           codeContext.plugins_sources.push(...cppFiles);
         }
       }
@@ -142,22 +164,26 @@ function compile(rawCode, boardName, config, cb) {
     let ldflags = [];
     let libflags = [];
     if (context.cflags) {
-      cflags = context.cflags.map(f => f.replace(/\{board\}/g, boardDirectory));
+      cflags = context.cflags.map((f) =>
+        f.replace(/\{board\}/g, boardDirectory)
+      );
     }
     if (context.ldflags) {
-      ldflags = context.ldflags.map(
-        f => f.replace(/\{board\}/g, boardDirectory));
+      ldflags = context.ldflags.map((f) =>
+        f.replace(/\{board\}/g, boardDirectory)
+      );
     }
     if (context.libflags) {
-      libflags = context.libflags.map(
-        f => f.replace(/\{board\}/g, boardDirectory));
+      libflags = context.libflags.map((f) =>
+        f.replace(/\{board\}/g, boardDirectory)
+      );
     }
     //--- step 4 compile
     let contextBoard = {
       board_name: boardName,
       app_dir: app_dir,
       process_dir: boardDirectory,
-      board_context : context,
+      board_context: context,
       cb,
     };
 
@@ -170,79 +196,121 @@ function compile(rawCode, boardName, config, cb) {
         //return engine.util.promiseTimeout(1000);
         //}).then(() => {
         return linkObject(ldflags, libflags);
-      }).then(() => {
-      return createBin();
-    }).then(() => {
-      resolve();
-    }).catch(msg => {
-      log("error msg : " + msg);
-      reject(msg);
-    });
+      })
+      .then(() => {
+        return createBin();
+      })
+      .then(() => {
+        resolve();
+      })
+      .catch((msg) => {
+        log("error msg : " + msg);
+        reject(msg);
+      });
   });
 }
 //=====================================//
-const compileFiles = async function(
-  sources, boardCppOptions, boardcflags, plugins_includes_switch,
-  concurrent = 8) {
-  log('>>> Compile Files ...');
+const compileFiles = async function (
+  sources,
+  boardCppOptions,
+  boardcflags,
+  plugins_includes_switch,
+  concurrent = 8
+) {
+  log(">>> Compile Files ...");
   const queue = new PQueue({ concurrency: concurrent });
 
   return new Promise(async (resolve, reject) => {
-    let cflags = `${G.cflags.join(" ")} ${boardcflags.join(" ")}`;
-    let cppOptions = G.cpp_options.join(" ") + boardCppOptions.join(" ");
-    let inc_switch = plugins_includes_switch.map(obj => `-I"${obj}"`).join(" ");
-    let debug_opt = G.board_context.arch
-      ? (" -mmcu=" + G.board_context.mcu)
-      : "";
-    debug_opt += G.board_context.cpu_clock
-      ? (" -DF_CPU=" + G.board_context.cpu_clock)
-      : "";
-    
-    debug_opt +=  G.ARDUINO_VERSION ? (" -DARDUINO=" + G.ARDUINO_VERSION) : (G.board_context.arduino_version ? (" -DARDUINO=" + G.board_context.arduino_version) : "");
+    // ---- เริ่มแก้จากตรงนี้ ----
+    // ตัด -std=* ออกจากแฟล็กร่วม เพื่อไม่ให้ผิดภาษา
+    const stripStd = (arr = []) =>
+      arr.filter((f) => !/^(-std=|--std=)/.test(f));
 
-    debug_opt += " -DARDUINO_" + G.board_context.arch + " -DARDUINO_ARCH_";
+    const cppOptions = (G.cpp_options || [])
+      .concat(boardCppOptions || [])
+      .join(" ");
+    const inc_switch = plugins_includes_switch
+      .map((obj) => `-I"${obj}"`)
+      .join(" ");
+
+    let debug_opt = "";
+    if (G.board_context.mcu) debug_opt += " -mmcu=" + G.board_context.mcu;
+    if (G.board_context.cpu_clock)
+      debug_opt += " -DF_CPU=" + G.board_context.cpu_clock;
+    debug_opt += G.ARDUINO_VERSION
+      ? " -DARDUINO=" + G.ARDUINO_VERSION
+      : G.board_context.arduino_version
+      ? " -DARDUINO=" + G.board_context.arduino_version
+      : "";
+    debug_opt += " -DARDUINO_" + G.board_context.arch;
+    debug_opt += " -DARDUINO_ARCH_" + (G.board_context.arduino_arch || "AVR");
+    if (G.board_context.board_macro)
+      debug_opt += " -D" + G.board_context.board_macro;
+
+    // รวมแฟล็กร่วม แล้ว "ลบ -std=*" ออก"
+    const cflags_common = stripStd([
+      ...(G.cflags || []),
+      ...(boardcflags || []),
+    ]).join(" ");
+    const cppflags_common = stripStd([
+      ...(G.cppflags || []),
+      ...(boardcflags || []),
+    ]).join(" ");
 
     fs.copyFileSync(`${platformDir}/main.cpp`, `${G.app_dir}/main.cpp`);
     sources.push(`${G.app_dir}/main.cpp`);
     sources = sources.concat(G.core_files);
-    //console.log(G.core_files);
-    let exec = async function(file, cmd) {
+
+    let exec = async function (file, cmd) {
       try {
         log("Compiling => " + file);
-        const { stdout, stderr } = await execPromise(ospath(cmd),
-          { cwd: G.process_dir });
+        const { stdout, stderr } = await execPromise(ospath(cmd), {
+          cwd: G.process_dir,
+        });
         if (!stderr) {
           log(`Compiled ... ${file} OK.`);
           G.cb(`compiling... ${path.basename(file)} ok.`);
         } else {
           log(`Compiled... ${file} OK. (with warnings)`);
-          G.cb({
-            file: path.basename(file),
-            error: null
-          });
+          G.cb({ file: path.basename(file), error: null });
         }
       } catch (e) {
         log("Compile Error : " + e);
         console.error(`[arduino-avr].compiler.js catch something`, e.error);
         console.error(`[arduino-avr].compiler.js >>> `, e);
-        let _e = {
-          file: file,
-          error: e
-        };
-        reject(_e);
+        reject({ file, error: e });
       }
     };
+
     for (let i in sources) {
       let file = sources[i];
       let filename = getFileName(file);
-      //let fn_obj = `${G.app_dir}/${filename}.o`;
       let fn_obj = `${G.app_dir}/${filename}.o`;
-      let cmd_c = `"${G.COMPILER_GCC}" ${cppOptions} ${cflags} ${inc_switch} ${debug_opt} -c "${file}" -o "${fn_obj}"`;
-      let cmd_cpp = `"${G.COMPILER_CPP}" ${cppOptions} ${cflags} ${inc_switch} ${debug_opt} -c "${file}" -o "${fn_obj}"`;
-      let cmd = file.endsWith(".c")
-        ? cmd_c
-        : cmd_cpp;
-      queue.add(async () => { await exec(file, cmd); });
+
+      // สร้างคำสั่งตามชนิดไฟล์
+      const base = `${cppOptions} ${inc_switch} ${debug_opt}`;
+      // C (.c) → ใช้ avr-gcc + -std=gnu11
+      const cmd_c = `"${G.COMPILER_GCC}" ${base} ${cflags_common} -std=gnu11 -c "${file}" -o "${fn_obj}"`;
+      // C++ (.cpp/.cc/.cxx) → ใช้ avr-g++ + -std=gnu++11
+      const cmd_cpp = `"${G.COMPILER_CPP}" ${base} ${cppflags_common} -std=gnu++11 -fno-exceptions -fno-rtti -c "${file}" -o "${fn_obj}"`;
+      // ASM (.S/.s) → ใช้ avr-gcc + assembler-with-cpp
+      const cmd_s = `"${G.COMPILER_GCC}" ${base} ${cflags_common} -x assembler-with-cpp -c "${file}" -o "${fn_obj}"`;
+
+      let cmd;
+      if (file.endsWith(".c")) {
+        cmd = cmd_c;
+      } else if (/\.(cpp|cc|cxx)$/i.test(file)) {
+        cmd = cmd_cpp;
+      } else if (/\.(s|S)$/.test(file)) {
+        cmd = cmd_s;
+      } else {
+        // fallback: ถือเป็น C++
+        cmd = cmd_cpp;
+      }
+
+      queue.add(async () => {
+        await exec(file, cmd);
+      });
     }
     await queue.onIdle();
     resolve();
@@ -253,30 +321,40 @@ function linkObject(ldflags, extarnal_libflags) {
   log(`>>> Linking... ${G.ELF_FILE}`);
   G.cb(`linking... ${G.ELF_FILE}`);
   let flags = G.ldflags.concat(ldflags);
-  let libflags = (extarnal_libflags)
+  let libflags = extarnal_libflags
     ? G.ldlibflag.concat(extarnal_libflags).join(" ")
     : G.ldlibflag.join(" ");
   flags = G.ldflags.join(" ") + " " + ldflags.join(" ");
-  let obj_files = fs.readdirSync(G.app_dir).filter(f => f.endsWith(".o"));
-  obj_files = obj_files.map(f => `"${G.app_dir}/${f}"`).join(" ");
-  let debug_opt = G.board_context.arch
-    ? (" -mmcu=" + G.board_context.mcu)
+  let obj_files = fs.readdirSync(G.app_dir).filter((f) => f.endsWith(".o"));
+  obj_files = obj_files.map((f) => `"${G.app_dir}/${f}"`).join(" ");
+  let debug_opt = "";
+  if (G.board_context.mcu) {
+    debug_opt += " -mmcu=" + G.board_context.mcu;
+  }
+  if (G.board_context.cpu_clock) {
+    debug_opt += " -DF_CPU=" + G.board_context.cpu_clock;
+  }
+  debug_opt += G.ARDUINO_VERSION
+    ? " -DARDUINO=" + G.ARDUINO_VERSION
+    : G.board_context.arduino_version
+    ? " -DARDUINO=" + G.board_context.arduino_version
     : "";
-  debug_opt += G.board_context.cpu_clock
-    ? (" -DF_CPU=" + G.board_context.cpu_clock)
-    : "";
-  debug_opt += G.board_context.arduino_version
-    ? (" -DARDUINO=" + G.board_context.arduino_version)
-    : "";
-  debug_opt += " -DARDUINO_" + G.board_context.arch + " -DARDUINO_ARCH_" + ((G.board_context.arduino_arch) ? G.board_context.arduino_arch : "");
+
+  debug_opt += " -DARDUINO_" + G.board_context.arch;
+  debug_opt += " -DARDUINO_ARCH_" + (G.board_context.arduino_arch || "AVR");
+  if (G.board_context.board_macro) {
+    debug_opt += " -D" + G.board_context.board_macro; // เช่น ARDUINO_AVR_NANO
+  }
+
   let cmd = `"${G.COMPILER_GCC}" ${flags} ${debug_opt} -o ${G.ELF_FILE} ${obj_files} -L${G.app_dir} -lm`;
   return execPromise(ospath(cmd), { cwd: G.process_dir });
 }
 
 function archiveProgram(plugins_sources) {
   log(`>>> Archiving... ${G.ARCHIVE_FILE}`);
-  let obj_files = plugins_sources.map(
-    plugin => `"${G.app_dir}/${getName(plugin)}.o"`).join(" ");
+  let obj_files = plugins_sources
+    .map((plugin) => `"${G.app_dir}/${getName(plugin)}.o"`)
+    .join(" ");
   var cmd = `"${G.COMPILER_AR}" cru "${G.ARCHIVE_FILE}" ${obj_files}`;
   return execPromise(ospath(cmd), { cwd: G.process_dir });
 }
@@ -294,13 +372,17 @@ function createBin() {
 function flash(port, baudrate, stdio) {
   baudrate = G.board_context.baudrate || baudrate || 115200;
   stdio = stdio || "inherit";
+  const flashTimeoutMs = Number(G.board_context.flash_timeout_ms || 10000);
   let part = G.board_context.mcu || "atmega328p";
   let protocol = G.board_context.protocol || "arduino";
   let cmd = `"${G.COMPILER_AVRDUDE}" -C "${G.AVRDUDE_CONFIG}" -p${part} -c${protocol} -P${port} -b${baudrate} -D -Uflash:w:${G.BIN_FILE}:i`;
   log(`Flashing ... ${G.BIN_FILE}`);
   return execPromise(ospath(cmd), {
     cwd: G.process_dir,
-    stdio
+    stdio,
+    timeout: flashTimeoutMs,
+    killSignal: "SIGTERM",
+    windowsHide: true,
   });
 }
 
@@ -311,5 +393,5 @@ module.exports = {
   compileFiles,
   archiveProgram,
   createBin,
-  flash
+  flash,
 };

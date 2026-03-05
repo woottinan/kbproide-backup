@@ -10,5 +10,5 @@ module.exports = {
   download_url:
     "https://woottinan.github.io/kbide-board-repo/boards/NKP_ONE/NKP_ONE.zip",
   image: "/static/NKP_ONE.jpg",
-  version: "3.2",
+  version: "3.3.1",
 };

@@ -184,6 +184,41 @@ Blockly.Blocks['PuppyBot_Run_PID'] = {
   }
 };
 
+Blockly.Blocks['PuppyBot_Run_PID_lineColor'] = {
+  init: function() {
+    this.appendDummyInput()
+      .appendField("")
+      .appendField(new Blockly.FieldDropdown([["Front", "F"],["Back", "B"]]), "sensor");
+    this.appendDummyInput()
+      .appendField("Line color")
+      .appendField(new Blockly.FieldDropdown([["Black", "0"],["White", "1"]]), "line_color")
+      .appendField(" ");
+    this.appendDummyInput()
+      .appendField(new Blockly.FieldDropdown([["2WD", "0"],["4WD", "1"]]), "Driver");
+    this.appendValueInput("speed")
+      .setCheck("Number")
+      .appendField("Run_PD_Speed:");
+    this.appendValueInput("KP")
+      .setCheck("Number")
+      .appendField("KP:");
+    this.appendValueInput("KD")
+      .setCheck("Number")
+      .appendField("KD:");
+    this.setInputsInline(true);
+    this.setPreviousStatement(true, null);
+    this.setNextStatement(true, null);
+    this.setColour(330);
+    this.setTooltip("Rotate ro spin right a robot.");
+  },
+  onchange: function() {
+    if (!this.workspace || this.workspace.isFlyout) return;
+    var sensor = this.getFieldValue('sensor');
+    this.setColour(sensor === 'B' ? 280 : 330);
+  }
+};
+
+
+
 Blockly.Blocks['PuppyBot_Run_PID_until_frontSensor'] = {
   init: function() {
     this.appendDummyInput()
@@ -208,6 +243,44 @@ Blockly.Blocks['PuppyBot_Run_PID_until_frontSensor'] = {
     this.setTooltip("Rotate ro spin right a robot.");
   }
 };
+
+Blockly.Blocks['PuppyBot_Run_PID_until_frontSensor_lineColor'] = {
+  init: function() {
+    this.appendDummyInput()
+      .appendField("")
+      .appendField(new Blockly.FieldDropdown([["Front", "F"],["Back", "B"]]), "sensor");
+    this.appendDummyInput()
+      .appendField("Line color")
+      .appendField(new Blockly.FieldDropdown([["Black", "0"],["White", "1"]]), "line_color")
+      .appendField(" ");
+    this.appendDummyInput()
+      .appendField(new Blockly.FieldDropdown([["2WD", "0"],["4WD", "1"]]), "Driver");
+    this.appendValueInput("speed")
+      .setCheck("Number")
+      .appendField("Run_PD_Speed:");
+    this.appendValueInput("KP")
+      .setCheck("Number")
+      .appendField("KP:");
+    this.appendValueInput("KD")
+      .setCheck("Number")
+      .appendField("KD:");
+    this.appendValueInput("sumSensor")
+      .setCheck("Number")
+      .appendField("Check sumSensor:");
+    this.setInputsInline(true);
+    this.setPreviousStatement(true, null);
+    this.setNextStatement(true, null);
+    this.setColour(330);
+    this.setTooltip("Rotate ro spin right a robot.");
+  },
+  onchange: function() {
+    if (!this.workspace || this.workspace.isFlyout) return;
+    var sensor = this.getFieldValue('sensor');
+    this.setColour(sensor === 'B' ? 280 : 330);
+  }
+};
+
+
 
 Blockly.Blocks['set_calibrate_Front_sensor'] = {
   init: function() {
@@ -542,6 +615,140 @@ Blockly.Blocks['PID_readSumSensor_B'] = {
 
 
 
+// PID follow line by encoder (2WD/4WD, Forward/Backward, Speed, KP, KD, Encoder input, Pulses)
+Blockly.Blocks['PID_follow_line_by_encoder'] = {
+  init: function() {
+    this.appendDummyInput()
+      .appendField(new Blockly.FieldDropdown([["2WD","0"],["4WD","1"]]), "DRIVE")
+      .appendField("PID Line by Encoder");
+
+    this.appendDummyInput()
+      .appendField("Dir")
+      .appendField(new Blockly.FieldDropdown([["Forward","FWD"],["Backward","BWD"]]), "DIR");
+
+    this.appendValueInput("SPEED").setCheck("Number").appendField("Speed");
+    this.appendValueInput("KP").setCheck("Number").appendField("KP");
+    this.appendValueInput("KD").setCheck("Number").appendField("KD");
+
+    // User should provide a read-encoder block here.
+    this.appendValueInput("ENC_CUR").setCheck("Number").appendField("Encoder");
+
+    this.appendValueInput("PULSES").setCheck("Number").appendField("Pulses");
+    this.appendDummyInput("TIMEOUT_ROW")
+      .appendField("Timeout(ms 0=off)")
+      .appendField(new Blockly.FieldNumber(0, 0), "TIMEOUT");
+
+    this.setInputsInline(false);
+    this.setPreviousStatement(true, null);
+    this.setNextStatement(true, null);
+    this.setColour(330);
+    this.setTooltip("Follow line with PID until encoder reaches target pulses, then stop.");
+    this.updateColor_();
+  },
+  updateColor_: function() {
+    var dir = this.getFieldValue("DIR");
+    this.setColour(dir === "BWD" ? 280 : 330);
+  },
+  onchange: function() {
+    if (!this.workspace || this.isInFlyout) return;
+    this.updateColor_();
+  }
+};
+
+// PID follow line by encoder + save pulses
+Blockly.Blocks['PID_follow_line_by_encoder_store'] = {
+  init: function() {
+    this.appendDummyInput()
+      .appendField(new Blockly.FieldDropdown([["2WD","0"],["4WD","1"]]), "DRIVE")
+      .appendField("PID Line by Encoder + save pulses");
+
+    this.appendDummyInput()
+      .appendField("Dir")
+      .appendField(new Blockly.FieldDropdown([["Forward","FWD"],["Backward","BWD"]]), "DIR");
+
+    this.appendValueInput("SPEED").setCheck("Number").appendField("Speed");
+    this.appendValueInput("KP").setCheck("Number").appendField("KP");
+    this.appendValueInput("KD").setCheck("Number").appendField("KD");
+
+    this.appendValueInput("ENC_CUR").setCheck("Number").appendField("Encoder");
+    this.appendValueInput("PULSES").setCheck("Number").appendField("Pulses");
+    this.appendDummyInput()
+      .appendField("Reset encoder before start")
+      .appendField(new Blockly.FieldCheckbox("FALSE"), "RESET_ENC");
+    this.appendDummyInput("TIMEOUT_ROW_STORE")
+      .appendField("Timeout(ms 0=off)")
+      .appendField(new Blockly.FieldNumber(0, 0), "TIMEOUT");
+    this.appendDummyInput()
+      .appendField("Store pulses to")
+      .appendField(new Blockly.FieldVariable("pulses_log"), "VAR");
+
+    this.setInputsInline(false);
+    this.setPreviousStatement(true, null);
+    this.setNextStatement(true, null);
+    this.setColour(330);
+    this.setTooltip("Follow line with PID until encoder reaches target pulses, then stop, save traveled pulses to a variable. Optional encoder reset and timeout.");
+    this.updateColor_();
+  },
+  updateColor_: function() {
+    var dir = this.getFieldValue("DIR");
+    this.setColour(dir === "BWD" ? 280 : 330);
+  },
+  onchange: function() {
+    if (!this.workspace || this.isInFlyout) return;
+    this.updateColor_();
+  }
+};
+
+// PID follow line until cross (+)
+Blockly.Blocks['PID_follow_line_cross'] = {
+  init: function() {
+    this.appendDummyInput()
+      .appendField(new Blockly.FieldDropdown([["2WD","0"],["4WD","1"]]), "DRIVE")
+      .appendField("PIDlineCross+");
+
+    this.appendDummyInput()
+      .appendField("Dir")
+      .appendField(new Blockly.FieldDropdown([["Forward","FWD"],["Backward","BWD"]]), "DIR");
+
+    this.appendValueInput("SPEED").setCheck("Number").appendField("Speed");
+    this.appendValueInput("KP").setCheck("Number").appendField("KP");
+    this.appendValueInput("KD").setCheck("Number").appendField("KD");
+
+    this.appendValueInput("ENC_CUR").setCheck("Number").appendField("Read Encoder");
+    this.appendValueInput("SUM_THRESHOLD").setCheck("Number").appendField("Sum >=");
+
+    this.appendValueInput("CROSS_COUNT").setCheck("Number").appendField("Crosses");
+    this.appendDummyInput()
+      .appendField("Mode")
+      .appendField(new Blockly.FieldDropdown([["Encoder pulses","ENC"],["Time (ms)","TIME"]]), "EXTRA_MODE");
+    this.appendValueInput("EXTRA_PULSES").setCheck("Number").appendField("Move more after line (pulses/ms)");
+    this.appendDummyInput()
+      .appendField("Reset encoder before start")
+      .appendField(new Blockly.FieldCheckbox("FALSE"), "RESET_ENC");
+
+    this.appendDummyInput().appendField("Stop");
+    this.appendValueInput("STOP_DELAY").setCheck("Number").appendField("Delay(ms)");
+    this.appendDummyInput("TIMEOUT_ROW")
+      .appendField("Timeout(ms 0=off)")
+      .appendField(new Blockly.FieldNumber(0, 0), "TIMEOUT");
+
+    this.setInputsInline(false);
+    this.setPreviousStatement(true, null);
+    this.setNextStatement(true, null);
+    this.setColour(330);
+    this.setTooltip("Follow line with PID until N crosses (+), then extra pulses, stop and delay. Optional encoder reset and timeout.");
+    this.updateColor_();
+  },
+  updateColor_: function() {
+    var dir = this.getFieldValue("DIR");
+    this.setColour(dir === "BWD" ? 280 : 330);
+  },
+  onchange: function() {
+    if (!this.workspace || this.isInFlyout) return;
+    this.updateColor_();
+  }
+};
+
 
 
 
@@ -576,6 +783,25 @@ Blockly.Blocks["basic_forever_timeout"] = {
       .appendField("Forever timeout:");
     this.appendDummyInput()
         .appendField("ms  do");
+      
+    // this.appendDummyInput()
+    //   .appendField("do");
+    this.appendStatementInput('HANDLER');
+    this.setPreviousStatement(true);
+    this.setNextStatement(true);
+    this.setColour('#1DC020');
+    this.setTooltip("");
+    this.setHelpUrl("");
+  }
+};
+Blockly.Blocks["basic_forever_count"] = {
+  init: function() {
+    // this.appendDummyInput()
+    //   .appendField('Forever');
+    this.appendValueInput("timer")
+      .appendField("Repeat :");
+    this.appendDummyInput()
+        .appendField("time");
       
     // this.appendDummyInput()
     //   .appendField("do");

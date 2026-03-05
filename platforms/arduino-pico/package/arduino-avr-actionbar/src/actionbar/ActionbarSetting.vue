@@ -82,11 +82,13 @@ export default {
           if (ports.length > 0) {
             const excludePorts = ["/dev/tty.Bluetooth-Incoming-Port"];
 
-            this.comports = ports
+            const mappedPorts = ports
               .filter((p) => !excludePorts.includes(p.comName))
               .map((port) => {
                 let label = port.comName;
-                const description = `${port.pnpId || ""} ${port.manufacturer || ""} ${port.friendlyName || ""}`.toUpperCase();
+                const description = `${port.pnpId || ""} ${
+                  port.manufacturer || ""
+                } ${port.friendlyName || ""}`.toUpperCase();
                 const isCH340 =
                   description.includes("CH340") ||
                   description.includes("USB-SERIAL") ||
@@ -96,29 +98,69 @@ export default {
                   description.includes("USB SERIAL") ||
                   description.includes("USB SERIAL DEVICE") ||
                   description.includes("VID_2E8A");
+                const isLikelyUsb =
+                  !!port.pnpId ||
+                  /USB|VID_|PID_|ACM|CDC|CH340|CP210|FTDI|SERIAL|ROBOT|RP2040/i.test(
+                    description
+                  );
 
-                if (isCH340) label += " (CH340)";
+                if (isCH340) label += " (ROBOT)";
 
                 return {
                   value: port.comName,
                   text: label,
+                  isRobot: isCH340,
+                  isLikelyUsb,
                 };
               });
+            this.comports = mappedPorts;
+            const boardName = String(
+              this.$global.board &&
+                this.$global.board.board_info &&
+                this.$global.board.board_info.name
+                ? this.$global.board.board_info.name
+                : ""
+            ).toLowerCase();
+            const bootAutoSelectBoards = [
+              "puppybot",
+              "puppybot6",
+              "titanbot",
+              "minipuppy",
+            ];
+            const shouldFallbackFirstPort =
+              bootAutoSelectBoards.includes(boardName);
 
-            const preferredPortObj = this.comports.find((p) => p.text.includes("CH340")) || this.comports[0];
-            this.currentPort = preferredPortObj;
+            const preferredPortObj =
+              mappedPorts.find((p) => p.isRobot) ||
+              mappedPorts.find((p) => p.isLikelyUsb) ||
+              (shouldFallbackFirstPort ? mappedPorts[0] : null) ||
+              null;
             this.baudrate = 921600;
-
-            const realPort = (preferredPortObj && preferredPortObj.value) || preferredPortObj;
-            this.$global.board.package["arduino-avr-actionbar"].comport = realPort;
-            this.$global.board.package["arduino-avr-actionbar"].baudrate = 921600;
+            if (preferredPortObj) {
+              this.currentPort = preferredPortObj;
+              const realPort =
+                (preferredPortObj && preferredPortObj.value) || preferredPortObj;
+              this.$global.board.package["arduino-avr-actionbar"].comport =
+                realPort;
+              this.$global.board.package[
+                "arduino-avr-actionbar"
+              ].baudrate = 921600;
+            } else {
+              this.currentPort = null;
+              this.$global.board.package["arduino-avr-actionbar"].comport = "";
+            }
           } else {
             this.comports = [];
             this.currentPort = null;
+            this.$global.board.package["arduino-avr-actionbar"].comport = "";
           }
         })
+
         .catch((err) => {
           console.log("Error on list port", err);
+          this.comports = [];
+          this.currentPort = null;
+          this.$global.board.package["arduino-avr-actionbar"].comport = "";
         });
     },
   },
@@ -131,7 +173,12 @@ export default {
     },
     currentPort(val) {
       console.log("current Port changed. to", val);
-      const realPort = val && typeof val === "object" ? val.value : typeof val === "string" ? val.split(" ")[0] : null;
+      const realPort =
+        val && typeof val === "object"
+          ? val.value
+          : typeof val === "string"
+          ? val.split(" ")[0]
+          : null;
       this.$global.board.package["arduino-avr-actionbar"].comport = realPort;
     },
     baudrate(val) {

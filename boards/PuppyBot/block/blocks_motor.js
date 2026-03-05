@@ -349,4 +349,76 @@ Blockly.Blocks['PuppyBot_stop_ch'] = {
     this.setTooltip("");
   }
 };
+
+//เพิ่มใหม่ 15/9/2025
+Blockly.Blocks['PuppyBot_stop_time'] = {
+  init: function() {
+    this.appendDummyInput()
+        .appendField("Stop Moving for");
+
+    this.appendValueInput("time")
+        .setCheck("Number")
+        .appendField("time (ms) =");
+
+    this.setInputsInline(true);   // 👈 ทำให้เรียงในแนวนอน
+    this.setPreviousStatement(true, null);
+    this.setNextStatement(true, null);
+    this.setColour(180);
+    this.setTooltip("Stop all motors for a specific time in ms");
+    this.setHelpUrl("");
+  }
+};
+
+
+//เพิ่มใหม่ 16/9/2025
+/* -----------------------------------------------------------
+ * Drive (2WD/4WD) unified block
+ * ---------------------------------------------------------*/
+Blockly.Blocks['drive_move'] = {
+  init: function () {
+    this.appendDummyInput()
+        .appendField("Drive")
+        .appendField(new Blockly.FieldDropdown([["2WD","2WD"],["4WD","4WD"]]), "DRIVE")
+        .appendField("mode")
+        .appendField(new Blockly.FieldDropdown([
+          ["Forward",  "FWD"],
+          ["Backward","BWD"],
+          ["Spin Left","SPIN_L"],
+          ["Spin Right","SPIN_R"],
+          ["Turn Left","TURN_L"],
+          ["Turn Right","TURN_R"],
+        ]), "MODE")
+        .appendField("speed %");
+    this.appendValueInput("SPEED")
+        .setCheck("Number")
+        .setAlign(Blockly.ALIGN_RIGHT)
+        .appendField("")  // ช่องค่า speed
+    ;
+
+    // optional: delay ขณะวิ่ง
+    this.appendValueInput("RUN_DELAY")
+        .setCheck("Number")
+        .setAlign(Blockly.ALIGN_RIGHT)
+        .appendField("run delay (ms)");
+
+    // stop options
+    this.appendDummyInput()
+        .setAlign(Blockly.ALIGN_RIGHT)
+        .appendField("then Stop?")
+        .appendField(new Blockly.FieldCheckbox("TRUE"), "DO_STOP");
+    this.appendValueInput("STOP_DELAY")
+        .setCheck("Number")
+        .setAlign(Blockly.ALIGN_RIGHT)
+        .appendField("stop delay (ms)");
+
+    this.setPreviousStatement(true, null);
+    this.setNextStatement(true, null);
+    this.setColour(170); // สีโทนมอเตอร์ (ปรับได้ตามธีมคุณ)
+    this.setTooltip("Unified drive for 2WD/4WD with mode, speed, delays and optional stop");
+    this.setHelpUrl("");
+  }
+};
+
+
+
 }

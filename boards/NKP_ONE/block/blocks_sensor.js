@@ -363,6 +363,17 @@ module.exports = function(Blockly){
  this.setHelpUrl("");
   }
 };
+Blockly.Blocks['IMU_resetTo180'] = {
+  init: function() {
+    this.appendDummyInput()
+        .appendField("Reset IMU To 180");
+    this.setPreviousStatement(true, null);
+    this.setNextStatement(true, null);
+    this.setColour(65);
+ this.setTooltip("Reset IMU To 180");
+ this.setHelpUrl("");
+  }
+};
 Blockly.Blocks['IMU_update'] = {
   init: function() {
     this.appendDummyInput()
@@ -378,7 +389,7 @@ Blockly.Blocks['IMU_getData_Yaw'] = {
     init: function() {
       this.appendDummyInput()
           .appendField("getYawData")
-          .appendField(new Blockly.FieldDropdown([["getCurrentYaw","0"],["getContinuousYaw","1"], ["getOffsetYaw","2"]]), "axis");
+          .appendField(new Blockly.FieldDropdown([["Fix_direction","3"],["getCurrentYaw","0"],["getContinuousYaw","1"], ["getOffsetYaw","2"]]), "axis");
       this.setInputsInline(true);
       this.setOutput(true, "Number");
       this.setColour(65);
@@ -401,7 +412,10 @@ Blockly.Blocks['IMU_getData'] = {
 Blockly.Blocks['IMU_TurnPID'] = {
   init: function() {
     this.appendDummyInput()
-        .appendField("TurnPID to angle=");
+          .appendField("")
+          .appendField(new Blockly.FieldDropdown([["Spin","0"],["Turn","1"], ["Turn (Back)","2"]]), "condition");
+    this.appendDummyInput()
+        .appendField("PID to angle=");
     this.appendValueInput("S0")
       .setCheck("Number")
       .appendField("");
@@ -427,8 +441,11 @@ Blockly.Blocks['IMU_TurnPID'] = {
 Blockly.Blocks['IMU_TurnByDirection'] = {
   init: function() {
     this.appendDummyInput()
-          .appendField("Turn to Direction=")
-          .appendField(new Blockly.FieldDropdown([["⬆ turn_180","0"],["➡ turn_270","1"], ["⬇ turn_390","2"], ["⬅ turn_90","3"],
+          .appendField("")
+          .appendField(new Blockly.FieldDropdown([["Spin","0"],["Turn","1"], ["Turn (Back)","2"]]), "condition");
+    this.appendDummyInput()
+          .appendField(" to Direction=")
+          .appendField(new Blockly.FieldDropdown([["⬆ turn_180","0"],["➡ turn_270","1"], ["⬇ turn_360","2"], ["⬅ turn_90","3"],
                                                   ["⬋ turn_45","4"],["⬉ turn_135","5"], ["⬈ turn_225","6"], ["⬊ turn_315","7"]]), "direction");
     this.setPreviousStatement(true, null);
     this.setNextStatement(true, null);
@@ -440,7 +457,10 @@ Blockly.Blocks['IMU_TurnByDirection'] = {
 Blockly.Blocks['IMU_TurnByAngle'] = {
   init: function() {
     this.appendDummyInput()
-          .appendField("Turn By angle =")
+          .appendField("")
+          .appendField(new Blockly.FieldDropdown([["Spin","0"],["Turn","1"], ["Turn (Back)","2"]]), "condition");
+    this.appendDummyInput()
+          .appendField(" By angle =")
           .appendField(new Blockly.FieldDropdown([["90","0"],["-90","1"], ["180","2"], ["-180","3"], ["45","4"], ["-45","5"]]), "angle");
     this.setPreviousStatement(true, null);
     this.setNextStatement(true, null);
@@ -553,10 +573,9 @@ Blockly.Blocks['IMU_moveStraightDirection_noLoop'] = {
     this.appendDummyInput()
           .appendField("(Want loop) Move  ")
           .appendField(new Blockly.FieldDropdown([["⬆ Forward","0"],["⬇ Backward","1"]]), "dir");
-    this.appendDummyInput()
-          .appendField("At ")
-          .appendField(new Blockly.FieldDropdown([["⬆ North","0"],["➡ East","1"], ["⬇ South","2"], ["⬅ West","3"],
-                                                ["⬋ SW","4"],["⬉ NW","5"], ["⬈ NE","6"], ["⬊ SE","7"]]), "angle");
+    this.appendValueInput("S0")
+      .setCheck("Number")
+      .appendField("angle=");
     this.appendValueInput("S1")
       .setCheck("Number")
       .appendField("speed=");
@@ -570,6 +589,41 @@ Blockly.Blocks['IMU_moveStraightDirection_noLoop'] = {
     this.setPreviousStatement(true, null);
     this.setNextStatement(true, null);
     this.setColour(200);
+    this.setTooltip("");
+  }
+};
+
+Blockly.Blocks['IMU_moveStraightPID_Encoder'] = {
+  init: function() {
+    
+    this.appendDummyInput()
+          .appendField("Move Encoder ")
+          .appendField(new Blockly.FieldDropdown([["⬆ Forward","0"],["⬇ Backward","1"]]), "dir");
+    this.appendValueInput("S0")
+      .setCheck("Number")
+      .appendField("Straight At Angle=");
+    this.appendValueInput("S1")
+      .setCheck("Number")
+      .appendField("speed=");
+    this.appendValueInput("S2")
+      .setCheck("Number")
+      .appendField("pulse=");
+    this.appendValueInput("S3")
+      .setCheck("Number")
+      .appendField("KP=");
+    this.appendValueInput("S4")
+      .setCheck("Number")
+      .appendField("KI=");
+    this.appendValueInput("S5")
+      .setCheck("Number")
+      .appendField("KD=");
+    this.appendDummyInput()
+        .appendField("Slow before Stop")
+        .appendField(new Blockly.FieldCheckbox("TRUE"), "Slow");
+    this.setInputsInline(true);
+    this.setPreviousStatement(true, null);
+    this.setNextStatement(true, null);
+    this.setColour(65);
     this.setTooltip("");
   }
 };

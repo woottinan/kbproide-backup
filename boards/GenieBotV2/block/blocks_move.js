@@ -522,6 +522,79 @@ Blockly.Blocks["move_check_back"] = {
 };
 
 
+//เพิ่มใหม่ 9/10/2025
+// === Added: Advanced PID follow-by-encoder (2WD) ===
+Blockly.Blocks["move_PID_Encoder_Advanced"] = {
+  init: function () {
+    this.appendDummyInput().appendField("PD(2WD) by pulse count");
+    this.appendValueInput("SPEED").setCheck("Number").appendField("Speed");
+    this.appendValueInput("KP").setCheck("Number").appendField("KP");
+    this.appendValueInput("KD").setCheck("Number").appendField("KD");
+    this.appendValueInput("PULSE").setCheck("Number").appendField("Pulse");
+    this.appendDummyInput()
+        .appendField("Stop/No Stop")
+        .appendField(new Blockly.FieldCheckbox("TRUE"), "DO_STOP");
+    this.appendValueInput("STOP_DELAY").setCheck("Number").appendField("Delay after stop");
+    this.setInputsInline(true);
+    this.setPreviousStatement(true);
+    this.setNextStatement(true);
+    this.setColour(330);
+    this.setTooltip("วิ่งตามเส้นแบบ PD จนกว่าจะครบจำนวนพัลส์จาก encoder แล้วหยุดตามตัวเลือก");
+    this.setHelpUrl("");
+  }
+};
+
+
+
+// === Spin until a specific light sensor sees black, then stop (with pre-turn & timeout param) ===
+Blockly.Blocks["spin_until_sensor_black"] = {
+  init: function () {
+    this.appendDummyInput()
+      .appendField("spin until sensor black");
+
+    this.appendDummyInput()
+      // .appendField("ทิศทาง")
+      .appendField(new Blockly.FieldDropdown([
+        ["Spin Left","LEFT"],
+        ["Spin Right","RIGHT"]
+      ]), "DIR");
+
+    this.appendValueInput("SPEED")
+      .setCheck("Number")
+      .appendField("Speed (0-100%)");
+
+    this.appendValueInput("PRE_TURN_MS")
+      .setCheck("Number")
+      .appendField("Turns off the line before the condition(ms)");
+
+    // <<< เพิ่มอินพุต Timeout >>>
+    this.appendValueInput("TIMEOUT_MS")
+      .setCheck("Number")
+      .appendField("Timeout (ms)");
+
+    this.appendDummyInput()
+      .appendField("Light Sensor (1-8)")
+      .appendField(new Blockly.FieldDropdown([
+        ["1","1"], ["2","2"], ["3","3"], ["4","4"],
+        ["5","5"], ["6","6"], ["7","7"], ["8","8"]
+      ]), "SENSOR_IDX");
+
+    this.setInputsInline(true);
+    this.setPreviousStatement(true);
+    this.setNextStatement(true);
+    this.setColour(210);
+    this.setTooltip("หมุนตามทิศทาง/ความเร็วที่กำหนด เลี้ยวนำตามเวลา PRE_TURN_MS จากนั้นหมุนต่อจนกว่า Light Sensor ที่เลือกจะเจอสีดำ หรือจนเกิน Timeout แล้วหยุด (ao)");
+    this.setHelpUrl("");
+  }
+};
+
+
+
+
+
+
+
+
 
 
 

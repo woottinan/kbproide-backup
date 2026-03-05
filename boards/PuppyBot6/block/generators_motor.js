@@ -182,5 +182,73 @@ Blockly.JavaScript['PuppyBot_backward2_4WD'] = function(block) {
   return code;
 };
 
+//เพิ่มใหม่ 17/09/2025
+Blockly.JavaScript['PuppyBot_drive_move'] = function(block) {
+    var drive = block.getFieldValue('drive');   // "2" | "4" | "6"
+    var dir   = block.getFieldValue('dir');     // FWD|BWD|TL|TR|SL|SR
+    var spd   = Blockly.JavaScript.valueToCode(block, 'speed', Blockly.JavaScript.ORDER_ATOMIC) || '0';
+    var dly   = Blockly.JavaScript.valueToCode(block, 'delay_ms', Blockly.JavaScript.ORDER_ATOMIC) || '0';
+    var stop  = block.getFieldValue('STOP') === 'TRUE';
+    var sDly  = Blockly.JavaScript.valueToCode(block, 'stop_delay', Blockly.JavaScript.ORDER_ATOMIC) || '0';
+
+    var code = '';
+
+    // ---------- 2WD ----------
+    if (drive === '2') {
+      if (dir === 'FWD') { code += 'motor(1,'+spd+'); motor(2,'+spd+');\n'; }
+      if (dir === 'BWD') { code += 'motor(1,-'+spd+'); motor(2,-'+spd+');\n'; }
+      if (dir === 'TL')  { code += 'motor(1,0); motor(2,-'+spd+');\n'; }
+      if (dir === 'TR')  { code += 'motor(1,-'+spd+'); motor(2,0);\n'; }
+      if (dir === 'SL')  { code += 'motor(1,-'+spd+'); motor(2,'+spd+');\n'; }
+      if (dir === 'SR')  { code += 'motor(1,'+spd+'); motor(2,-'+spd+');\n'; }
+    }
+    // ---------- 4WD ----------
+    else if (drive === '4') {
+      if (dir === 'FWD') { code += 'motor_control(0,'+spd+');\n'; }
+      if (dir === 'BWD') { code += 'motor_control(1,'+spd+');\n'; }
+      if (dir === 'TL')  { code += 'motor_control(2,'+spd+');\n'; }
+      if (dir === 'TR')  { code += 'motor_control(3,'+spd+');\n'; }
+      if (dir === 'SL')  { code += 'motor_control(4,'+spd+');\n'; }
+      if (dir === 'SR')  { code += 'motor_control(5,'+spd+');\n'; }
+    }
+    // ---------- 6WD ----------
+    else {
+      if (dir === 'FWD') {
+        code += 'motor(1,'+spd+'); motor(3,'+spd+'); motor(5,'+spd+');\n';
+        code += 'motor(2,'+spd+'); motor(4,'+spd+'); motor(6,'+spd+');\n';
+      }
+      if (dir === 'BWD') {
+        code += 'motor(1,-'+spd+'); motor(3,-'+spd+'); motor(5,-'+spd+');\n';
+        code += 'motor(2,-'+spd+'); motor(4,-'+spd+'); motor(6,-'+spd+');\n';
+      }
+      if (dir === 'TL') {
+        code += 'motor(1,0); motor(3,0); motor(5,0);\n';
+        code += 'motor(2,'+spd+'); motor(4,'+spd+'); motor(6,'+spd+');\n';
+      }
+      if (dir === 'TR') {
+        code += 'motor(1,'+spd+'); motor(3,'+spd+'); motor(5,'+spd+');\n';
+        code += 'motor(2,0); motor(4,0); motor(6,0);\n';
+      }
+      if (dir === 'SL') {
+        code += 'motor(1,-'+spd+'); motor(3,-'+spd+'); motor(5,-'+spd+');\n';
+        code += 'motor(2,'+spd+'); motor(4,'+spd+'); motor(6,'+spd+');\n';
+      }
+      if (dir === 'SR') {
+        code += 'motor(1,'+spd+'); motor(3,'+spd+'); motor(5,'+spd+');\n';
+        code += 'motor(2,-'+spd+'); motor(4,-'+spd+'); motor(6,-'+spd+');\n';
+      }
+    }
+
+    // ---------- Delay ----------
+    code += 'delay('+dly+');\n';
+
+    // ---------- Stop + stop delay ----------
+    if (stop) {
+      code += 'ao();\n';
+      code += 'if ('+sDly+'>0) delay('+sDly+');\n';
+    }
+
+    return code;
+  };
 
 }

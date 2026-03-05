@@ -23,6 +23,7 @@ namespace PuppyBotIMU {
     static float newYaw = 0;
     static float pitch = 0;
     static float roll = 0;
+    static float Ref_offset_Con = 0;
     static int state_begin_Encoder_M1 = 0;
     static int state_begin_Encoder_M2 = 0;
     static int Set_Mode_Gyro =0;
@@ -32,18 +33,25 @@ namespace PuppyBotIMU {
     }
     void resetBoard() {
         Serial.println("Rebooting...");
-        while (1);
+        //while (1);
     }
     void init_encoder(int position_motor){
         if(position_motor == 1){
+            pinMode(17, INPUT);
+            pinMode(18, INPUT);
+            pinMode(19, OUTPUT);
+            pinMode(20, OUTPUT);
             state_begin_Encoder_M1 = 1;
             encoder_PIO_M1.begin();
         }
         else{
+            pinMode(17, OUTPUT);
+            pinMode(18, OUTPUT);
+            pinMode(19, INPUT);
+            pinMode(20, INPUT);
             state_begin_Encoder_M2 = 1;
             encoder_PIO_M2.begin();
         }
-        
     }
     void initIMU() {
         Wire1.setSDA(6);
@@ -106,6 +114,20 @@ namespace PuppyBotIMU {
         float siny_cosp = 2 * (qw * qz + qx * qy);
         float cosy_cosp = 1 - 2 * (qy * qy + qz * qz);
         roll = atan2(siny_cosp, cosy_cosp) * 180.0 / M_PI;
+
+        // Legacy behavior: swap pitch/roll to match older board orientation.
+        // If this is wrong for your setup, remove the two lines below.
+        float __tmp = roll;
+        roll = pitch;
+        pitch = __tmp;
+
+        // Make "nose up" positive on the swapped pitch axis.
+        // If you want the opposite sign, remove or negate this line.
+        pitch = -pitch;
+
+        // Make "left tilt" positive on the swapped roll axis.
+        // If you want the opposite sign, remove or negate this line.
+        roll = -roll;
     }
 
     float getYaw() {
@@ -177,8 +199,42 @@ namespace PuppyBotIMU {
 
     float getPitch() { updateIMU(); return pitch; }
     float getRoll() { updateIMU(); return roll; }
+    // Cached getters: assume updateIMU() already called in this loop.
+    float getPitchCached() { return pitch; }
+    float getRollCached() { return roll; }
+    float getYawCached() {
+        if (isnan(newYaw)) return read_Yaw;
+        float yaw = newYaw;
+        if (yaw < 0) yaw += 360;
+        if (yaw > 360) yaw -= 360;
+        read_Yaw = yaw;
+        return yaw;
+    }
+    void updateContinuousYawCached() {
+      static float lastYaw = 0;
+      static bool firstRun = true;
+
+      float currentYaw = getYawCached();
+      if (firstRun) {
+        continuousYaw = currentYaw;
+        lastYaw = currentYaw;
+        firstRun = false;
+        return;
+      }
+
+      float deltaYaw = currentYaw - lastYaw;
+      if (deltaYaw > 180.0) deltaYaw -= 360.0;
+      if (deltaYaw < -180.0) deltaYaw += 360.0;
+
+      continuousYaw += deltaYaw;
+      lastYaw = currentYaw;
+    }
     float getOffsetYaw() { return offset_yaw; }
-    float getContinuousYaw() { updateContinuousYaw(); return continuousYaw; }
+    float getContinuousYaw() { updateContinuousYaw(); return continuousYaw + Ref_offset_Con ; }
+    
+    void resetGyro() {float y = getContinuousYaw();   
+        Ref_offset_Con = 180.0f - y;
+        continuousYaw = y;  }
     void resetContinuousYaw() { continuousYaw = getYaw(); }
 }
 

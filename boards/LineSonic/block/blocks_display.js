@@ -52,17 +52,6 @@ module.exports = function(Blockly) {
 //   }
 // };
 
-    Blockly.Blocks['Read_ADC_ALL'] = {
-    init: function() {
-      this.appendDummyInput()
-          .appendField("Read Analog from sensor");
-      this.setPreviousStatement(true, null);
-      this.setNextStatement(true, null);
-      this.setColour(65);
-   this.setTooltip("Buzzer beep");
-   this.setHelpUrl("");
-    }
-  };
 
 
   Blockly.Blocks["i2c128x64_create_image"] = {

@@ -119,60 +119,106 @@
 
     },
     methods: {
+      _translateCompileErrorThai(errors) {
+        const raw = Array.isArray(errors)
+          ? errors
+              .filter(Boolean)
+              .map((e) =>
+                typeof e === "string"
+                  ? e
+                  : e && (e.stderr || e.message || e.error)
+                  ? e.stderr || e.message || e.error
+                  : String(e)
+              )
+              .join("\n")
+          : typeof errors === "string"
+          ? errors
+          : errors && (errors.stderr || errors.message || errors.error)
+          ? errors.stderr || errors.message || errors.error
+          : String(errors || "");
+        const full = raw.trim();
+        const generic =
+          "\u0e04\u0e2d\u0e21\u0e44\u0e1e\u0e25\u0e4c\u0e44\u0e21\u0e48\u0e1c\u0e48\u0e32\u0e19: \u0e42\u0e04\u0e49\u0e14\u0e1c\u0e34\u0e14\u0e2b\u0e23\u0e37\u0e2d\u0e40\u0e02\u0e35\u0e22\u0e19\u0e42\u0e04\u0e49\u0e14\u0e44\u0e21\u0e48\u0e04\u0e23\u0e1a";
+        const noBoardMsg =
+          "\u0e44\u0e21\u0e48\u0e1e\u0e1a\u0e1a\u0e2d\u0e23\u0e4c\u0e14: \u0e44\u0e21\u0e48\u0e44\u0e14\u0e49\u0e40\u0e2a\u0e35\u0e22\u0e1a\u0e2a\u0e32\u0e22\u0e2d\u0e31\u0e1b\u0e42\u0e2b\u0e25\u0e14";
+        if (!full) return generic;
+        if (
+          /Failed to connect to Espressif device|No serial data received|could not open port|access is denied|permission denied|Cannot find COMPORT|PortNotOpenError|serial\.serialutil/i.test(
+            full
+          )
+        ) {
+          return noBoardMsg;
+        }
+        return generic;
+      },
+      getRealComPort() {
+        const rawPort = G.board.package["arduino-esp32-actionbar"].comport;
+        if (!rawPort || typeof rawPort !== "string") return "";
+        return rawPort.split(" ")[0];
+      },
       run() { //find port and mac
+        const SKIP_UPLOAD = { skip: true };
+        const noBoardMsg = "\u0e44\u0e21\u0e48\u0e1e\u0e1a\u0e1a\u0e2d\u0e23\u0e4c\u0e14: \u0e44\u0e21\u0e48\u0e44\u0e14\u0e49\u0e40\u0e2a\u0e35\u0e22\u0e1a\u0e2a\u0e32\u0e22\u0e2d\u0e31\u0e1b\u0e42\u0e2b\u0e25\u0e14";
         G.$emit("compile-begin"); //<<<<< fire event
         console.log("---> step 1 <---");
-        comport = G.board.package["arduino-esp32-actionbar"].comport;
-        baudrate = G.board.package["arduino-esp32-actionbar"].baudrate;
-        this.stepResult["1"].msg = `Finding board using ${comport}`;
-        if (!comport) {
-          console.log("------ process error ------");
-          this.stepResult["1"].msg = `Cannot find COMPORT : ${comport}`;
-          this.stepResult["1"].result = false;
-          this.failed = true;
-          return;
-        }
-        boardCompiler.readMac({
-          portName: comport,
-          baudrate,
-        }).then(boardMac => {
-          this.stepResult["1"].msg += ` MAC ${boardMac.mac}`;
-          mac = boardMac.mac;
-          boardName = mac.replace(/:/g, "-");
-          console.log(`[STEP 1] got it boardName = ${boardName} mac = ${mac}`);
-          this.compileStep = 2;
-          console.log("---> step 2 <---");
+        this.compileStep = 1;
+        this.failed = false;
+        this.stepResult["1"].result = true;
+        this.stepResult["2"].result = true;
+        this.stepResult["3"].result = true;
+        this.stepResult["1"].msg = "check";
+        this.stepResult["2"].msg = "";
+        this.stepResult["3"].msg = "";
 
-          this.stepResult["2"].msg = "Compile board ... ";
-          //setInterval(() => {
-          //console.log("running..");
-          //this.stepResult["2"].msg += ".";
-          //}, 100);
-          //------ just update it prevent unupdated data -------//
-          G.editor.rawCode = G.editor.Blockly.JavaScript.workspaceToCode(G.editor.workspace);
-          var xml = G.editor.Blockly.Xml.domToText(G.editor.Blockly.Xml.workspaceToDom(G.editor.Blockly.mainWorkspace));
-          G.editor.blockCode = xml;
-          //----------------------------------------------------//
-          var rawCode = (G.editor.mode >= 3) ? G.editor.sourceCode : G.editor.rawCode;
-          var isSourceCode = (G.editor.mode >= 3) ? true : false;
-          var config = {
-            board_mac_addr: mac,
-            isSourceCode: isSourceCode,
-          };
-          let compileCb = (status) => {
-            console.log(`compileCb called.`);
-            this.stepResult["2"].msg = status;
-          };
-          return boardCompiler.compile(rawCode, boardName, config, compileCb);
-        }).then(() => {
+        this.compileStep = 2;
+        console.log("---> step 2 <---");
+
+        this.stepResult["2"].msg = "Compile board ... ";
+        //------ just update it prevent unupdated data -------//
+        G.editor.rawCode = G.editor.Blockly.JavaScript.workspaceToCode(G.editor.workspace);
+        var xml = G.editor.Blockly.Xml.domToText(G.editor.Blockly.Xml.workspaceToDom(G.editor.Blockly.mainWorkspace));
+        G.editor.blockCode = xml;
+        //----------------------------------------------------//
+        var rawCode = (G.editor.mode >= 3) ? G.editor.sourceCode : G.editor.rawCode;
+        var isSourceCode = (G.editor.mode >= 3) ? true : false;
+        boardName = "ff-ff-ff-ff-ff-ff";
+        let compileConfig = {
+          board_mac_addr: "ff:ff:ff:ff:ff:ff",
+          isSourceCode: isSourceCode,
+        };
+        let compileCb = (status) => {
+          // Keep full compile details in console only.
+          console.log(`[compile] ${status}`);
+        };
+        boardCompiler.compile(rawCode, boardName, compileConfig, compileCb).then(() => {
           G.$emit("compile-success"); //<<<<< fire event
           this.stepResult["2"].msg = "Compile done!";
           this.compileStep = 3;
-          this.stepResult["3"].msg = "Uploading ... ";
           console.log("---> step 3 <---");
+
+          comport = this.getRealComPort();
+          baudrate = G.board.package["arduino-esp32-actionbar"].baudrate;
+          this.stepResult["3"].msg = `Finding board using ${comport || "-"}`;
+          if (!comport) {
+            this.stepResult["3"].msg = noBoardMsg;
+            this.stepResult["3"].result = false;
+            this.failed = true;
+            return SKIP_UPLOAD;
+          }
+          return boardCompiler.readMac({
+            portName: comport,
+            baudrate,
+          });
+        }).then(boardMac => {
+          if (boardMac === SKIP_UPLOAD) return SKIP_UPLOAD;
+          this.stepResult["3"].msg += ` MAC ${boardMac.mac}`;
+          mac = boardMac.mac;
+          console.log(`[STEP 3] got it boardName = ${boardName} mac = ${mac}`);
+          this.stepResult["3"].msg = "Uploading ... ";
           G.$emit("upload-begin"); //<<<<< fire event
           return boardCompiler.flash(comport, baudrate);
-        }).then(() => {
+        }).then(uploadResult => {
+          if (uploadResult === SKIP_UPLOAD) return;
           this.stepResult["3"].msg = "Upload success";
           this.compileStep = 4;
           G.$emit("upload-success"); //<<<<< fire event
@@ -184,18 +230,31 @@
             console.error(`errors:`, errors);
             G.$emit("compile-error", errors); //<<<<< fire event
             if (this.compileStep === 1) {
-              this.stepResult["1"].msg = "Cannot find KidBright : " + err;
+              this.stepResult["1"].msg = noBoardMsg;
               this.stepResult["1"].result = false;
             } else if (this.compileStep === 2) {
-              this.stepResult["2"].msg = `${errors.join("\n")}`;
+              this.stepResult["2"].msg = this._translateCompileErrorThai(
+                errors
+              );
               this.stepResult["2"].result = false;
             } else if (this.compileStep === 3) {
-              this.stepResult["3"].msg = "Cannot upload program : " + err;
+              this.stepResult["3"].msg = this._translateCompileErrorThai([
+                errors,
+                err,
+              ]);
               this.stepResult["3"].result = false;
             }
           }).catch(e => {
-            this.stepResult["1"].msg = `${err}`;
-            this.stepResult["1"].result = false;
+            if (this.compileStep === 1) {
+              this.stepResult["1"].msg = noBoardMsg;
+              this.stepResult["1"].result = false;
+            } else if (this.compileStep === 2) {
+              this.stepResult["2"].msg = this._translateCompileErrorThai([err]);
+              this.stepResult["2"].result = false;
+            } else if (this.compileStep === 3) {
+              this.stepResult["3"].msg = this._translateCompileErrorThai([err]);
+              this.stepResult["3"].result = false;
+            }
             this.failed = true;
           });
         });
@@ -215,3 +274,4 @@
     },
   };
 </script>
+

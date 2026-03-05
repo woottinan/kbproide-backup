@@ -19,6 +19,7 @@ namespace PuppyBotIMU {
     static float roll = 0;
     static int state_begin_Encoder = 0;
     static float Ref_offset = 0;
+    static float Ref_offset_Con = 0;
 
     void resetBoard() {
         Serial.println("Rebooting...");
@@ -138,7 +139,10 @@ namespace PuppyBotIMU {
     float getPitch() { updateIMU(); return pitch; }
     float getRoll() { updateIMU(); return roll; }
     float getOffsetYaw() { return offset_yaw; }
-    float getContinuousYaw() { updateContinuousYaw(); return continuousYaw; }
+    float getContinuousYaw() { updateContinuousYaw(); return continuousYaw + Ref_offset_Con; }
+    void resetGyro() {float y = getContinuousYaw();   
+        Ref_offset_Con = 180.0f - y;
+        continuousYaw = y;  }
     void resetContinuousYaw() { continuousYaw = getYaw(); }
 }
 

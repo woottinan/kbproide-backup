@@ -1,10 +1,21 @@
 #include <Servo.h>
 #include <Adafruit_GFX.h>    // Core graphics library
 #include <Adafruit_ST7735.h> // Hardware-specific library for ST7735
-#include <Adafruit_ST7789.h> // Hardware-specific library for ST7789
 #include <Adafruit_TCS34725.h>
 #include <SPI.h>
 #include <Wire.h>
+
+// Compatibility for older Adafruit_ST7735 library (no ST77XX_ colors)
+#ifndef ST77XX_BLACK
+#define ST77XX_BLACK   ST7735_BLACK
+#define ST77XX_WHITE   ST7735_WHITE
+#define ST77XX_RED     ST7735_RED
+#define ST77XX_GREEN   ST7735_GREEN
+#define ST77XX_BLUE    ST7735_BLUE
+#define ST77XX_YELLOW  ST7735_YELLOW
+#define ST77XX_CYAN    ST7735_CYAN
+#define ST77XX_MAGENTA ST7735_MAGENTA
+#endif
 
 
 #define TFT_CS   (17)
@@ -69,6 +80,9 @@ int _Sensitive_F = 80;
 int _Sensitive_B = 80;
 int current_degree_servo  = 90;
 
+unsigned long loop_timer;
+uint8_t status_resetYaw180 = 0;
+
 
 void softTone(int frequency, int duration) {
   long period = 1000000L / frequency; // คาบเวลา (microseconds)
@@ -98,7 +112,6 @@ void puppybot_setup() {
   analogWriteResolution(10);
   analogWriteRange(1023);
   tft_.initR(INITR_BLACKTAB);
-  tft_.setSPISpeed(40000000);
   tft_.setRotation(1);
   tft_.fillScreen(ST77XX_BLACK);
   pinMode(6, INPUT_PULLUP);
@@ -285,16 +298,41 @@ void wait_SW1() {
     tft_.setTextSize(2);
     
 
+    // Original single-color lines (kept for rollback)
+    // drawString("0="+String(ADC(0))+"  ",0,0);
+    // drawString("1="+String(ADC(1))+"  ",80,0);
+    // drawString("2="+String(ADC(2))+"  ",0,17);
+    // drawString("3="+String(ADC(3))+"  ",80,17);
+    // drawString("4="+String(ADC(4))+"  ",0,34);
+    // drawString("5="+String(ADC(5))+"  ",80,34);
+    // drawString("6="+String(ADC(6))+"  ",0,51);
+    // drawString("7="+String(ADC(7))+"  ",80,51);
+    // drawString("8="+String(ADC(8))+"  ",0,68);
+    // drawString("9="+String(ADC(9))+"  ",80,68);
+    // drawString("10="+String(ADC(10))+"  ",0,85);
+
+    // Per-channel colors
+    tft_.setTextColor(ST77XX_YELLOW, ST77XX_BLACK);
     drawString("0="+String(ADC(0))+"  ",0,0);
+    tft_.setTextColor(ST77XX_CYAN, ST77XX_BLACK);
     drawString("1="+String(ADC(1))+"  ",80,0);
+    tft_.setTextColor(ST77XX_GREEN, ST77XX_BLACK);
     drawString("2="+String(ADC(2))+"  ",0,17);
+    tft_.setTextColor(ST77XX_MAGENTA, ST77XX_BLACK);
     drawString("3="+String(ADC(3))+"  ",80,17);
+    tft_.setTextColor(ST77XX_RED, ST77XX_BLACK);
     drawString("4="+String(ADC(4))+"  ",0,34);
+    tft_.setTextColor(ST77XX_WHITE, ST77XX_BLACK);
     drawString("5="+String(ADC(5))+"  ",80,34);
+    tft_.setTextColor(ST77XX_BLUE, ST77XX_BLACK);
     drawString("6="+String(ADC(6))+"  ",0,51);
+    tft_.setTextColor(ST77XX_YELLOW, ST77XX_BLACK);
     drawString("7="+String(ADC(7))+"  ",80,51);
+    tft_.setTextColor(ST77XX_CYAN, ST77XX_BLACK);
     drawString("8="+String(ADC(8))+"  ",0,68);
+    tft_.setTextColor(ST77XX_GREEN, ST77XX_BLACK);
     drawString("9="+String(ADC(9))+"  ",80,68);
+    tft_.setTextColor(ST77XX_MAGENTA, ST77XX_BLACK);
     drawString("10="+String(ADC(10))+"  ",0,85);
   } while (digitalRead(6) == 1);
   buzzer(500,100);
@@ -1147,4 +1185,111 @@ int Read_Color_TCS_B(int color_of_sensor)
  }
 
   return data_color;
+}
+
+
+
+// helper: คำนวณความกว้างข้อความ (ฟอนต์เริ่มต้นของ GFX = 6px กว้าง 8px สูง)
+int textWidth(const char* str, int size) {
+  return strlen(str) * 6 * size;
+}
+int textHeight(int size) {
+  return 8 * size;
+}
+
+uint16_t rgb888_to_565(const char* hex) {
+  if (!hex || hex[0] != '#') return ST77XX_WHITE;
+  unsigned long v = strtoul(hex + 1, NULL, 16);
+  uint8_t r = (v >> 16) & 0xFF;
+  uint8_t g = (v >> 8) & 0xFF;
+  uint8_t b = v & 0xFF;
+  return ((r >> 3) << 11) | ((g >> 2) << 5) | (b >> 3);
+}
+
+void menu_show(const char* label, const char* colorHex, const char* bgColorHex) {
+  int W = tft_.width();
+  int H = tft_.height();
+
+  tft_.fillScreen(ST77XX_BLACK);
+
+  uint16_t bg = rgb888_to_565(bgColorHex);
+  uint16_t border = rgb888_to_565(colorHex);
+  uint16_t text = rgb888_to_565(colorHex);
+
+  int pad = 8;
+  int boxX = pad;
+  int boxY = (H / 2) - 20;
+  int boxW = W - (pad * 2);
+  int boxH = 40;
+
+  tft_.fillRect(boxX, boxY, boxW, boxH, bg);
+  tft_.drawRect(boxX, boxY, boxW, boxH, border);
+
+  int labelSize = 2;
+  int labelX = (W - textWidth(label, labelSize)) / 2;
+  int labelY = boxY + (boxH / 2) - (textHeight(labelSize) / 2);
+  printText(labelX, labelY, label, labelSize, text);
+
+  const char* hint = "Press SW1 to select";
+  int hintSize = 1;
+  int hintX = (W - textWidth(hint, hintSize)) / 2;
+  int hintY = boxY + boxH + 6;
+  printText(hintX, hintY, hint, hintSize, text);
+}
+
+void program_show(const char* label, const char* colorHex, const char* bgColorHex) {
+  int W = tft_.width();
+  int H = tft_.height();
+
+  tft_.fillScreen(ST77XX_BLACK);
+
+  uint16_t bg = rgb888_to_565(bgColorHex);
+  uint16_t border = rgb888_to_565(colorHex);
+  uint16_t text = rgb888_to_565(colorHex);
+
+  int pad = 8;
+  int boxX = pad;
+  int boxY = (H / 2) - 20;
+  int boxW = W - (pad * 2);
+  int boxH = 40;
+
+  tft_.fillRect(boxX, boxY, boxW, boxH, bg);
+  tft_.drawRect(boxX, boxY, boxW, boxH, border);
+
+  int size = 2;
+  int textX = (W - textWidth(label, size)) / 2;
+  int textY = boxY + (boxH / 2) - (textHeight(size) / 2);
+  printText(textX, textY, label, size, text);
+}
+
+void program_done_show(const char* colorHex, const char* bgColorHex) {
+  int W = tft_.width();
+  int H = tft_.height();
+
+  tft_.fillScreen(ST77XX_BLACK);
+
+  uint16_t bg = rgb888_to_565(bgColorHex);
+  uint16_t border = rgb888_to_565(colorHex);
+  uint16_t text = rgb888_to_565(colorHex);
+
+  int pad = 8;
+  int boxX = pad;
+  int boxY = (H / 2) - 20;
+  int boxW = W - (pad * 2);
+  int boxH = 40;
+
+  tft_.fillRect(boxX, boxY, boxW, boxH, bg);
+  tft_.drawRect(boxX, boxY, boxW, boxH, border);
+
+  const char* msg = "Program done";
+  int msgSize = 2;
+  int msgX = (W - textWidth(msg, msgSize)) / 2;
+  int msgY = boxY + (boxH / 2) - (textHeight(msgSize) / 2);
+  printText(msgX, msgY, msg, msgSize, text);
+
+  const char* hint = "Press SW1 to menu";
+  int hintSize = 1;
+  int hintX = (W - textWidth(hint, hintSize)) / 2;
+  int hintY = boxY + boxH + 6;
+  printText(hintX, hintY, hint, hintSize, text);
 }

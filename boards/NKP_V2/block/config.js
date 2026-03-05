@@ -1,12 +1,12 @@
 const dirIcon = Vue.prototype.$global.board.board_info.dir;
 module.exports = {
-    base_blocks : [ // use "blocks : [ " in normally situation but this need to override base block from esp-idf platforms
+    base_blocks: [ // use "blocks : [ " in normally situation but this need to override base block from esp-idf platforms
         {
-            name : 'Display',
+            name: 'Display',
             index: 1,
-            color : '230',
-            icon : '/static/icons/icons8_picture_96px_1.png',
-            blocks : [
+            color: '230',
+            icon: '/static/icons/icons8_picture_96px_1.png',
+            blocks: [
                 /*{
                     xml : `<block type="variables_set">
                                 <field name="VAR">img1</field>
@@ -51,9 +51,9 @@ module.exports = {
                 },*/
                 'i2c128x64_display_clear',
                 'i2c128x64_display_display',
-                { 
-                    xml : 
-                    `<block type="i2c128x64_display_print">
+                {
+                    xml:
+                        `<block type="i2c128x64_display_print">
                         <value name="text">
                             <shadow type="basic_string">
                                 <field name="VALUE">Hello world!</field>
@@ -71,11 +71,11 @@ module.exports = {
                         </value>
                     </block>`
                 },
-                'basic_string', 
+                'basic_string',
                 'text_join',
-                { 
-                    xml : 
-                    `<block type="i2c128x64_display_draw_line">
+                {
+                    xml:
+                        `<block type="i2c128x64_display_draw_line">
                         <value name="x0">
                             <shadow type="math_number">
                                 <field name="NUM">10</field>
@@ -98,9 +98,9 @@ module.exports = {
                         </value>
                     </block>`
                 },
-                { 
-                    xml : 
-                    `<block type="i2c128x64_display_draw_rect">
+                {
+                    xml:
+                        `<block type="i2c128x64_display_draw_rect">
                         <value name="x">
                             <shadow type="math_number">
                                 <field name="NUM">10</field>
@@ -123,9 +123,9 @@ module.exports = {
                         </value>
                     </block>`
                 },
-                { 
-                    xml : 
-                    `<block type="i2c128x64_display_draw_circle">
+                {
+                    xml:
+                        `<block type="i2c128x64_display_draw_circle">
                         <value name="x">
                             <shadow type="math_number">
                                 <field name="NUM">64</field>
@@ -143,9 +143,9 @@ module.exports = {
                         </value>
                     </block>`
                 },
-                { 
-                    xml : 
-                    `<block type="i2c128x64_display_draw_progress_bar">
+                {
+                    xml:
+                        `<block type="i2c128x64_display_draw_progress_bar">
                         <value name="x">
                             <shadow type="math_number">
                                 <field name="NUM">0</field>
@@ -173,9 +173,9 @@ module.exports = {
                         </value>
                     </block>`
                 },
-                { 
-                    xml : 
-                    `<block type="i2c128x64_display_draw_pixel">
+                {
+                    xml:
+                        `<block type="i2c128x64_display_draw_pixel">
                         <value name="x">
                             <shadow type="math_number">
                                 <field name="NUM">64</field>
@@ -189,8 +189,8 @@ module.exports = {
                     </block>`
                 },
                 {
-                    xml : 
-                    `<block type="i2c128x64_display_string_width">
+                    xml:
+                        `<block type="i2c128x64_display_string_width">
                         <value name="text">
                             <shadow type="basic_string">
                                 <field name="VALUE">Hello world!</field>
@@ -204,11 +204,11 @@ module.exports = {
             ]
         },
         {
-            name : 'Sensor',
+            name: 'Sensor',
             index: 2,
-            color : '230',
-            icon : '/static/icons/icons8_thermometer_96px.png',
-            blocks : [
+            color: '230',
+            icon: '/static/icons/icons8_thermometer_96px.png',
+            blocks: [
                 'sw1_press',
                 'button_1_status',
                 //'Knob_status',
@@ -223,8 +223,8 @@ module.exports = {
                 'reset_encoderB',
                 //'Voltage_status',
                 {
-                    xml : 
-                    `<block type="TCS_color_status">
+                    xml:
+                        `<block type="TCS_color_status">
                         <value name="_color">
                             <shadow type="math_number">
                                 <field name="NUM">500</field>
@@ -234,8 +234,8 @@ module.exports = {
                 },
                 'Init_IMU',
                 {
-                    xml : 
-                    `<block type="IMU_status">
+                    xml:
+                        `<block type="IMU_status">
                         <value name="angle_">
                             <shadow type="math_number">
                                 <field name="NUM">500</field>
@@ -244,8 +244,8 @@ module.exports = {
                     </block>`
                 },
                 {
-                    xml : 
-                    `<block type="NKP_beep_delay">
+                    xml:
+                        `<block type="NKP_beep_delay">
                         <value name="_delay">
                             <shadow type="math_number">
                                 <field name="NUM">500</field>
@@ -258,13 +258,15 @@ module.exports = {
                 {
                     xml: `<sep gap="25"></sep><label text="ใช้งาน IMU รุ่นใหม่ " web-class="main-content"></label>`
                 },
-                
+
                 'IMU_begin',
-                {xml:
-                      `<block type="IMU_set_dataFor_turnDirection">
+                'IMU_resetTo180',
+                {
+                    xml:
+                        `<block type="IMU_set_dataFor_turnDirection">
                             <value name="S0">
                                 <shadow type="math_number">
-                                    <field name="NUM">15</field>
+                                    <field name="NUM">20</field>
                                 </shadow>
                             </value>
                             <value name="S1">
@@ -274,12 +276,12 @@ module.exports = {
                             </value>
                             <value name="S2">
                                 <shadow type="math_number">
-                                    <field name="NUM">2</field>
+                                    <field name="NUM">1</field>
                                 </shadow>
                             </value>
                             <value name="S3">
                                 <shadow type="math_number">
-                                    <field name="NUM">0.1</field>
+                                    <field name="NUM">0.05</field>
                                 </shadow>
                             </value>
                             <value name="S4">
@@ -288,14 +290,16 @@ module.exports = {
                                 </shadow>
                             </value>
                         </block>`
-              },
+                },
                 'IMU_getData',
                 'IMU_getData_Yaw',
+                'IMU_getDirectionAngle',
                 'IMU_TurnByAngle',
-                
+
                 'IMU_TurnByDirection',
-                {xml:
-                      `<block type="IMU_TurnPID">
+                {
+                    xml:
+                        `<block type="IMU_TurnPID">
                             <value name="S0">
                                 <shadow type="math_number">
                                     <field name="NUM">90</field>
@@ -322,9 +326,10 @@ module.exports = {
                                 </shadow>
                             </value>
                         </block>`
-              },
-              {xml:
-                      `<block type="IMU_moveStraightPID">
+                },
+                {
+                    xml:
+                        `<block type="IMU_moveStraightPID">
                             <value name="S0">
                                 <shadow type="math_number">
                                     <field name="NUM">90</field>
@@ -356,9 +361,11 @@ module.exports = {
                                 </shadow>
                             </value>
                         </block>`
-              },
-              {xml:
-                      `<block type="IMU_moveStraightDirection">
+                },
+
+                {
+                    xml:
+                        `<block type="IMU_moveStraightDirection">
                             <value name="S1">
                                 <shadow type="math_number">
                                     <field name="NUM">50</field>
@@ -385,22 +392,236 @@ module.exports = {
                                 </shadow>
                             </value>
                         </block>`
-              },
-              
-                
+                },
+                {
+                    xml:
+                        `<block type="IMU_moveStraightPID_Encoder">
+                             <value name="S0">
+                                <shadow type="math_number">
+                                    <field name="NUM">180</field>
+                                </shadow>
+                            </value>
+                            <value name="S1">
+                                <shadow type="math_number">
+                                    <field name="NUM">50</field>
+                                </shadow>
+                            </value>
+                            <value name="S2">
+                                <shadow type="math_number">
+                                    <field name="NUM">2000</field>
+                                </shadow>
+                            </value>
+                            <value name="S3">
+                                <shadow type="math_number">
+                                    <field name="NUM">1</field>
+                                </shadow>
+                            </value>
+                            <value name="S4">
+                                <shadow type="math_number">
+                                    <field name="NUM">0</field>
+                                </shadow>
+                            </value>
+                             <value name="S5">
+                                <shadow type="math_number">
+                                    <field name="NUM">0</field>
+                                </shadow>
+                            </value>
+                        </block>`
+                },
+
+
+
+                {
+                    xml:
+                        `<block type="IMU_moveStraightPID_MecanumSlide">
+                            <field name="RUNMODE">ENC</field>
+                            <value name="S0">
+                                <shadow type="math_number">
+                                    <field name="NUM">0</field>
+                                </shadow>
+                            </value>
+                            <value name="S1">
+                                <shadow type="math_number">
+                                    <field name="NUM">50</field>
+                                </shadow>
+                            </value>
+                            <value name="S2">
+                                <shadow type="math_number">
+                                    <field name="NUM">200</field>
+                                </shadow>
+                            </value>
+                            <value name="S3">
+                                <shadow type="math_number">
+                                    <field name="NUM">1</field>
+                                </shadow>
+                            </value>
+                            <value name="S4">
+                                <shadow type="math_number">
+                                    <field name="NUM">0</field>
+                                </shadow>
+                            </value>
+                             <value name="S5">
+                                <shadow type="math_number">
+                                    <field name="NUM">0.5</field>
+                                </shadow>
+                            </value>
+                        </block>`
+                },
+
+                {
+                    xml:
+                        `<block type="IMU_moveStraightPID_MecanumSlide_noLoop">
+                            <value name="S0">
+                                <shadow type="math_number">
+                                    <field name="NUM">0</field>
+                                </shadow>
+                            </value>
+                            <value name="S1">
+                                <shadow type="math_number">
+                                    <field name="NUM">50</field>
+                                </shadow>
+                            </value>
+                            <value name="S3">
+                                <shadow type="math_number">
+                                    <field name="NUM">1</field>
+                                </shadow>
+                            </value>
+                             <value name="S5">
+                                <shadow type="math_number">
+                                    <field name="NUM">0.5</field>
+                                </shadow>
+                            </value>
+                        </block>`
+                },
+                {
+                    xml:
+                        `<block type="IMU_moveStraightYaw_noLoop">
+                            <value name="S0">
+                                <shadow type="math_number">
+                                    <field name="NUM">0</field>
+                                </shadow>
+                            </value>
+                            <value name="S1">
+                                <shadow type="math_number">
+                                    <field name="NUM">50</field>
+                                </shadow>
+                            </value>
+                            <value name="S3">
+                                <shadow type="math_number">
+                                    <field name="NUM">1</field>
+                                </shadow>
+                            </value>
+                            <value name="S5">
+                                <shadow type="math_number">
+                                    <field name="NUM">0.5</field>
+                                </shadow>
+                            </value>
+                        </block>`
+                },
+
+
+                {
+                    xml:
+                        `<block type="IMU_moveStraightYaw_noLoop_Enc">
+                            <field name="ENC_VAR">enc_FWD</field>
+                            <value name="S0">
+                                <shadow type="math_number">
+                                    <field name="NUM">0</field>
+                                </shadow>
+                            </value>
+                            <value name="S1">
+                                <shadow type="math_number">
+                                    <field name="NUM">50</field>
+                                </shadow>
+                            </value>
+                            <value name="S3">
+                                <shadow type="math_number">
+                                    <field name="NUM">1</field>
+                                </shadow>
+                            </value>
+                            <value name="S5">
+                                <shadow type="math_number">
+                                    <field name="NUM">0.5</field>
+                                </shadow>
+                            </value>
+                        </block>`
+                },
+
+                {
+                    xml:
+                        `<block type="controls_whileUntil">
+                        <field name="MODE">WHILE</field>
+                        <value name="BOOL">
+                            <block type="logic_compare">
+                            <field name="OP">GT</field>
+                            <value name="A">
+                                <block type="Ultrasonic_Sensor" />
+                            </value>
+                            <value name="B">
+                                <shadow type="math_number">
+                                <field name="NUM">10</field>
+                                </shadow>
+                            </value>
+                            </block>
+                        </value>
+                        <statement name="DO">
+                            <block type="IMU_moveStraightYaw_noLoop">
+                            <value name="S0">
+                                <shadow type="math_number">
+                                    <field name="NUM">180</field>
+                                </shadow>
+                            </value>
+                            <value name="S1">
+                                <shadow type="math_number">
+                                <field name="NUM">50</field>
+                                </shadow>
+                            </value>
+                            <value name="S3">
+                                <shadow type="math_number">
+                                <field name="NUM">1</field>
+                                </shadow>
+                            </value>
+                            <value name="S5">
+                                <shadow type="math_number">
+                                <field name="NUM">0.5</field>
+                                </shadow>
+                            </value>
+                            </block>
+                        </statement>
+                        </block>
+                        `
+                },
+
+                {
+                    xml:
+                        `<block type="NKP_loop_end_when">
+                        <value name="START">
+                            <shadow type="math_number">
+                                <field name="NUM">0</field>
+                            </shadow>
+                        </value>
+                        <value name="VALUE">
+                            <shadow type="math_number">
+                                <field name="NUM">1000</field>
+                            </shadow>
+                        </value>
+                    </block>`
+                },
+
+
             ]
         },
         {
-            name : 'GPIO',
+            name: 'GPIO',
             index: 3,
-            color : '230',
-            icon : '/static/icons/icons8_electronics_96px.png',
-            blocks : [
+            color: '230',
+            icon: '/static/icons/icons8_electronics_96px.png',
+            blocks: [
                 'io_board_read',
                 'io_board_write',
                 {
-                    xml : 
-                    `<block type="io_board_write_value">
+                    xml:
+                        `<block type="io_board_write_value">
                         <value name="value">
                             <shadow type="math_number">
                                 <field name="NUM">1</field>
@@ -409,8 +630,8 @@ module.exports = {
                     </block>`
                 },
                 {
-                    xml : 
-                    `<block type="io_setpin">
+                    xml:
+                        `<block type="io_setpin">
                         <value name="pin">
                             <shadow type="math_number">
                                 <field name="NUM">25</field>
@@ -419,8 +640,8 @@ module.exports = {
                     </block>`
                 },
                 {
-                    xml : 
-                    `<block type="io_digital_read">
+                    xml:
+                        `<block type="io_digital_read">
                         <value name="pin">
                             <shadow type="math_number">
                                 <field name="NUM">32</field>
@@ -429,8 +650,8 @@ module.exports = {
                     </block>`
                 },
                 {
-                    xml : 
-                    `<block type="io_digital_write">
+                    xml:
+                        `<block type="io_digital_write">
                         <value name="pin">
                             <shadow type="math_number">
                                 <field name="NUM">33</field>
@@ -442,10 +663,10 @@ module.exports = {
                             </shadow>
                         </value>
                     </block>`
-                },                
+                },
                 {
-                    xml : 
-                    `<block type="io_analog_read">
+                    xml:
+                        `<block type="io_analog_read">
                         <value name="pin">
                             <shadow type="math_number">
                                 <field name="NUM">36</field>
@@ -454,7 +675,7 @@ module.exports = {
                     </block>`
                 },
                 {
-                    xml :
+                    xml:
                         `<block type="io_analog_write">
                         <value name="value">
                             <shadow type="math_number">
@@ -464,8 +685,8 @@ module.exports = {
                     </block>`
                 },
                 {
-                    xml : 
-                    `<block type="io_pwm_write">
+                    xml:
+                        `<block type="io_pwm_write">
                         <value name="pin">
                             <shadow type="math_number">
                                 <field name="NUM">36</field>
@@ -479,8 +700,8 @@ module.exports = {
                     </block>`
                 },
                 {
-                    xml : 
-                    `<block type="io_pulse_in">
+                    xml:
+                        `<block type="io_pulse_in">
                         <value name="pin">
                             <shadow type="math_number">
                                 <field name="NUM">36</field>
@@ -490,8 +711,8 @@ module.exports = {
                 },
                 'io_shift_in',
                 {
-                    xml : 
-                    `<block type="io_shift_out">
+                    xml:
+                        `<block type="io_shift_out">
                         <value name="data">
                             <shadow type="math_number">
                                 <field name="NUM">127</field>
@@ -500,16 +721,16 @@ module.exports = {
                     </block>`
                 }
             ]
-        },        
+        },
         {
-            name : 'Time',
+            name: 'Time',
             index: 4,
-            color : '230',
-            icon : '/static/icons/icons8_Story_Time_96px.png',
-            blocks : [
+            color: '230',
+            icon: '/static/icons/icons8_Story_Time_96px.png',
+            blocks: [
                 {
-                    xml : 
-                    `<block type="time_delay">
+                    xml:
+                        `<block type="time_delay">
                         <value name="delay">
                             <shadow type="math_number">
                                 <field name="NUM">500</field>
@@ -528,18 +749,18 @@ module.exports = {
                 'time_millis',
                 'time_micros'
             ]
-        },        
+        },
         {
-            name : 'Motor',
+            name: 'Motor',
             index: 5,
-            color : '230',
+            color: '230',
             //icon: "/static/icons/icons8_workflow_128px.png",
             icon: `file:///${dirIcon}/static/motor.png`,
-            blocks : [
+            blocks: [
 
                 {
-                    xml : 
-                    `<block type="NKP_control_voltage">
+                    xml:
+                        `<block type="NKP_control_voltage">
                         <value name="volt">
                             <shadow type="math_number">
                                 <field name="NUM">7</field>
@@ -547,9 +768,9 @@ module.exports = {
                         </value>
                     </block>`
                 },
-                { 
-                    xml : 
-                    `<block type="NKP_servo">
+                {
+                    xml:
+                        `<block type="NKP_servo">
                         <value name="ch">
                             <shadow type="math_number">
                                 <field name="NUM">1</field>
@@ -562,9 +783,9 @@ module.exports = {
                         </value>
                     </block>`
                 },
-                { 
-                    xml : 
-                    `<block type="NKP_servo_speed_control">
+                {
+                    xml:
+                        `<block type="NKP_servo_speed_control">
                         <value name="ch">
                             <shadow type="math_number">
                                 <field name="NUM">1</field>
@@ -589,8 +810,18 @@ module.exports = {
                 },
                 'NKP_motor_stop',
                 {
-                    xml : 
-                    `<block type="NKP_motor_stop_ch">
+                    xml:
+                        `<block type=\"NKP_motor_stop_delay\">
+                        <value name=\"delay\">
+                            <shadow type=\"math_number\">
+                                <field name=\"NUM\">500</field>
+                            </shadow>
+                        </value>
+                    </block>`
+                },
+                {
+                    xml:
+                        `<block type="NKP_motor_stop_ch">
                         <value name="speed">
                             <shadow type="math_number">
                                 <field name="NUM">50</field>
@@ -598,30 +829,10 @@ module.exports = {
                         </value>
                     </block>`
                 },
-                 
+
                 {
-                    xml : 
-                    `<block type="NKP_V2motor2WD">
-                        <value name="speed">
-                            <shadow type="math_number">
-                                <field name="NUM">50</field>
-                            </shadow>
-                        </value>
-                    </block>`
-                },
-                {
-                    xml : 
-                    `<block type="NKP_V2motor4WD">
-                        <value name="speed">
-                            <shadow type="math_number">
-                                <field name="NUM">50</field>
-                            </shadow>
-                        </value>
-                    </block>`
-                },
-                {
-                    xml : 
-                    `<block type="NKP_V2motor_Mecanum">
+                    xml:
+                        `<block type="NKP_V2motor2WD">
                         <value name="speed">
                             <shadow type="math_number">
                                 <field name="NUM">50</field>
@@ -630,8 +841,8 @@ module.exports = {
                     </block>`
                 },
                 {
-                    xml : 
-                    `<block type="NKP_motor_forward">
+                    xml:
+                        `<block type="NKP_V2motor4WD">
                         <value name="speed">
                             <shadow type="math_number">
                                 <field name="NUM">50</field>
@@ -640,8 +851,8 @@ module.exports = {
                     </block>`
                 },
                 {
-                    xml : 
-                    `<block type="NKP_motor_backward">
+                    xml:
+                        `<block type="NKP_V2motor_Mecanum">
                         <value name="speed">
                             <shadow type="math_number">
                                 <field name="NUM">50</field>
@@ -650,8 +861,8 @@ module.exports = {
                     </block>`
                 },
                 {
-                    xml : 
-                    `<block type="NKP_motor_spin_left">
+                    xml:
+                        `<block type="NKP_motor_forward">
                         <value name="speed">
                             <shadow type="math_number">
                                 <field name="NUM">50</field>
@@ -660,8 +871,8 @@ module.exports = {
                     </block>`
                 },
                 {
-                    xml : 
-                    `<block type="NKP_motor_spin_right">
+                    xml:
+                        `<block type="NKP_motor_backward">
                         <value name="speed">
                             <shadow type="math_number">
                                 <field name="NUM">50</field>
@@ -670,8 +881,8 @@ module.exports = {
                     </block>`
                 },
                 {
-                    xml : 
-                    `<block type="NKP_motor_turn_left">
+                    xml:
+                        `<block type="NKP_motor_spin_left">
                         <value name="speed">
                             <shadow type="math_number">
                                 <field name="NUM">50</field>
@@ -680,8 +891,8 @@ module.exports = {
                     </block>`
                 },
                 {
-                    xml : 
-                    `<block type="NKP_motor_turn_right">
+                    xml:
+                        `<block type="NKP_motor_spin_right">
                         <value name="speed">
                             <shadow type="math_number">
                                 <field name="NUM">50</field>
@@ -689,9 +900,29 @@ module.exports = {
                         </value>
                     </block>`
                 },
-                { 
-                    xml : 
-                    `<block type="NKP_motor">
+                {
+                    xml:
+                        `<block type="NKP_motor_turn_left">
+                        <value name="speed">
+                            <shadow type="math_number">
+                                <field name="NUM">50</field>
+                            </shadow>
+                        </value>
+                    </block>`
+                },
+                {
+                    xml:
+                        `<block type="NKP_motor_turn_right">
+                        <value name="speed">
+                            <shadow type="math_number">
+                                <field name="NUM">50</field>
+                            </shadow>
+                        </value>
+                    </block>`
+                },
+                {
+                    xml:
+                        `<block type="NKP_motor">
                         <value name="ch">
                             <shadow type="math_number">
                                 <field name="NUM">50</field>
@@ -709,9 +940,9 @@ module.exports = {
                         </value>
                     </block>`
                 },
-                { 
-                    xml : 
-                    `<block type="NKP_motor_forward2">
+                {
+                    xml:
+                        `<block type="NKP_motor_forward2">
                         <value name="speed1">
                             <shadow type="math_number">
                                 <field name="NUM">50</field>
@@ -724,9 +955,9 @@ module.exports = {
                         </value>
                     </block>`
                 },
-                { 
-                    xml : 
-                    `<block type="NKP_motor_backward2">
+                {
+                    xml:
+                        `<block type="NKP_motor_backward2">
                         <value name="speed1">
                             <shadow type="math_number">
                                 <field name="NUM">50</field>
@@ -739,9 +970,9 @@ module.exports = {
                         </value>
                     </block>`
                 },
-                { 
-                    xml : 
-                    `<block type="NKP_motor_forward2_4WD">
+                {
+                    xml:
+                        `<block type="NKP_motor_forward2_4WD">
                         <value name="speed1">
                             <shadow type="math_number">
                                 <field name="NUM">50</field>
@@ -754,9 +985,9 @@ module.exports = {
                         </value>
                     </block>`
                 },
-                { 
-                    xml : 
-                    `<block type="NKP_motor_backward2_4WD">
+                {
+                    xml:
+                        `<block type="NKP_motor_backward2_4WD">
                         <value name="speed1">
                             <shadow type="math_number">
                                 <field name="NUM">50</field>
@@ -769,37 +1000,38 @@ module.exports = {
                         </value>
                     </block>`
                 },
-                
 
-        
-                
 
-                ]
+
+
+
+            ]
         },
         {
-            name : 'PID',
+            name: 'PID',
             index: 6,
-            color : '230',
+            color: '230',
             //icon: "/static/icons/icons8_workflow_128px.png",
             icon: `file:///${dirIcon}/static/PID.png`,
-            blocks : [
+            blocks: [
                 {
-                xml: `<sep gap="32"></sep><label text="ขั้นตอนการใช้งาน" web-class="headline"></label>`
-              },
-              {
-                xml: `<sep gap="25"></sep><label text="1.ตั้งค่าการเชื่อมต่อเซ็นเซอร์ เริ่มจากซ้ายไปขวา" web-class="headline"></label>`
-              },
-              {
-                xml: `<sep gap="25"></sep><label text="2.ตั้งค่า Min = ค่าที่อ่านจากพื้นสีดำ" web-class="headline"></label>`
-              },
-              {
-                xml: `<sep gap="25"></sep><label text="3.ตั้งค่า Max = ค่าที่อ่านจากพื้นสีขาว" web-class="headline"></label>`
-              },
-                {xml:`<block type="NKP_ONE_PID_setPin"></block>`},
+                    xml: `<sep gap="32"></sep><label text="ขั้นตอนการใช้งาน" web-class="headline"></label>`
+                },
+                {
+                    xml: `<sep gap="25"></sep><label text="1.ตั้งค่าการเชื่อมต่อเซ็นเซอร์ เริ่มจากซ้ายไปขวา" web-class="headline"></label>`
+                },
+                {
+                    xml: `<sep gap="25"></sep><label text="2.ตั้งค่า Min = ค่าที่อ่านจากพื้นสีดำ" web-class="headline"></label>`
+                },
+                {
+                    xml: `<sep gap="25"></sep><label text="3.ตั้งค่า Max = ค่าที่อ่านจากพื้นสีขาว" web-class="headline"></label>`
+                },
+                { xml: `<block type="NKP_ONE_PID_setPin"></block>` },
                 'NKP_ONE_PID_setline_color_front',
-	          
-	          {xml:
-	                  `<block type="NKP_ONE_PID_setMin">
+
+                {
+                    xml:
+                        `<block type="NKP_ONE_PID_setMin">
 	                        <value name="S0">
 	                            <shadow type="math_number">
 	                                <field name="NUM">100</field>
@@ -842,10 +1074,10 @@ module.exports = {
 	                        </value>
 	                        
 	                    </block>`
-	          },
-	          {
-	              xml:
-	                  `<block type="NKP_ONE_PID_setMax">
+                },
+                {
+                    xml:
+                        `<block type="NKP_ONE_PID_setMax">
 	                        <value name="S0">
 	                            <shadow type="math_number">
 	                                <field name="NUM">4000</field>
@@ -888,20 +1120,20 @@ module.exports = {
 	                        </value>
 	                        
 	                    </block>`
-	          },
-              {
-                  xml:
-                      `<block type="PID_setSensitive">
+                },
+                {
+                    xml:
+                        `<block type="PID_setSensitive">
                             <value name="Sensitive">
                                 <shadow type="math_number">
                                     <field name="NUM">20</field>
                                 </shadow>
                             </value>
                         </block>`
-              },
-	          {
-	              xml:
-	                  `<block type="NKP_ONE_Run_PID">
+                },
+                {
+                    xml:
+                        `<block type="NKP_ONE_Run_PID">
 	                        <value name="speed">
 	                            <shadow type="math_number">
 	                                <field name="NUM">50</field>
@@ -918,11 +1150,13 @@ module.exports = {
 	                            </shadow>
 	                        </value>
 	                    </block>`
-	          },
-              "PID_readLine",
-              // {xml:`<block type="Read_Min_Front_Sensor"></block>`},
-               {xml:
-                      `<block type="set_calibrate_Front_sensor">
+                },
+
+                "PID_readLine",
+                // {xml:`<block type="Read_Min_Front_Sensor"></block>`},
+                {
+                    xml:
+                        `<block type="set_calibrate_Front_sensor">
                             <value name="Round">
                                 <shadow type="math_number">
                                     <field name="NUM">100</field>
@@ -930,16 +1164,17 @@ module.exports = {
                             </value>
                             
                         </block>`
-              },
-              'Read_Status_Front_Sensor',
-              "Read_Ref_Front_Sensor",
-              "Front_readSum",
+                },
+                'Read_Status_Front_Sensor',
+                "Read_Ref_Front_Sensor",
+                "Front_readSum",
 
-	          {xml:`<block type="NKP_ONE_PID_setPin_B"></block>`},
-              'NKP_ONE_PID_setline_color_Black',
-	          
-	          {xml:
-	                  `<block type="NKP_ONE_PID_setMin_B">
+                { xml: `<block type="NKP_ONE_PID_setPin_B"></block>` },
+                'NKP_ONE_PID_setline_color_Black',
+
+                {
+                    xml:
+                        `<block type="NKP_ONE_PID_setMin_B">
 	                        <value name="S0">
 	                            <shadow type="math_number">
 	                                <field name="NUM">100</field>
@@ -982,10 +1217,10 @@ module.exports = {
 	                        </value>
 	                        
 	                    </block>`
-	          },
-	          {
-	              xml:
-	                  `<block type="NKP_ONE_PID_setMax_B">
+                },
+                {
+                    xml:
+                        `<block type="NKP_ONE_PID_setMax_B">
 	                        <value name="S0">
 	                            <shadow type="math_number">
 	                                <field name="NUM">4000</field>
@@ -1028,22 +1263,22 @@ module.exports = {
 	                        </value>
 	                        
 	                    </block>`
-	          },
-              {
-                  xml:
-                      `<block type="PID_setSensitive_B">
+                },
+                {
+                    xml:
+                        `<block type="PID_setSensitive_B">
                             <value name="Sensitive">
                                 <shadow type="math_number">
                                     <field name="NUM">20</field>
                                 </shadow>
                             </value>
                         </block>`
-              },
-              "PID_readLine_B",
-              'Read_Status_Black_Sensor',
-	          {
-	              xml:
-	                  `<block type="NKP_ONE_Run_PID_B">
+                },
+                "PID_readLine_B",
+                'Read_Status_Black_Sensor',
+                {
+                    xml:
+                        `<block type="NKP_ONE_Run_PID_B">
 	                        <value name="speed">
 	                            <shadow type="math_number">
 	                                <field name="NUM">50</field>
@@ -1060,34 +1295,124 @@ module.exports = {
 	                            </shadow>
 	                        </value>
 	                    </block>`
-	          },
-              "Back_readSum",
-              
-              
+                },
+                "Back_readSum",
+                {
+                    xml:
+                        `<block type="PID_follow_line_by_encoder">
+                        <value name="SPEED">
+                            <shadow type="math_number">
+                                <field name="NUM">50</field>
+                            </shadow>
+                        </value>
+                        <value name="KP">
+                            <shadow type="math_number">
+                                <field name="NUM">1</field>
+                            </shadow>
+                        </value>
+                        <value name="KD">
+                            <shadow type="math_number">
+                                <field name="NUM">0</field>
+                            </shadow>
+                        </value>
+                        <value name="PULSES">
+                            <shadow type="math_number">
+                                <field name="NUM">200</field>
+                            </shadow>
+                        </value>
+                    </block>`
+                },
+                {
+                    xml:
+                        `<block type="PID_follow_line_by_encoder_store">
+                        <value name="SPEED">
+                            <shadow type="math_number">
+                                <field name="NUM">50</field>
+                            </shadow>
+                        </value>
+                        <value name="KP">
+                            <shadow type="math_number">
+                                <field name="NUM">1</field>
+                            </shadow>
+                        </value>
+                        <value name="KD">
+                            <shadow type="math_number">
+                                <field name="NUM">0</field>
+                            </shadow>
+                        </value>
+                        <value name="PULSES">
+                            <shadow type="math_number">
+                                <field name="NUM">200</field>
+                            </shadow>
+                        </value>
+                    </block>`
+                },
+                {
+                    xml:
+                        `<block type="PID_follow_line_cross">
+                        <value name="SPEED">
+                            <shadow type="math_number">
+                                <field name="NUM">50</field>
+                            </shadow>
+                        </value>
+                        <value name="KP">
+                            <shadow type="math_number">
+                                <field name="NUM">1</field>
+                            </shadow>
+                        </value>
+                        <value name="KD">
+                            <shadow type="math_number">
+                                <field name="NUM">0</field>
+                            </shadow>
+                        </value>
+                        <value name="SUM_THRESHOLD">
+                            <shadow type="math_number">
+                                <field name="NUM">200</field>
+                            </shadow>
+                        </value>
+                        <value name="CROSS_COUNT">
+                            <shadow type="math_number">
+                                <field name="NUM">1</field>
+                            </shadow>
+                        </value>
+                        <value name="EXTRA_PULSES">
+                            <shadow type="math_number">
+                                <field name="NUM">0</field>
+                            </shadow>
+                        </value>
+                        <value name="STOP_DELAY">
+                            <shadow type="math_number">
+                                <field name="NUM">100</field>
+                            </shadow>
+                        </value>
+                    </block>`
+                },
 
 
-        
-                
 
-                ]
+
+
+
+
+            ]
         },
         {
-            name : 'Variables',
+            name: 'Variables',
             index: 7,
-            color : '230',
-            icon : '/static/icons/icons8_variable_96px.png',
-            custom : 'VARIABLE'
+            color: '230',
+            icon: '/static/icons/icons8_variable_96px.png',
+            custom: 'VARIABLE'
         },
         {
-            name : 'Math',
+            name: 'Math',
             index: 8,
-            color : '230',
-            icon : '/static/icons/calculator.png',
-            blocks : [
+            color: '230',
+            icon: '/static/icons/calculator.png',
+            blocks: [
                 'math_number',
                 {
-                    xml : 
-                    `<block type="math_arithmetic">
+                    xml:
+                        `<block type="math_arithmetic">
                         <value name="A">
                             <shadow type="math_number">
                                 <field name="NUM">1</field>
@@ -1101,8 +1426,8 @@ module.exports = {
                     </block>`
                 },
                 {
-                    xml : 
-                    `<block type="math_variables_set">
+                    xml:
+                        `<block type="math_variables_set">
                         <value name="VALUE">
                             <shadow type="math_number">
                                 <field name="NUM">1</field>
@@ -1112,8 +1437,8 @@ module.exports = {
                 },
                 'math_variables_get',
                 {
-                    xml : 
-                    `<block type="math_pow">
+                    xml:
+                        `<block type="math_pow">
                         <value name="NUM1">
                             <shadow type="math_number">
                                 <field name="NUM">2</field>
@@ -1125,11 +1450,23 @@ module.exports = {
                             </shadow>
                         </value>
                     </block>`
-                },                
+                },
                 /*'math_sqrt',*/
                 {
-                    xml : 
-                    `<block type="math_single">
+                    xml:
+                        `<block type="math_single">
+                        <value name="NUM">
+                            <shadow type="math_number">
+                                <field name="NUM">9</field>
+                            </shadow>
+                        </value>
+                    </block>`
+                },
+
+                {
+                    xml:
+                        `<block type="math_single">
+                        <field name="OP">ABS</field>
                         <value name="NUM">
                             <shadow type="math_number">
                                 <field name="NUM">9</field>
@@ -1138,8 +1475,8 @@ module.exports = {
                     </block>`
                 },
                 {
-                    xml : 
-                    `<block type="math_trig">
+                    xml:
+                        `<block type="math_trig">
                         <value name="NUM">
                             <shadow type="math_number">
                                 <field name="NUM">90</field>
@@ -1148,8 +1485,8 @@ module.exports = {
                     </block>`
                 },
                 {
-                    xml : 
-                    `<block type="math_round">
+                    xml:
+                        `<block type="math_round">
                         <value name="NUM">
                             <shadow type="math_number">
                                 <field name="NUM">1.2</field>
@@ -1162,8 +1499,8 @@ module.exports = {
                 'math_map',*/
                 'math_random_int',
                 {
-                    xml : 
-                    `<block type="math_number_property">
+                    xml:
+                        `<block type="math_number_property">
                         <value name="NUMBER_TO_CHECK">
                             <shadow type="math_number">
                                 <field name="NUM">5</field>
@@ -1174,14 +1511,14 @@ module.exports = {
             ]
         },
         {
-            name : 'Logic',
+            name: 'Logic',
             index: 9,
-            color : '230',
-            icon : '/static/icons/icons8_serial_tasks_96px.png',
-            blocks : [
+            color: '230',
+            icon: '/static/icons/icons8_serial_tasks_96px.png',
+            blocks: [
                 'controls_if',
                 {
-                    xml : '<block type="controls_if"><mutation else="1"></mutation></block>'
+                    xml: '<block type="controls_if"><mutation else="1"></mutation></block>'
                 },
                 'logic_compare',
                 'logic_operation',
@@ -1190,16 +1527,16 @@ module.exports = {
             ]
         },
         {
-            name : 'Loops',
+            name: 'Loops',
             index: 10,
-            color : '230',
-            icon : '/static/icons/icons8_repeat_96px.png',
-            blocks : [
+            color: '230',
+            icon: '/static/icons/icons8_repeat_96px.png',
+            blocks: [
                 'basic_forever',
                 'controls_whileUntil',
                 {
-                    xml : 
-                    `<block type="controls_for">
+                    xml:
+                        `<block type="controls_for">
                         <value name="FROM">
                             <shadow type="math_number">
                                 <field name="NUM">1</field>
@@ -1221,24 +1558,25 @@ module.exports = {
             ]
         },
         {
-            name : 'Advanced',
+            name: 'Advanced',
             index: 11,
-            color : '195',
-            icon : '/static/icons/icons8_hacker_128px.png',
-            blocks : [
+            color: '195',
+            icon: '/static/icons/icons8_hacker_128px.png',
+            blocks: [
                 {
-                    type : 'category',
-                    name : 'Functions',
-                    icon : '/static/icons/icons8_module_96px.png',
-                    custom : 'PROCEDURE'
+                    type: 'category',
+                    name: 'Functions',
+                    icon: '/static/icons/icons8_module_96px.png',
+                    custom: 'PROCEDURE'
                 },
                 {
-                    type : 'category',
-                    name : 'Custom',
-                    icon : '/static/icons/icons8_bluetooth_2_96px.png',
-                    blocks : [
-                        { xml : 
-                            `<block type="EditTextCode">
+                    type: 'category',
+                    name: 'Custom',
+                    icon: '/static/icons/icons8_bluetooth_2_96px.png',
+                    blocks: [
+                        {
+                            xml:
+                                `<block type="EditTextCode">
                                 <value name="Text">
                                     <shadow type="basic_string">
                                         <field name="VALUE">int Prince = 1;</field>
@@ -1246,8 +1584,9 @@ module.exports = {
                                 </value>                                    
                             </block>`
                         },
-                        { xml : 
-                            `<block type="BlockComment">
+                        {
+                            xml:
+                                `<block type="BlockComment">
                                 <value name="Text">
                                     <shadow type="basic_string">
                                         <field name="VALUE">comment here </field>
@@ -1287,14 +1626,15 @@ module.exports = {
                     ]
                 },*/
                 {
-                    type : 'category',
-                    name : 'Text',
-                    icon : '/static/icons/icons8_text_color_96px.png',
-                    blocks : [
+                    type: 'category',
+                    name: 'Text',
+                    icon: '/static/icons/icons8_text_color_96px.png',
+                    blocks: [
                         'basic_string',
-                                          
-                        { xml : 
-                            `<block type="text_length">
+
+                        {
+                            xml:
+                                `<block type="text_length">
                                 <value name="VALUE">
                                     <shadow type="basic_string">
                                         <field name="VALUE">Hello world!</field>
@@ -1303,10 +1643,11 @@ module.exports = {
                             </block>`
                         },
                         'text_join',
-                          
 
-                        { xml : 
-                            `<block type="text_append">
+
+                        {
+                            xml:
+                                `<block type="text_append">
                                 <value name="TEXT">
                                     <shadow type="basic_string">
                                         <field name="VALUE">Hello world!</field>
@@ -1314,7 +1655,8 @@ module.exports = {
                                 </value>                                    
                             </block>`
                         },
-                        { xml : 
+                        {
+                            xml:
                                 `<block type="text_isEmpty">
                                     <value name="VALUE">
                                         <shadow type="basic_string">
@@ -1323,8 +1665,9 @@ module.exports = {
                                     </value>                                    
                                 </block>`
                         },
-                        { xml : 
-                            `<block type="text_indexOf">
+                        {
+                            xml:
+                                `<block type="text_indexOf">
                                 <value name="VALUE">
                                     <shadow type="basic_string">
                                         <field name="VALUE">Hello world!</field>
@@ -1332,8 +1675,9 @@ module.exports = {
                                 </value>                                    
                             </block>`
                         },
-                        { xml : 
-                            `<block type="text_charAt">
+                        {
+                            xml:
+                                `<block type="text_charAt">
                                 <value name="VALUE">
                                     <shadow type="basic_string">
                                         <field name="VALUE">Hello world!</field>
@@ -1341,8 +1685,9 @@ module.exports = {
                                 </value>                                    
                             </block>`
                         },
-                        { xml : 
-                            `<block type="text_getSubstring">
+                        {
+                            xml:
+                                `<block type="text_getSubstring">
                                 <value name="STRING">
                                     <shadow type="basic_string">
                                         <field name="VALUE">Hello world!</field>
@@ -1350,8 +1695,9 @@ module.exports = {
                                 </value>                                    
                             </block>`
                         },
-                        { xml : 
-                            `<block type="text_changeCase">
+                        {
+                            xml:
+                                `<block type="text_changeCase">
                                 <value name="TEXT">
                                     <shadow type="basic_string">
                                         <field name="VALUE">Hello world!</field>
@@ -1359,8 +1705,9 @@ module.exports = {
                                 </value>                                    
                             </block>`
                         },
-                        { xml : 
-                            `<block type="text_trim">
+                        {
+                            xml:
+                                `<block type="text_trim">
                                 <value name="TEXT">
                                     <shadow type="basic_string">
                                         <field name="VALUE">Hello world!</field>
@@ -1368,8 +1715,9 @@ module.exports = {
                                 </value>                                    
                             </block>`
                         },
-                        { xml : 
-                            `<block type="text_replace">
+                        {
+                            xml:
+                                `<block type="text_replace">
                                 <value name="TEXT">
                                     <shadow type="basic_string">
                                         <field name="VALUE">Hello world!</field>
@@ -1382,11 +1730,11 @@ module.exports = {
                     ]
                 },
                 {
-                    type : 'category',
-                    name : 'WiFi',
-                    icon : '/static/icons/icons8_wifi_router_96px.png',
-                    blocks : [
-                        'wifi_connect',    
+                    type: 'category',
+                    name: 'WiFi',
+                    icon: '/static/icons/icons8_wifi_router_96px.png',
+                    blocks: [
+                        'wifi_connect',
                         'wifi_ap',
                         /*{
                             xml : 
@@ -1412,11 +1760,11 @@ module.exports = {
                                         </shadow>
                                     </value>
                                 </block>`
-                        },*/                   
+                        },*/
                         'wifi_start_server',
                         'wifi_server_on',
                         {
-                            xml : 
+                            xml:
                                 `<block type="wifi_server_send">
                                     <value name="text">
                                         <shadow type="basic_string">
@@ -1425,20 +1773,20 @@ module.exports = {
                                     </value>
                                 </block>`
                         },
-                        
+
                         'wifi_get_ip_addr',
                         'wifi_get_ap_ip_addr',
                         'wifi_get_arg'
                     ]
                 },
                 {
-                    type : 'category',
-                    name : 'Bluetooth',
-                    icon : '/static/icons/icons8_bluetooth_2_96px.png',
-                    blocks : [
+                    type: 'category',
+                    name: 'Bluetooth',
+                    icon: '/static/icons/icons8_bluetooth_2_96px.png',
+                    blocks: [
                         'bt_start',
                         {
-                            xml : 
+                            xml:
                                 `<block type="bt_send_string">
                                     <value name="text">
                                         <shadow type="basic_string">
@@ -1453,15 +1801,15 @@ module.exports = {
                     ]
                 },
                 {
-                    type : 'category',
-                    name : 'Serial',
-                    icon : '/static/icons/SVG/13.svg',
-                    blocks : [
+                    type: 'category',
+                    name: 'Serial',
+                    icon: '/static/icons/SVG/13.svg',
+                    blocks: [
                         'serial_usb_init',
                         'serial_hardware_init',
                         'serial_available',
                         {
-                            xml : 
+                            xml:
                                 `<block type="serial_write_data">
                                     <value name="text">
                                         <shadow type="basic_string">
@@ -1470,7 +1818,7 @@ module.exports = {
                                     </value>
                                 </block>`
                         },
-                        'serial_write_newline',                        
+                        'serial_write_newline',
                         'serial_read_line',
                         'serial_read_until',
                         'basic_string'

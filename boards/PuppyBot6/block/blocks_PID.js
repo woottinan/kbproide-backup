@@ -27,28 +27,28 @@ Blockly.Blocks['PuppyBot_PID_setPin'] = {
       .appendField(new Blockly.FieldDropdown([["1", "1"],["2", "2"],["3", "3"],["4", "4"],["5", "5"],["6", "6"],["7", "7"],["8", "8"]]), "numSensor");
     this.appendDummyInput()
       .appendField("S0_Pin")
-      .appendField(new Blockly.FieldDropdown([["-", "11"],["A0", "0"],["A1", "1"],["A2", "2"],["A3", "3"],["A4", "4"],["A5", "5"],["A6", "6"],["A7", "7"],["A8", "8"],["A9", "9"],["A10", "10"]]), "S0_Pin");
+      .appendField(new Blockly.FieldDropdown([["-", "19"],["A0", "0"],["A1", "1"],["A2", "2"],["A3", "3"],["A4", "4"],["A5", "5"],["A6", "6"],["A7", "7"],["A8", "8"],["A9", "9"],["A10", "10"],["A11", "11"],["A12", "12"],["A13", "13"],["A14", "14"],["A15", "15"]]), "S0_Pin");
     this.appendDummyInput()
       .appendField("S1_Pin")
-      .appendField(new Blockly.FieldDropdown([["-", "11"],["A0", "0"],["A1", "1"],["A2", "2"],["A3", "3"],["A4", "4"],["A5", "5"],["A6", "6"],["A7", "7"],["A8", "8"],["A9", "9"],["A10", "10"]]), "S1_Pin");
+      .appendField(new Blockly.FieldDropdown([["-", "19"],["A0", "0"],["A1", "1"],["A2", "2"],["A3", "3"],["A4", "4"],["A5", "5"],["A6", "6"],["A7", "7"],["A8", "8"],["A9", "9"],["A10", "10"],["A11", "11"],["A12", "12"],["A13", "13"],["A14", "14"],["A15", "15"]]), "S1_Pin");
     this.appendDummyInput()
       .appendField("S2_Pin")
-      .appendField(new Blockly.FieldDropdown([["-", "11"],["A0", "0"],["A1", "1"],["A2", "2"],["A3", "3"],["A4", "4"],["A5", "5"],["A6", "6"],["A7", "7"],["A8", "8"],["A9", "9"],["A10", "10"]]), "S2_Pin");
+      .appendField(new Blockly.FieldDropdown([["-", "19"],["A0", "0"],["A1", "1"],["A2", "2"],["A3", "3"],["A4", "4"],["A5", "5"],["A6", "6"],["A7", "7"],["A8", "8"],["A9", "9"],["A10", "10"],["A11", "11"],["A12", "12"],["A13", "13"],["A14", "14"],["A15", "15"]]), "S2_Pin");
     this.appendDummyInput()
       .appendField("S3_Pin")
-      .appendField(new Blockly.FieldDropdown([["-", "11"],["A0", "0"],["A1", "1"],["A2", "2"],["A3", "3"],["A4", "4"],["A5", "5"],["A6", "6"],["A7", "7"],["A8", "8"],["A9", "9"],["A10", "10"]]), "S3_Pin");
+      .appendField(new Blockly.FieldDropdown([["-", "19"],["A0", "0"],["A1", "1"],["A2", "2"],["A3", "3"],["A4", "4"],["A5", "5"],["A6", "6"],["A7", "7"],["A8", "8"],["A9", "9"],["A10", "10"],["A11", "11"],["A12", "12"],["A13", "13"],["A14", "14"],["A15", "15"]]), "S3_Pin");
     this.appendDummyInput()
       .appendField("S4_Pin")
-      .appendField(new Blockly.FieldDropdown([["-", "11"],["A0", "0"],["A1", "1"],["A2", "2"],["A3", "3"],["A4", "4"],["A5", "5"],["A6", "6"],["A7", "7"],["A8", "8"],["A9", "9"],["A10", "10"]]), "S4_Pin");
+      .appendField(new Blockly.FieldDropdown([["-", "19"],["A0", "0"],["A1", "1"],["A2", "2"],["A3", "3"],["A4", "4"],["A5", "5"],["A6", "6"],["A7", "7"],["A8", "8"],["A9", "9"],["A10", "10"],["A11", "11"],["A12", "12"],["A13", "13"],["A14", "14"],["A15", "15"]]), "S4_Pin");
     this.appendDummyInput()
       .appendField("S5_Pin")
-      .appendField(new Blockly.FieldDropdown([["-", "11"],["A0", "0"],["A1", "1"],["A2", "2"],["A3", "3"],["A4", "4"],["A5", "5"],["A6", "6"],["A7", "7"],["A8", "8"],["A9", "9"],["A10", "10"]]), "S5_Pin");
+      .appendField(new Blockly.FieldDropdown([["-", "19"],["A0", "0"],["A1", "1"],["A2", "2"],["A3", "3"],["A4", "4"],["A5", "5"],["A6", "6"],["A7", "7"],["A8", "8"],["A9", "9"],["A10", "10"],["A11", "11"],["A12", "12"],["A13", "13"],["A14", "14"],["A15", "15"]]), "S5_Pin");
     this.appendDummyInput()
       .appendField("S6_Pin")
-      .appendField(new Blockly.FieldDropdown([["-", "11"],["A0", "0"],["A1", "1"],["A2", "2"],["A3", "3"],["A4", "4"],["A5", "5"],["A6", "6"],["A7", "7"],["A8", "8"],["A9", "9"],["A10", "10"]]), "S6_Pin");
+      .appendField(new Blockly.FieldDropdown([["-", "19"],["A0", "0"],["A1", "1"],["A2", "2"],["A3", "3"],["A4", "4"],["A5", "5"],["A6", "6"],["A7", "7"],["A8", "8"],["A9", "9"],["A10", "10"],["A11", "11"],["A12", "12"],["A13", "13"],["A14", "14"],["A15", "15"]]), "S6_Pin");
     this.appendDummyInput()
       .appendField("S7_Pin")
-      .appendField(new Blockly.FieldDropdown([["-", "11"],["A0", "0"],["A1", "1"],["A2", "2"],["A3", "3"],["A4", "4"],["A5", "5"],["A6", "6"],["A7", "7"],["A8", "8"],["A9", "9"],["A10", "10"]]), "S7_Pin");
+      .appendField(new Blockly.FieldDropdown([["-", "19"],["A0", "0"],["A1", "1"],["A2", "2"],["A3", "3"],["A4", "4"],["A5", "5"],["A6", "6"],["A7", "7"],["A8", "8"],["A9", "9"],["A10", "10"],["A11", "11"],["A12", "12"],["A13", "13"],["A14", "14"],["A15", "15"]]), "S7_Pin");
     
     this.setInputsInline(true);
     this.setPreviousStatement(true, null);
@@ -62,6 +62,18 @@ Blockly.Blocks['PuppyBot_PID_setline_color_front'] = {
     this.appendDummyInput()
       .appendField("2.Front Set line color:")
       .appendField(new Blockly.FieldDropdown([["Black", "0"],["White", "1"]]), "line_color");
+
+    this.setInputsInline(true);
+    this.setPreviousStatement(true, null);
+    this.setNextStatement(true, null);
+    this.setColour(330);
+    this.setTooltip("Set Line color");
+  }
+};
+Blockly.Blocks['PuppyBot_PID_setmode_sensor'] = {
+  init: function() {
+    this.appendDummyInput()
+      .appendField("2.1 Front Mode Mux_Sensor: Out=A8 CH1=A9 CH2=A10 CH3=A11 ");
 
     this.setInputsInline(true);
     this.setPreviousStatement(true, null);
@@ -184,6 +196,40 @@ Blockly.Blocks['PuppyBot_Run_PID'] = {
   }
 };
 
+Blockly.Blocks['PuppyBot_Run_PID_color'] = {
+  init: function() {
+    this.appendDummyInput()
+      .appendField("")
+      .appendField(new Blockly.FieldDropdown([["Front", "FRONT"],["Back", "BACK"]]), "SIDE")
+      .appendField("Line color")
+      .appendField(new Blockly.FieldDropdown([["Black", "0"],["White", "1"]]), "LINE_COLOR")
+      .appendField(new Blockly.FieldDropdown([["2WD", "0"],["4WD", "1"]]), "Driver");
+    this.appendValueInput("speed")
+      .setCheck("Number")
+      .appendField("Run_PD_Speed:");
+    this.appendValueInput("KP")
+      .setCheck("Number")
+      .appendField("KP:");
+    this.appendValueInput("KD")
+      .setCheck("Number")
+      .appendField("KD:");
+    this.setInputsInline(true);
+    this.setPreviousStatement(true, null);
+    this.setNextStatement(true, null);
+    this.setColour(330);
+    this.setTooltip("Run PID with selectable line color (front/back).");
+    this.updateColor_();
+  },
+  updateColor_: function() {
+    var side = this.getFieldValue("SIDE");
+    this.setColour(side === "BACK" ? 280 : 330);
+  },
+  onchange: function() {
+    if (!this.workspace || this.isInFlyout) return;
+    this.updateColor_();
+  }
+};
+
 Blockly.Blocks['PuppyBot_Run_PID_until_frontSensor'] = {
   init: function() {
     this.appendDummyInput()
@@ -206,6 +252,43 @@ Blockly.Blocks['PuppyBot_Run_PID_until_frontSensor'] = {
     this.setNextStatement(true, null);
     this.setColour(330);
     this.setTooltip("Rotate ro spin right a robot.");
+  }
+};
+
+Blockly.Blocks['PuppyBot_Run_PID_until_sensor_color'] = {
+  init: function() {
+    this.appendDummyInput()
+      .appendField("")
+      .appendField(new Blockly.FieldDropdown([["Front", "FRONT"],["Back", "BACK"]]), "SIDE")
+      .appendField("Line color")
+      .appendField(new Blockly.FieldDropdown([["Black", "0"],["White", "1"]]), "LINE_COLOR")
+      .appendField(new Blockly.FieldDropdown([["2WD", "0"],["4WD", "1"]]), "Driver");
+    this.appendValueInput("speed")
+      .setCheck("Number")
+      .appendField("Run_PD_Speed:");
+    this.appendValueInput("KP")
+      .setCheck("Number")
+      .appendField("KP:");
+    this.appendValueInput("KD")
+      .setCheck("Number")
+      .appendField("KD:");
+    this.appendValueInput("sumSensor")
+      .setCheck("Number")
+      .appendField("Check sumSensor:");
+    this.setInputsInline(true);
+    this.setPreviousStatement(true, null);
+    this.setNextStatement(true, null);
+    this.setColour(330);
+    this.setTooltip("Run PID until sensor threshold with selectable line color (front/back).");
+    this.updateColor_();
+  },
+  updateColor_: function() {
+    var side = this.getFieldValue("SIDE");
+    this.setColour(side === "BACK" ? 280 : 330);
+  },
+  onchange: function() {
+    if (!this.workspace || this.isInFlyout) return;
+    this.updateColor_();
   }
 };
 
@@ -289,28 +372,28 @@ Blockly.Blocks['PuppyBot_PID_setPin_B'] = {
       .appendField(new Blockly.FieldDropdown([["1", "1"],["2", "2"],["3", "3"],["4", "4"],["5", "5"],["6", "6"],["7", "7"],["8", "8"]]), "numSensor");
     this.appendDummyInput()
       .appendField("SB0_Pin")
-      .appendField(new Blockly.FieldDropdown([["-", "11"],["A0", "0"],["A1", "1"],["A2", "2"],["A3", "3"],["A4", "4"],["A5", "5"],["A6", "6"],["A7", "7"],["A8", "8"],["A9", "9"],["A10", "10"]]), "S0_Pin");
+      .appendField(new Blockly.FieldDropdown([["-", "19"],["A0", "0"],["A1", "1"],["A2", "2"],["A3", "3"],["A4", "4"],["A5", "5"],["A6", "6"],["A7", "7"],["A8", "8"],["A9", "9"],["A10", "10"],["A11", "11"],["A12", "12"],["A13", "13"],["A14", "14"],["A15", "15"]]), "S0_Pin");
     this.appendDummyInput()
       .appendField("SB1_Pin")
-      .appendField(new Blockly.FieldDropdown([["-", "11"],["A0", "0"],["A1", "1"],["A2", "2"],["A3", "3"],["A4", "4"],["A5", "5"],["A6", "6"],["A7", "7"],["A8", "8"],["A9", "9"],["A10", "10"]]), "S1_Pin");
+      .appendField(new Blockly.FieldDropdown([["-", "19"],["A0", "0"],["A1", "1"],["A2", "2"],["A3", "3"],["A4", "4"],["A5", "5"],["A6", "6"],["A7", "7"],["A8", "8"],["A9", "9"],["A10", "10"],["A11", "11"],["A12", "12"],["A13", "13"],["A14", "14"],["A15", "15"]]), "S1_Pin");
     this.appendDummyInput()
       .appendField("SB2_Pin")
-      .appendField(new Blockly.FieldDropdown([["-", "11"],["A0", "0"],["A1", "1"],["A2", "2"],["A3", "3"],["A4", "4"],["A5", "5"],["A6", "6"],["A7", "7"],["A8", "8"],["A9", "9"],["A10", "10"]]), "S2_Pin");
+      .appendField(new Blockly.FieldDropdown([["-", "19"],["A0", "0"],["A1", "1"],["A2", "2"],["A3", "3"],["A4", "4"],["A5", "5"],["A6", "6"],["A7", "7"],["A8", "8"],["A9", "9"],["A10", "10"],["A11", "11"],["A12", "12"],["A13", "13"],["A14", "14"],["A15", "15"]]), "S2_Pin");
     this.appendDummyInput()
       .appendField("SB3_Pin")
-      .appendField(new Blockly.FieldDropdown([["-", "11"],["A0", "0"],["A1", "1"],["A2", "2"],["A3", "3"],["A4", "4"],["A5", "5"],["A6", "6"],["A7", "7"],["A8", "8"],["A9", "9"],["A10", "10"]]), "S3_Pin");
+      .appendField(new Blockly.FieldDropdown([["-", "19"],["A0", "0"],["A1", "1"],["A2", "2"],["A3", "3"],["A4", "4"],["A5", "5"],["A6", "6"],["A7", "7"],["A8", "8"],["A9", "9"],["A10", "10"],["A11", "11"],["A12", "12"],["A13", "13"],["A14", "14"],["A15", "15"]]), "S3_Pin");
     this.appendDummyInput()
       .appendField("SB4_Pin")
-      .appendField(new Blockly.FieldDropdown([["-", "11"],["A0", "0"],["A1", "1"],["A2", "2"],["A3", "3"],["A4", "4"],["A5", "5"],["A6", "6"],["A7", "7"],["A8", "8"],["A9", "9"],["A10", "10"]]), "S4_Pin");
+      .appendField(new Blockly.FieldDropdown([["-", "19"],["A0", "0"],["A1", "1"],["A2", "2"],["A3", "3"],["A4", "4"],["A5", "5"],["A6", "6"],["A7", "7"],["A8", "8"],["A9", "9"],["A10", "10"],["A11", "11"],["A12", "12"],["A13", "13"],["A14", "14"],["A15", "15"]]), "S4_Pin");
     this.appendDummyInput()
       .appendField("SB5_Pin")
-      .appendField(new Blockly.FieldDropdown([["-", "11"],["A0", "0"],["A1", "1"],["A2", "2"],["A3", "3"],["A4", "4"],["A5", "5"],["A6", "6"],["A7", "7"],["A8", "8"],["A9", "9"],["A10", "10"]]), "S5_Pin");
+      .appendField(new Blockly.FieldDropdown([["-", "19"],["A0", "0"],["A1", "1"],["A2", "2"],["A3", "3"],["A4", "4"],["A5", "5"],["A6", "6"],["A7", "7"],["A8", "8"],["A9", "9"],["A10", "10"],["A11", "11"],["A12", "12"],["A13", "13"],["A14", "14"],["A15", "15"]]), "S5_Pin");
     this.appendDummyInput()
       .appendField("SB6_Pin")
-      .appendField(new Blockly.FieldDropdown([["-", "11"],["A0", "0"],["A1", "1"],["A2", "2"],["A3", "3"],["A4", "4"],["A5", "5"],["A6", "6"],["A7", "7"],["A8", "8"],["A9", "9"],["A10", "10"]]), "S6_Pin");
+      .appendField(new Blockly.FieldDropdown([["-", "19"],["A0", "0"],["A1", "1"],["A2", "2"],["A3", "3"],["A4", "4"],["A5", "5"],["A6", "6"],["A7", "7"],["A8", "8"],["A9", "9"],["A10", "10"],["A11", "11"],["A12", "12"],["A13", "13"],["A14", "14"],["A15", "15"]]), "S6_Pin");
     this.appendDummyInput()
       .appendField("SB7_Pin")
-      .appendField(new Blockly.FieldDropdown([["-", "11"],["A0", "0"],["A1", "1"],["A2", "2"],["A3", "3"],["A4", "4"],["A5", "5"],["A6", "6"],["A7", "7"],["A8", "8"],["A9", "9"],["A10", "10"]]), "S7_Pin");
+      .appendField(new Blockly.FieldDropdown([["-", "19"],["A0", "0"],["A1", "1"],["A2", "2"],["A3", "3"],["A4", "4"],["A5", "5"],["A6", "6"],["A7", "7"],["A8", "8"],["A9", "9"],["A10", "10"],["A11", "11"],["A12", "12"],["A13", "13"],["A14", "14"],["A15", "15"]]), "S7_Pin");
     
     this.setInputsInline(true);
     this.setPreviousStatement(true, null);
@@ -332,17 +415,18 @@ Blockly.Blocks['PuppyBot_PID_setline_color_Black'] = {
     this.setTooltip("Set line color");
   }
 };
-// Blockly.Blocks['PID_readLine_B'] = {
-//   init: function() {
-//     this.appendDummyInput()
-//         .appendField("Back_PID_readLine");
-//     this.setInputsInline(true);
-//     this.setOutput(true, "Number");
-//     this.setColour(280);
-//  this.setTooltip("PID_readLine");
-//  this.setHelpUrl("");
-//   }
-// };
+Blockly.Blocks['PuppyBot_PID_setmode_sensor_B'] = {
+  init: function() {
+    this.appendDummyInput()
+      .appendField("2.1 Back Mode Mux_Sensor: Out=A12 CH1=A13 CH2=A14 CH3=A15");
+
+    this.setInputsInline(true);
+    this.setPreviousStatement(true, null);
+    this.setNextStatement(true, null);
+    this.setColour(280);
+    this.setTooltip("Set Line color");
+  }
+};
 
 Blockly.Blocks['PID_readLine_B'] = {
   init: function() {
@@ -587,6 +671,25 @@ Blockly.Blocks["basic_forever_timeout"] = {
     this.setHelpUrl("");
   }
 };
+Blockly.Blocks["basic_forever_count"] = {
+  init: function() {
+    // this.appendDummyInput()
+    //   .appendField('Forever');
+    this.appendValueInput("timer")
+      .appendField("Repeat :");
+    this.appendDummyInput()
+        .appendField("time");
+      
+    // this.appendDummyInput()
+    //   .appendField("do");
+    this.appendStatementInput('HANDLER');
+    this.setPreviousStatement(true);
+    this.setNextStatement(true);
+    this.setColour('#1DC020');
+    this.setTooltip("");
+    this.setHelpUrl("");
+  }
+};
 
 // Blockly.Blocks[''] = {
 //   init: function() {
@@ -599,6 +702,143 @@ Blockly.Blocks["basic_forever_timeout"] = {
 //     this.setTooltip("");
 //   }
 // };
+
+//เพิ่มใหม่ 17/09/2025
+
+// PID follow line by encoder (2WD/4WD, Forward/Backward, Speed, KP, KD, Encoder input, Pulses)
+Blockly.Blocks['PID_follow_line_by_encoder'] = {
+  init: function() {
+    this.appendDummyInput()
+      .appendField(new Blockly.FieldDropdown([["2WD","0"],["4WD","1"]]), "DRIVE")
+      .appendField("PID Line by Encoder");
+
+    this.appendDummyInput()
+      .appendField("Dir")
+      .appendField(new Blockly.FieldDropdown([["Forward","FWD"],["Backward","BWD"]]), "DIR");
+
+    this.appendValueInput("SPEED").setCheck("Number").appendField("Speed");
+    this.appendValueInput("KP").setCheck("Number").appendField("KP");
+    this.appendValueInput("KD").setCheck("Number").appendField("KD");
+
+    // ผู้ใช้ต้องเสียบบล็อก Read Pulse Encoder At …
+    this.appendValueInput("ENC_CUR").setCheck("Number").appendField("Encoder");
+
+    this.appendValueInput("PULSES").setCheck("Number").appendField("Pulses");
+    this.appendDummyInput("TIMEOUT_ROW")
+      .appendField("Timeout(ms 0=off)")
+      .appendField(new Blockly.FieldNumber(0, 0), "TIMEOUT");
+
+    this.setInputsInline(false);
+    this.setPreviousStatement(true, null);
+    this.setNextStatement(true, null);
+    this.setColour(330);
+    this.setTooltip("Follow line with PID until encoder reaches target pulses, then stop.");
+    this.updateColor_();
+  },
+  updateColor_: function() {
+    var dir = this.getFieldValue("DIR");
+    this.setColour(dir === "BWD" ? 280 : 330);
+  },
+  onchange: function() {
+    if (!this.workspace || this.isInFlyout) return;
+    this.updateColor_();
+  }
+};
+
+// PID follow line by encoder + save pulses
+Blockly.Blocks['PID_follow_line_by_encoder_store'] = {
+  init: function() {
+    this.appendDummyInput()
+      .appendField(new Blockly.FieldDropdown([["2WD","0"],["4WD","1"]]), "DRIVE")
+      .appendField("PID Line by Encoder + save pulses");
+
+    this.appendDummyInput()
+      .appendField("Dir")
+      .appendField(new Blockly.FieldDropdown([["Forward","FWD"],["Backward","BWD"]]), "DIR");
+
+    this.appendValueInput("SPEED").setCheck("Number").appendField("Speed");
+    this.appendValueInput("KP").setCheck("Number").appendField("KP");
+    this.appendValueInput("KD").setCheck("Number").appendField("KD");
+
+    this.appendValueInput("ENC_CUR").setCheck("Number").appendField("Encoder");
+    this.appendValueInput("PULSES").setCheck("Number").appendField("Pulses");
+    this.appendDummyInput()
+      .appendField("Reset encoder before start")
+      .appendField(new Blockly.FieldCheckbox("FALSE"), "RESET_ENC");
+    this.appendDummyInput("TIMEOUT_ROW_STORE")
+      .appendField("Timeout(ms 0=off)")
+      .appendField(new Blockly.FieldNumber(0, 0), "TIMEOUT");
+    this.appendDummyInput()
+      .appendField("Store pulses to")
+      .appendField(new Blockly.FieldVariable("pulses_log"), "VAR");
+
+    this.setInputsInline(false);
+    this.setPreviousStatement(true, null);
+    this.setNextStatement(true, null);
+    this.setColour(330);
+    this.setTooltip("Follow line with PID until encoder reaches target pulses, then stop, save traveled pulses to a variable. Optional encoder reset and timeout.");
+    this.updateColor_();
+  },
+  updateColor_: function() {
+    var dir = this.getFieldValue("DIR");
+    this.setColour(dir === "BWD" ? 280 : 330);
+  },
+  onchange: function() {
+    if (!this.workspace || this.isInFlyout) return;
+    this.updateColor_();
+  }
+};
+
+// PID follow line until cross (+)
+Blockly.Blocks['PID_follow_line_cross'] = {
+  init: function() {
+    this.appendDummyInput()
+      .appendField(new Blockly.FieldDropdown([["2WD","0"],["4WD","1"]]), "DRIVE")
+      .appendField("PIDlineCross+");
+
+    this.appendDummyInput()
+      .appendField("Dir")
+      .appendField(new Blockly.FieldDropdown([["Forward","FWD"],["Backward","BWD"]]), "DIR");
+
+    this.appendValueInput("SPEED").setCheck("Number").appendField("Speed");
+    this.appendValueInput("KP").setCheck("Number").appendField("KP");
+    this.appendValueInput("KD").setCheck("Number").appendField("KD");
+
+    this.appendValueInput("ENC_CUR").setCheck("Number").appendField("Read Encoder");
+    this.appendValueInput("SUM_THRESHOLD").setCheck("Number").appendField("Sum >=");
+
+    this.appendValueInput("CROSS_COUNT").setCheck("Number").appendField("Crosses");
+    this.appendDummyInput()
+      .appendField("Mode")
+      .appendField(new Blockly.FieldDropdown([["Encoder pulses","ENC"],["Time (ms)","TIME"]]), "EXTRA_MODE");
+    this.appendValueInput("EXTRA_PULSES").setCheck("Number").appendField("Move more after line (pulses/ms)");
+    this.appendDummyInput()
+      .appendField("Reset encoder before start")
+      .appendField(new Blockly.FieldCheckbox("FALSE"), "RESET_ENC");
+
+    this.appendDummyInput().appendField("Stop");
+    this.appendValueInput("STOP_DELAY").setCheck("Number").appendField("Delay(ms)");
+    this.appendDummyInput("TIMEOUT_ROW")
+      .appendField("Timeout(ms 0=off)")
+      .appendField(new Blockly.FieldNumber(0, 0), "TIMEOUT");
+
+    this.setInputsInline(false);
+    this.setPreviousStatement(true, null);
+    this.setNextStatement(true, null);
+    this.setColour(330);
+    this.setTooltip("Follow line with PID until N crosses (+), then extra pulses, stop and delay. Optional encoder reset and timeout.");
+    this.updateColor_();
+  },
+  updateColor_: function() {
+    var dir = this.getFieldValue("DIR");
+    this.setColour(dir === "BWD" ? 280 : 330);
+  },
+  onchange: function() {
+    if (!this.workspace || this.isInFlyout) return;
+    this.updateColor_();
+  }
+};
+
 
 
 }

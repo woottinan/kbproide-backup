@@ -1,0 +1,6 @@
+{
+  "profiles": {
+    "path": "./profiles",
+    "default": "esp32c3"
+  }
+}

@@ -10,5 +10,5 @@ module.exports = {
   download_url:
     "https://woottinan.github.io/kbide-board-repo/boards/GenieBotV2/GenieBotV2.zip",
   image: "/static/robot.png",
-  version: "1.3.0",
+  version: "1.3.2",
 };

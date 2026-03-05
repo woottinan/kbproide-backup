@@ -1,7 +1,7 @@
 # ----------------------------------------------------------------------------
 # Makefile to compile and link stk500boot bootloader
 # Author: Peter Fleury
-# based on WinAVR Makefile Template written by Eric B. Weddington, Jï¿½rg Wunsch, et al.
+# based on WinAVR Makefile Template written by Eric B. Weddington, Jörg Wunsch, et al.
 #
 # Adjust F_CPU below to the clock frequency in Mhz of your AVR target
 # Adjust BOOTLOADER_ADDRESS to your AVR target
@@ -90,7 +90,7 @@ DEBUG = dwarf-2
 
 
 # List any extra directories to look for include files here.
-#     Each directory must be seperated by a space.
+#     Each directory must be separated by a space.
 #     Use forward slashes for directory separators.
 #     For a directory that has spaces, enclose it in quotes.
 EXTRAINCDIRS = 

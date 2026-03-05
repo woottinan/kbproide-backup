@@ -135,12 +135,35 @@ export default {
     updateCompileStep(step) {
       this.compileStep = step;
     },
-    
+    _translateCompileErrorThai(errors) {
+      const raw = Array.isArray(errors)
+        ? errors
+            .filter(Boolean)
+            .map((e) =>
+              typeof e === "string"
+                ? e
+                : e && (e.stderr || e.message || e.error)
+                ? e.stderr || e.message || e.error
+                : String(e)
+            )
+            .join("\n")
+        : typeof errors === "string"
+        ? errors
+        : errors && (errors.stderr || errors.message || errors.error)
+        ? errors.stderr || errors.message || errors.error
+        : String(errors || "");
+      const full = raw.trim();
+      const generic =
+        "\u0e04\u0e2d\u0e21\u0e44\u0e1e\u0e25\u0e4c\u0e44\u0e21\u0e48\u0e1c\u0e48\u0e32\u0e19: \u0e42\u0e04\u0e49\u0e14\u0e1c\u0e34\u0e14\u0e2b\u0e23\u0e37\u0e2d\u0e40\u0e02\u0e35\u0e22\u0e19\u0e42\u0e04\u0e49\u0e14\u0e44\u0e21\u0e48\u0e04\u0e23\u0e1a";
+      if (!full) return generic;
+      // Just compile should always report compile-oriented feedback.
+      return generic;
+    },
     getRealComPort() {
-  const rawPort = G.board.package["arduino-esp32-actionbar"].comport;
-  return rawPort.split(" ")[0]; // ตัด (CH340) ออก
-},
-
+      const rawPort = G.board.package["arduino-esp32-actionbar"].comport;
+      if (!rawPort || typeof rawPort !== "string") return "";
+      return rawPort.split(" ")[0];
+    },
 
     run() {
       //find port and mac
@@ -151,13 +174,16 @@ export default {
       this.stepResult["3"].result = true;
       this.failed = false;
       console.log("---> step 1 <---");
-      this.stepResult["1"].msg = `Compiling..`;
+      this.stepResult["1"].msg = "Finding board ...";
+      const realComPort = this.getRealComPort();
+
       const p = new Promise((resolve, reject) => {
         resolve({ mac: "ff:ff:ff:ff:ff:ff" });
       });
       p.then((boardMac) => {
         mac = boardMac.mac;
         boardName = mac.replace(/:/g, "-");
+        this.stepResult["1"].msg = realComPort ? `Found ${realComPort}` : "check";
         this.updateCompileStep(2);
         console.log("---> step 2 <---");
         this.stepResult["2"].msg = "Compile board ... ";
@@ -176,14 +202,13 @@ export default {
         var config = {
           board_mac_addr: mac,
           isSourceCode: isSourceCode,
-          comport: this.getRealComPort() //ใส่ comport ลงใน config ตอน compile
+          comport: realComPort,
         };
         //console.log(`calling boardCompiler.. from ActionbarJustCompile.`);
         return boardCompiler.compile(rawCode, boardName, config, (status) => {
           this.updateCompileStep(2);
-          if (!this.failed) {
-            this.stepResult["2"].msg = status;
-          }
+          // Keep full compile details in console only.
+          console.log(`[compile] ${status}`);
         });
       })
         .then(() => {
@@ -201,18 +226,34 @@ export default {
               G.$emit("compile-error", errors); //<<<<< fire event
               this.failed = true;
               if (this.compileStep == 1) {
-                this.stepResult["1"].msg = "";
-                this.stepResult["1"].result = false;
+                this.updateCompileStep(2);
+                this.stepResult["2"].msg = this._translateCompileErrorThai(
+                  errors
+                );
+                this.stepResult["2"].result = false;
               } else if (this.compileStep == 2) {
-                this.stepResult["2"].msg = `${errors.join("\n")}`;
+                this.stepResult["2"].msg = this._translateCompileErrorThai(
+                  errors
+                );
                 this.stepResult["2"].result = false;
               } else if (this.compileStep == 3) {
-                this.stepResult["3"].msg = "Cannot upload program : " + err;
+                this.stepResult["3"].msg = this._translateCompileErrorThai([errors, err]);
                 this.stepResult["3"].result = false;
               }
             })
             .catch((errors) => {
               console.log("errors", errors, err);
+              if (this.compileStep == 1) {
+                this.updateCompileStep(2);
+                this.stepResult["2"].msg = this._translateCompileErrorThai([err]);
+                this.stepResult["2"].result = false;
+              } else if (this.compileStep == 2) {
+                this.stepResult["2"].msg = this._translateCompileErrorThai([err]);
+                this.stepResult["2"].result = false;
+              } else if (this.compileStep == 3) {
+                this.stepResult["3"].msg = this._translateCompileErrorThai([err]);
+                this.stepResult["3"].result = false;
+              }
               this.failed = true;
             });
           this.failed = true;
@@ -229,3 +270,5 @@ export default {
   },
 };
 </script>
+
+

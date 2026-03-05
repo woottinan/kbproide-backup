@@ -11,6 +11,7 @@
       </v-btn>
       <span>Plugin Manager</span>
     </v-tooltip>
+
     <v-dialog
       v-model="pluginDialog"
       max-width="70%"
@@ -22,6 +23,7 @@
         <v-card-title>
           <span class="headline">Plugin Manager</span>
           <v-spacer class="hidden-xs-only"></v-spacer>
+
           <v-text-field
             prepend-icon="search"
             label="plugin name"
@@ -35,6 +37,7 @@
             @change="listAllPlugins(searchText)"
             v-model="searchText"
           ></v-text-field>
+
           <v-menu
             v-model="filter.menu"
             :close-on-content-click="false"
@@ -44,6 +47,7 @@
             <v-btn slot="activator" icon>
               <v-icon>filter_list</v-icon>
             </v-btn>
+
             <v-card class="filter" max-width="350">
               <v-card-title class="subheading">Filter</v-card-title>
               <v-divider></v-divider>
@@ -60,6 +64,7 @@
                   </v-list-tile-action>
                 </v-list-tile-content>
                 <v-divider></v-divider>
+
                 <v-list-tile-content>
                   <v-list-tile-title>Categories</v-list-tile-title>
                   <div>
@@ -71,16 +76,19 @@
                         filter.categories.selected =
                           filter.categories.init_selected
                       "
-                      >select all
+                    >
+                      select all
                     </v-btn>
                     <v-btn
                       flat
                       small
                       color="primary"
                       @click="filter.categories.selected = []"
-                      >select none
+                    >
+                      select none
                     </v-btn>
                   </div>
+
                   <v-list-tile-action>
                     <v-item-group multiple v-model="filter.categories.selected">
                       <v-item
@@ -101,6 +109,7 @@
                   </v-list-tile-action>
                 </v-list-tile-content>
               </v-card-text>
+
               <v-card-actions>
                 <v-spacer></v-spacer>
                 <v-btn color="primary" flat @click="filter.menu = false"
@@ -111,8 +120,10 @@
             </v-card>
           </v-menu>
         </v-card-title>
+
         <v-divider></v-divider>
-        <smooth-scrollbar ref="scrollbar">
+
+        <smooth-scrollbar ref="scrollbar" @ready="onScrollbarReady">
           <v-card-text>
             <v-subheader> Installed </v-subheader>
             <div>
@@ -134,22 +145,26 @@
                       </template>
                       <v-img contain v-else src="/static/images/noimage.jpg" />
                     </v-list-tile-avatar>
+
                     <template>
                       <v-list-tile-content class="ml-2">
                         <v-list-tile-title>
                           <strong
                             v-if="data.category.title || data.category.name"
-                            >{{
+                          >
+                            {{
                               data.category.title
                                 ? data.category.title
                                 : typeof data.category.name === "string"
                                 ? data.category.name
-                                : typeof data.category.name.en === "string"
+                                : data.category.name &&
+                                  typeof data.category.name.en === "string"
                                 ? data.category.name.en
                                 : data.dirName
-                            }}</strong
-                          >
+                            }}
+                          </strong>
                           <strong v-else>{{ data.dirName }}</strong>
+
                           <span class="body-1">
                             <span
                               v-if="
@@ -161,25 +176,28 @@
                                 data.category.version
                                   ? "v" + data.category.version + " "
                                   : ""
-                              }}{{
+                              }}
+                              {{
                                 data.category.author
                                   ? "by " + data.category.author
                                   : ""
                               }}
                               ]
                             </span>
-                            <span v-if="data.category.git"
-                              >[
+                            <span v-if="data.category.git">
+                              [
                               <a @click="openLink(data.category.git)"> git </a>
-                              ]</span
-                            >
+                              ]
+                            </span>
                           </span>
                         </v-list-tile-title>
+
                         <v-list-tile-sub-title
                           v-html="data.category.description"
                         ></v-list-tile-sub-title>
                       </v-list-tile-content>
                     </template>
+
                     <v-list-tile-action>
                       <v-btn
                         v-if="data.status != 'UPDATABLE'"
@@ -193,12 +211,12 @@
                       >
                         <v-icon v-if="data.status == 'READY'">fa-trash</v-icon>
                         <v-progress-circular
-                          v-else-if="data.status != 'READY'"
+                          v-else
                           indeterminate
                           color="primary lighten-4"
-                        >
-                        </v-progress-circular>
+                        />
                       </v-btn>
+
                       <template v-else>
                         <v-btn
                           icon
@@ -212,10 +230,12 @@
                         </v-btn>
                       </template>
                     </v-list-tile-action>
+
                     <p v-if="data.status != 'READY'" class="text-info-status">
                       {{ statusText }}
                     </p>
                   </v-list-tile>
+
                   <v-divider :key="index" inset></v-divider>
                 </template>
               </v-list>
@@ -243,20 +263,18 @@
                 sm12
                 class="text-xs-center"
               >
-                <v-progress-circular
-                  :size="50"
-                  color="primary"
-                  indeterminate
-                ></v-progress-circular>
+                <v-progress-circular :size="50" color="primary" indeterminate />
               </v-flex>
 
-              <v-list three-line v-else-if="onlinePluginStatus != 'wait'">
+              <v-list three-line v-else>
                 <template v-for="(data, index) in onlinePlugin">
                   <v-list-tile :key="data.name" avatar class="list-title">
                     <v-list-tile-avatar size="60px">
                       <v-img
                         contain
-                        v-if="data.image.startsWith('http') === true"
+                        v-if="
+                          data.image && data.image.startsWith('http') === true
+                        "
                         :src="data.image"
                       />
                       <v-img
@@ -265,17 +283,17 @@
                         :src="`${data.git}/raw/master/${data.image}`"
                       />
                     </v-list-tile-avatar>
+
                     <v-list-tile-content class="ml-2">
                       <v-list-tile-title>
                         <strong>{{ data.title }}</strong>
                         <span class="body-1">
                           [ v{{ data.version }} by {{ data.author }} ] [
-                          <a v-if="data.git" @click="openLink(data.git)">
-                            git
-                          </a>
+                          <a v-if="data.git" @click="openLink(data.git)">git</a>
                           ]
                         </span>
                       </v-list-tile-title>
+
                       <v-list-tile-sub-title
                         v-html="data.description"
                       ></v-list-tile-sub-title>
@@ -294,25 +312,29 @@
                         <v-icon v-if="data.status === 'READY'"
                           >fa-download</v-icon
                         >
-                        <v-icon v-if="data.status === 'DRAFT'">fa-pause</v-icon>
+                        <v-icon v-else-if="data.status === 'DRAFT'"
+                          >fa-pause</v-icon
+                        >
                         <v-progress-circular
-                          v-else-if="data.status !== 'READY'"
+                          v-else
                           indeterminate
                           color="primary lighten-4"
-                        >
-                        </v-progress-circular>
+                        />
                       </v-btn>
                     </v-list-tile-action>
+
                     <p v-if="data.status !== 'READY'" class="text-info-status">
                       {{ statusText }}
                     </p>
                   </v-list-tile>
+
                   <v-divider :key="index" inset></v-divider>
                 </template>
               </v-list>
             </div>
           </v-card-text>
         </smooth-scrollbar>
+
         <v-card-actions>
           <v-spacer></v-spacer>
           <v-btn
@@ -320,11 +342,12 @@
             class="btn-primary"
             flat
             @click.native="publishNewPlugin"
-            >Publish your plugin
-          </v-btn>
-          <v-btn class="btn-danger" flat @click.native="pluginDialog = false"
-            >Close</v-btn
           >
+            Publish your plugin
+          </v-btn>
+          <v-btn class="btn-danger" flat @click.native="pluginDialog = false">
+            Close
+          </v-btn>
         </v-card-actions>
       </v-card>
     </v-dialog>
@@ -344,20 +367,28 @@ import pm from "@/engine/PluginManager";
 
 let mother = null;
 
+function toLowerName(objName) {
+  if (!objName) return "";
+  if (typeof objName === "string") return objName.toLowerCase();
+  if (typeof objName.en === "string") return objName.en.toLowerCase();
+  // fallback ค่าตัวแรกที่เป็น string
+  for (var k in objName) {
+    if (typeof objName[k] === "string") return objName[k].toLowerCase();
+  }
+  return "";
+}
+
 export default {
   components: { SmoothScrollbar, PluginPublishForm },
-  created: function () {
+
+  created() {
     window.addEventListener("keydown", (e) => {
-      if (e.key === "Escape") {
-        if (this.pluginDialog === true) {
-          console.log(
-            "---------> Do something when detect escape / Plugin Manager"
-          );
-          this.pluginDialog = false;
-        }
+      if (e.key === "Escape" && this.pluginDialog === true) {
+        this.pluginDialog = false;
       }
     });
   },
+
   data() {
     return {
       pluginDialog: false,
@@ -387,7 +418,11 @@ export default {
             Popular: "installed",
             Recommended: "rating",
           },
-          sortby: this.$global.plugin.sortby,
+          sortby:
+            (this.$global &&
+              this.$global.plugin &&
+              this.$global.plugin.sortby) ||
+            "Name",
         },
         categories: {
           init_selected: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9],
@@ -408,41 +443,50 @@ export default {
       },
     };
   },
+
   methods: {
     getPluginByName(name) {
       return this.localPlugin.find((obj) => {
-        return obj.category.name === name;
+        return obj.category && obj.category.name === name;
       });
     },
+
     getOnlinePluginByName(name) {
-      return this.onlinePlugin.find((obj) => {
-        return obj.name === name;
-      });
+      return this.onlinePlugin.find((obj) => obj && obj.name === name);
     },
+
     openLink(url) {
-      shell.openExternal(url);
+      if (url) shell.openExternal(url);
     },
+
     isOnline() {
       return window.navigator.onLine;
     },
+
     onScroll(status) {
-      if (status.offset.y >= status.limit.y) {
-        console.log("load more plugins");
-        this.listOnlinePlugin(this.searchText, true);
+      if (status && status.offset && status.limit) {
+        if (status.offset.y >= status.limit.y) {
+          this.listOnlinePlugin(this.searchText, true);
+        }
       }
     },
+
     listAllPlugins(name = "") {
-      //let selected_categories = this.filter.categories.name.filter((el,ind) => this.filter.categories.selected.includes(ind));
       this.listOnlinePlugin(name);
       this.listLocalPlugin(name);
     },
+
     listOnlinePlugin(name = "", loadNext = false) {
       this.onlinePluginStatus = loadNext ? "OK" : "wait";
-      let boardInfo = this.$global.board.board_info;
-      //------------//
-      let selected_categories = this.filter.categories.selected.map(
-        (el) => this.filter.categories.name[el]
+
+      const boardInfo = (this.$global &&
+        this.$global.board &&
+        this.$global.board.board_info) || { platform: "", name: "" };
+
+      const selected_categories = this.filter.categories.selected.map(
+        (idx) => this.filter.categories.name[idx]
       );
+
       let query = {
         limit: this.filter.defaultLimit,
         page: this.filter.currentPage,
@@ -454,11 +498,10 @@ export default {
             platform: { logical: "or", contains: boardInfo.platform },
             board: { logical: "or", contains: boardInfo.name },
           },
-          category: {
-            in: selected_categories,
-          },
+          category: { in: selected_categories },
         },
       };
+
       if (name !== "") {
         query.filter.filter2 = {
           logical: "nest",
@@ -466,6 +509,7 @@ export default {
           keywords: { logical: "or", contains: name },
         };
       }
+
       if (loadNext) {
         query.page = query.page + 1;
         query.offset = this.filter.nextOffset;
@@ -473,23 +517,24 @@ export default {
           return;
         }
       }
-      //--------------//
+
       pm.listOnlinePlugin(query)
         .then((res) => {
-          //name,start return {end : lastVisible, plugins : onlinePlugins}
-          mother.filter.currentPage = res.meta.page;
-          mother.filter.nextOffset = res.meta.next_offset;
-          let filtered = [];
-          res.plugins.forEach((obj) => {
-            let f = mother.localPlugin.find((elm) => {
-              let lc = elm.category.name.en
-                ? elm.category.name.en.toLowerCase()
-                : elm.category.name.toLowerCase();
-              let rm = obj.name.en
-                ? obj.name.en.toLowerCase()
-                : obj.name.toLowerCase();
-              return lc === rm;
+          mother.filter.currentPage =
+            (res.meta && res.meta.page) || mother.filter.currentPage;
+          mother.filter.nextOffset =
+            res.meta && res.meta.next_offset != null
+              ? res.meta.next_offset
+              : null;
+
+          const filtered = [];
+          (res.plugins || []).forEach((obj) => {
+            const f = mother.localPlugin.find((elm) => {
+              const lc = toLowerName(elm && elm.category && elm.category.name);
+              const rm = toLowerName(obj && obj.name);
+              return lc === rm && lc !== "";
             });
+
             if (f) {
               if (obj.version > f.category.version && obj.status !== "draft") {
                 f.status = "UPDATABLE";
@@ -505,58 +550,71 @@ export default {
               filtered.push(obj);
             }
           });
+
           if (loadNext) {
             mother.onlinePlugin.push(...filtered);
           } else {
             mother.onlinePlugin = filtered;
           }
-
-          //this.onlinePlugin = res.plugins.map(obj=>{ obj.status =  'READY'; return obj;});
           this.onlinePluginStatus = "OK";
         })
-        .catch((err) => {
+        .catch(() => {
           this.onlinePluginStatus = "ERROR";
         });
     },
+
     listLocalPlugin(name = "") {
-      console.log("find pluging = " + name);
       this.localPlugin = [];
-      this.installedPlugin = pm
-        .plugins(this.$global.board.board_info)
-        .map((obj) => {
-          obj.status = "READY";
-          return obj;
-        });
+      this.installedPlugin = (
+        pm.plugins(
+          this.$global && this.$global.board
+            ? this.$global.board.board_info
+            : {}
+        ) || []
+      ).map((obj) => {
+        obj.status = "READY";
+        return obj;
+      });
+
       if (name !== "") {
-        this.localPlugin = this.installedPlugin.filter((obj) => {
-          return obj.category.title.includes(name);
+        const byTitle = this.installedPlugin.filter((obj) => {
+          return (
+            obj.category &&
+            typeof obj.category.title === "string" &&
+            obj.category.title.indexOf(name) !== -1
+          );
         });
-        this.localPlugin = this.localPlugin.concat(
-          ...this.installedPlugin.filter((obj) => {
-            return obj.category.keywords
-              ? obj.category.keywords.includes(name)
-              : false;
-          })
-        );
+
+        const byKeyword = this.installedPlugin.filter((obj) => {
+          const kws = obj.category && obj.category.keywords;
+          return Array.isArray(kws) ? kws.indexOf(name) !== -1 : false;
+        });
+
+        this.localPlugin = byTitle.concat(byKeyword);
       } else {
         this.localPlugin = this.installedPlugin;
       }
     },
+
     applyFilter() {
       this.filter.menu = false;
-      let sortby = this.filter.order.sortby;
-      this.$global.plugin.sortby = sortby;
+      const sortby = this.filter.order.sortby;
+      if (this.$global && this.$global.plugin) {
+        this.$global.plugin.sortby = sortby;
+      }
       this.listAllPlugins();
     },
+
     installOnlinePlugin(name) {
-      let b = this.getOnlinePluginByName(name);
+      const b = this.getOnlinePluginByName(name);
+      if (!b) return;
+
       b.status = "DOWNLOAD";
       this.statusText = "Downloading";
       this.statusProgress = 0;
+
       pm.installOnlinePlugin(b, (progress) => {
-        //{process : 'board', status : 'DOWNLOAD', state:state }
         if (progress.status === "DOWNLOAD") {
-          //when download just show to text
           this.statusText = `Downloading ... ${util.humanFileSize(
             progress.state.size.transferred
           )} at ${(progress.state.speed / 1000.0 / 1000.0).toFixed(2)}Mbps`;
@@ -567,22 +625,19 @@ export default {
         }
       })
         .then(() => {
-          //install success
           b.status = "INSTALLED";
           this.statusText = "";
           this.listAllPlugins();
           this.$dialog.notify.info("Install success");
           this.$global.$emit("board-change", this.$global.board.board_info);
-          //--tracking--//
+
           this.$track
             .event("plugin", "install", {
               evLabel: name,
               evValue: 1,
               clientID: this.$track.clientID,
             })
-            .catch((err) => {
-              console.log(err);
-            });
+            .catch(() => {});
         })
         .catch((err) => {
           console.log(err);
@@ -594,6 +649,7 @@ export default {
           }, 5000);
         });
     },
+
     removePlugin: async function (name) {
       const res = await this.$dialog.confirm({
         text:
@@ -603,50 +659,45 @@ export default {
         title: "Warning",
       });
       if (res === true) {
-        console.log("removing plugin : " + name);
-        let b = this.getPluginByName(name);
+        const b = this.getPluginByName(name);
         pm.removePlugin(b)
           .then(() => {
             this.$global.blockCode = "";
             this.$dialog.notify.info("Remove plugin success");
             this.listAllPlugins();
             this.$global.$emit("board-change", this.$global.board.board_info);
-            //--tracking--//
+
             this.$track
               .event("plugin", "remove", {
                 evLabel: name,
                 evValue: 1,
                 clientID: this.$track.clientID,
               })
-              .catch((err) => {
-                console.log(err);
-              });
+              .catch(() => {});
           })
           .catch((err) => {
             this.$dialog.notify.error("Cannot remove plugin : " + err);
-            console.log("Error : cannot remove plugin");
-            console.log(err);
           });
       }
     },
+
     updatePlugin: async function (name) {
       const res = await this.$dialog.confirm({
         text: "Do you want to update " + name + " plugin?",
         title: "Warning",
       });
       if (res === true) {
-        let p = this.getPluginByName(name);
-        let st = p.status;
+        const p = this.getPluginByName(name);
+        const st = p.status;
+
         pm.backupPlugin(p)
           .then(() => {
-            console.log("update plugin : " + name);
             p.status = "DOWNLOAD";
             this.statusText = "Downloading";
             this.statusProgress = 0;
+
             return pm.installOnlinePlugin(p.category, (progress) => {
-              //{process : 'board', status : 'DOWNLOAD', state:state }
               if (progress.status === "DOWNLOAD") {
-                //when download just show to text
                 this.statusText = `Downloading ... ${util.humanFileSize(
                   progress.state.size.transferred
                 )} at ${(progress.state.speed / 1000.0 / 1000.0).toFixed(
@@ -660,28 +711,27 @@ export default {
             });
           })
           .then(() => {
-            //install success
             p.status = "READY";
             this.statusText = "";
+
             pm.removePlugin(p, true).then(() => {
               this.$dialog.notify.info("Update plugin success");
               this.listAllPlugins();
+
               setTimeout(() => {
                 this.$global.$emit(
                   "board-change",
                   this.$global.board.board_info
                 );
               }, 1000);
-              //--tracking--//
-              Vue.prototype.$track
+
+              this.$track
                 .event("plugin", "update", {
                   evLabel: name,
                   evValue: 1,
                   clientID: this.$track.clientID,
                 })
-                .catch((err) => {
-                  console.log(err);
-                });
+                .catch(() => {});
             });
           })
           .catch((err) => {
@@ -695,21 +745,19 @@ export default {
           });
       }
     },
+
     publishNewPlugin: async function () {
       let res = await this.$dialog.prompt({
         text: "https://github.com/user/repo/",
         title: "Input Plugin Repository",
       });
-      if (res === false) {
-        // user cancel
-        return;
-      }
+      if (res === false) return;
+
       this.$dialog.notify.info("Please wait...");
-      if (!res.endsWith("/")) {
-        res += "/";
-      }
+      if (!res.endsWith("/")) res += "/";
+
       pm.publishPlugin(res)
-        .then((_) => {
+        .then(() => {
           this.$dialog.notify.success(
             "submit your plugin success, please refresh again"
           );
@@ -722,27 +770,34 @@ export default {
               "Error something went wrong, please check the log"
             );
           }
-          console.log("publish plugin error -----");
-          console.error(err);
+          console.error("publish plugin error -----", err);
         });
     },
   },
+
   mounted() {
-    //console.log(this.localPlugin);
     mother = this;
-    if (this.$refs.scrollbar) {
-      this.$refs.scrollbar.scrollbar.addListener(this.onScroll);
+    // ป้องกัน addListener ตอน scrollbar ยังไม่พร้อม
+    const sb =
+      this.$refs && this.$refs.scrollbar && this.$refs.scrollbar.scrollbar;
+
+    if (sb && typeof sb.addListener === "function") {
+      sb.addListener(this.onScroll);
     }
   },
+
   destroyed() {
-    if (this.$refs.scrollbar) {
-      this.$refs.scrollbar.scrollbar.removeListener(this.onScroll);
+    const sb =
+      this.$refs && this.$refs.scrollbar && this.$refs.scrollbar.scrollbar;
+
+    if (sb && typeof sb.removeListener === "function") {
+      sb.removeListener(this.onScroll);
     }
   },
+
   watch: {
-    pluginDialog: function (val) {
+    pluginDialog(val) {
       if (val) {
-        //on opening
         this.searchText = "";
         this.filter.categories.selected = this.filter.categories.init_selected;
         this.filter.nextOffset = 0;
@@ -753,35 +808,36 @@ export default {
   },
 };
 </script>
+
 <style lang="stylus">
 @import "../../../theme/component-design.styl"
 
 .list-title {
-    background-color: white !important;
+  background-color: white !important;
 }
 
 .v-list--three-line .v-list__tile__avatar {
-    margin-top: unset !important;
-    margin-left: -5px !important;
+  margin-top: unset !important;
+  margin-left: -5px !important;
 }
 
 .list-title:hover {
-    background: #eee !important;
+  background: #eee !important;
 }
 
 .text-info-status {
-    position: absolute;
-    font-size: 12px;
-    right: 0px;
-    background-color: white;
-    margin: 0;
-    margin-right: 10px;
-    bottom: 2px;
-    z-index: 999;
+  position: absolute;
+  font-size: 12px;
+  right: 0px;
+  background-color: white;
+  margin: 0;
+  margin-right: 10px;
+  bottom: 2px;
+  z-index: 999;
 }
 
 .search-board {
-    width: 40px;
-    margin-bottom: -10px !important;
+  width: 40px;
+  margin-bottom: -10px !important;
 }
 </style>

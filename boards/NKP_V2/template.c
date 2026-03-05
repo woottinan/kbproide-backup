@@ -8,6 +8,7 @@
 
 #include "PuppyBotIMU.h"
 #include "PuppyBotTurnPID.h"
+#include "KB_PIDFollowHelpers.h"
 
 ${EXTINC}
 
@@ -33,5 +34,9 @@ void loop()
 {
   ${LOOP_CODE}
   ${LOOP_EXT_CODE}
+  if (status_resetYaw180 == 1) {
+    resetGyro();
+    status_resetYaw180 = 0;
+  }
 }
 

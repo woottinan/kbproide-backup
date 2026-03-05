@@ -1,6 +1,7 @@
 //=== magic !!!
 import 'v8-compile-cache';
 //=============
+
 import Vue from "vue";
 import "./engine/plugins/vuetify";
 import App from "./App.vue";
@@ -22,13 +23,15 @@ import blockly_utils from "@/engine/utils/blockly";
 import Analytics from "electron-google-analytics";
 
 import SmoothScrollbar from "vue-smooth-scrollbar";
-
 Vue.use(SmoothScrollbar);
+import SafeScrollbar from '@/engine/views/widgets/list/SmoothScrollbar.vue';
+Vue.component('smooth-scrollbar', SafeScrollbar);
 
 //const fs = require("fs");
 const { promises: fs } = require("fs");
 const checkFileExists = async path => !!(await fs.stat(path).catch(e => false));
-//========= directus ==========//
+
+//========= directus ==========
 const DirectusSDK = require('@directus/sdk-js');
 const directus_client = DirectusSDK({
   url : "https://manage.kbide.org/",
@@ -42,39 +45,21 @@ const directus_dev_client = DirectusSDK({
 });
 Vue.prototype.$db_dev = directus_dev_client;
 Vue.prototype.$db2 = directus_client;
-//=============================//
+//=============================
 Vue.config.productionTip = false;
 //---- Google Analytic ----//
 const analytics = new Analytics("UA-140229781-1");
 Vue.prototype.$track = analytics;
 
-//-----bug tracking ------//
-// const unhandled = require("electron-unhandled");
-// const { openNewGitHubIssue, debugInfo } = require("electron-util");
-
-// unhandled({
-//   reportButton: error => {
-//     Vue.prototype.$db.collection("bugs").add(
-//       {
-//         stack: error.stack,
-//         info: debugInfo(),
-//         date: new Date(),
-//         mode: Vue.prototype.$global.editor.mode,
-//         //code : Vue.prototype.$global.editor.sourceCode,
-//         //block : Vue.prototype.$global.editor.blockCode,
-//         board: Vue.prototype.$global.board.board_info.name
-//         //plugins : Vue.prototype.$global.plugin.pluginInfo.plugins
-//       });
-//     Vue.prototype.$dialog.notify.info(
-//       "Thank you ... to help us improve ^^");
-//   },
-//   showDialog: true
-// });
-
 //----------Tour--------------//
 import VueTour from "vue-tour";
-
 Vue.use(VueTour);
+
+// ===== Boot Dark Mode ก่อนสร้างแอป =====
+const savedDark = localStorage.getItem('editorDark');
+const __BOOT_EDITOR_DARK__ = savedDark === 'true';
+document.body.classList.toggle('kbide-dark-page', __BOOT_EDITOR_DARK__);
+document.body.classList.toggle('kbide-dark-toolbar', __BOOT_EDITOR_DARK__);
 
 //---- load data to global variable ----//
 let componentAllData = {
@@ -84,7 +69,7 @@ let componentAllData = {
 let watcher = {};
 let watcherHandler = {};
 let addWatcher = function(name, ghandler, deep) {
-  if (global.config.persistence === "false") {
+  if (global.config && global.config.persistence === "false") {
     console.log("persistence disabled");
     return;
   }
@@ -94,9 +79,7 @@ let addWatcher = function(name, ghandler, deep) {
   watcherHandler[name].push(ghandler);
   watcher[name] = {
     handler: function(val) {
-      watcherHandler[name].forEach(h => {
-        h(val);
-      });
+      watcherHandler[name].forEach(h => { h(val); });
     },
     deep: deep
   };
@@ -108,24 +91,25 @@ let parseConfig = function() {
     let paramsString = params[1].split("&");
     for (let i = 0; i < paramsString.length; ++i) {
       let p = paramsString[i].split("=", 2);
-      if (p.length === 1) {
-        res[p[0]] = "";
-      } else {
-        res[p[0]] = decodeURIComponent(p[1].replace(/\+/g, " "));
-      }
+      if (p.length === 1) res[p[0]] = "";
+      else res[p[0]] = decodeURIComponent(p[1].replace(/\+/g, " "));
     }
   }
   return res;
 };
 const appVersion = require("electron").remote.app.getVersion();
+
 (async() => {
   //---------------- first run -----------//
   if(!await checkFileExists(util.baseDir + "/INSTALLED")){
     await fs.writeFile(util.baseDir + "/INSTALLED", appVersion);
     localStorage.clear();
+    // ค่าพื้นฐานหลังติดตั้งใหม่: ปิดดาร์กและลบคลาส
+    document.body.classList.remove('kbide-dark-page','kbide-dark-toolbar');
   }
   //--------------------------------------//
   global.config = parseConfig();
+
   //========= component  manager =========//
   let comps = cm.listComponent();
   Object.keys(comps).forEach(function(key) {
@@ -136,6 +120,10 @@ const appVersion = require("electron").remote.app.getVersion();
     }
   });
   //=====================================//
+
+  // ===== ใส่โหนด setting + ยัด editorDark จากค่าบูต =====
+  componentAllData.data.setting = componentAllData.data.setting || {};
+  componentAllData.data.setting.editorDark = __BOOT_EDITOR_DARK__;
 
   //=========== board manager ===========//
   let boards = await bm.listBoard();
@@ -159,11 +147,10 @@ const appVersion = require("electron").remote.app.getVersion();
       "board.package." + packageName
     );
     componentAllData.data.board.package[packageName] = boardPackageData.data;
-    componentAllData.persistence["board.package." +
-    packageName] = boardPackageData.persistence;
+    componentAllData.persistence["board.package." + packageName] = boardPackageData.persistence;
   });
 
-  addWatcher("board.board", function(val) { //listen board name change we need to reload everything
+  addWatcher("board.board", function(val) {
     console.log("board changed to : " + val);
     localStorage["board.board"] = JSON.stringify(val);
   }, false);
@@ -175,6 +162,13 @@ const appVersion = require("electron").remote.app.getVersion();
   componentAllData.persistence["ui"] = uiComponentData.persistence;
   //=====================================//
 
+  // ===== watcher: บันทึก editorDark ลง localStorage และ sync คลาส body =====
+  addWatcher("setting.editorDark", function(val){
+    localStorage.setItem("editorDark", String(!!val));
+    document.body.classList.toggle('kbide-dark-page', !!val);
+    document.body.classList.toggle('kbide-dark-toolbar', !!val);
+  }, false);
+
   //---- persistence data watcher ----//
   Object.keys(componentAllData.persistence).forEach(function(key) {
     componentAllData.persistence[key].forEach(function(pkey) {
@@ -183,9 +177,6 @@ const appVersion = require("electron").remote.app.getVersion();
       }, true);
     });
   });
-  console.log("======> $global data <=====");
-  console.log(componentAllData);
-  console.log("===========================");
 
   //---- setup $global ----//
   Vue.prototype.$global = new Vue({
@@ -210,6 +201,7 @@ const appVersion = require("electron").remote.app.getVersion();
   if (global.config.persistence === "false") {
     document.title += " << Example Mode :: this mode will not save persistence data >>";
   }
+
   //---- setup $engine ----//
   let engineData = {
     util: util,
@@ -229,6 +221,11 @@ const appVersion = require("electron").remote.app.getVersion();
     render: h => h(App)
   }).$mount("#app");
   //=======================================================//
+
+  // ย้ำสัญญาณให้หน้าที่ฟังอีเวนต์ (เช่น Editor) หลัง mount แล้ว
+  if (Vue.prototype.$global && Vue.prototype.$global.$emit) {
+    Vue.prototype.$global.$emit('editor-set-dark', Vue.prototype.$global.setting.editorDark);
+  }
 })().catch(err=>{
   console.error(err);
 });

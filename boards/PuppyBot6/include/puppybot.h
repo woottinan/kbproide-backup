@@ -1,3 +1,4 @@
+#pragma once
 // #include <Servo.h>
 #include <Adafruit_GFX.h>    // Core graphics library
 #include <Adafruit_ST7735.h> // Hardware-specific library for ST7735
@@ -16,7 +17,9 @@
 Adafruit_ST7735 tft_(TFT_CS, TFT_DC, TFT_MOSI, TFT_SCLK, TFT_RST);
 
 Adafruit_TCS34725 tcs = Adafruit_TCS34725(TCS34725_INTEGRATIONTIME_2_4MS, TCS34725_GAIN_4X);
-Adafruit_TCS34725 tcsB = Adafruit_TCS34725();
+Adafruit_TCS34725 tcsB = Adafruit_TCS34725(TCS34725_INTEGRATIONTIME_2_4MS,TCS34725_GAIN_4X);
+
+int TCS_R,TCS_G,TCS_B,TCS_T,TCS_L = 0;
 
 
 #include <Adafruit_MCP3008.h>
@@ -84,15 +87,24 @@ int _Sensitive_F = 80;
 int _Sensitive_B = 80;
 int current_degree_servo  = 90;
 
+// Legacy v1 pitch/roll globals (used by template.c loop1).
+// If not needed, remove these two variables and the loop1 updates.
+float pitch_loop1 = 0;
+float roll_loop1 = 0;
 
 float yaw_loop1 = 0;
 float Con_yaw_loop1 = 0;
 float offset_yaw_loop1 = 0;
 uint8_t status_resetYaw = 0;
+uint8_t status_resetYaw180 = 0;
 int selection_Encoder = 1;
 
-int servoPins[SERVO_COUNT] = {34, 35, 36, 37, 38, 39};
+unsigned long loop_timer;
+int Sensor_mode_F = 0;
+int Sensor_mode_B = 0;
 
+int servoPins[SERVO_COUNT] = {34, 35, 36, 37, 38, 39};
+int swpin = 3;
 
 uint16_t angleToLevel(int angle) {
   int pulse = map(angle, 0, 180, 300, 3000); // 1000–2000 µs
@@ -142,6 +154,29 @@ void buzzer(int freq, int timr_delay) {
 
 
 void puppybot_setup() {
+  pinMode(0, OUTPUT);
+  pinMode(1, OUTPUT);
+  pinMode(3, OUTPUT);
+  pinMode(40, OUTPUT);
+  pinMode(41, OUTPUT);
+  pinMode(42, OUTPUT);
+  pinMode(43, OUTPUT);
+  pinMode(44, OUTPUT);
+  pinMode(45, OUTPUT);
+  pinMode(46, OUTPUT);
+  pinMode(47, OUTPUT);
+  pinMode(27, OUTPUT);
+
+  pinMode(34, OUTPUT);
+  pinMode(35, OUTPUT);
+  pinMode(36, OUTPUT);
+  pinMode(37, OUTPUT);
+  pinMode(38, OUTPUT);
+  pinMode(39, OUTPUT);
+
+  pinMode(15, OUTPUT);
+  pinMode(16, OUTPUT);
+
   adc.begin(10, 11, 12, 14);
   analogWriteResolution(10);
   analogWriteRange(1023);
@@ -155,44 +190,99 @@ void puppybot_setup() {
   pinMode(motor4A,OUTPUT);
   pinMode(motor5A,OUTPUT);
   pinMode(motor6A,OUTPUT);
-   if (tcs.begin()) {
+  pinMode(3,INPUT_PULLUP);
+  pinMode(27,INPUT_PULLUP);
+  if (tcs.begin()) {
     Serial.println("Found sensor");
   }
    buzzer(500,100);
    setupServos();
-
 }
-
 int ADC(int analog_CH) {
    int val = 0;
-  if (analog_CH < 8 ) {
-    val = adc.readADC(analog_CH);
-  }
-  else if (analog_CH == 8 ) {
-    val = analogRead(40);
-  }
-  else if (analog_CH == 9 ) {
-    val = analogRead(41);
-  }
-   else if (analog_CH == 10 ) {
-    val = analogRead(42);
-  }
-   else if (analog_CH == 11 ) {
-    val = analogRead(43);
-  }
+    if (analog_CH < 8 ) {
+      val = adc.readADC(analog_CH);
+    }
+    else if (analog_CH >= 8 ) {
+      val = analogRead(32+analog_CH);
+    }  
+  return val;
+}
+int ADC_F(int analog_CH) {
+   int val = 0;
+   if(Sensor_mode_F == 0){
+    if (analog_CH < 8 ) {
+      val = adc.readADC(analog_CH);
+    }
+    else if (analog_CH >= 8 ) {
+      val = analogRead(32+analog_CH);
+    }  
+   }
+   else if(Sensor_mode_F == 1){
+        pinMode(41, OUTPUT);
+        pinMode(42, OUTPUT);
+        pinMode(43, OUTPUT);
+        int muxChannel[8][3] = {{1, 1, 1},{1, 1, 0}, {1, 0, 1}, {1, 0, 0}, {0, 1, 1}, {0, 1, 0}, {0, 0, 1}, {0, 0, 0}};
+        // int muxChannel[8][3] = {{0, 1, 0}, {1, 0, 0}, {0, 0, 0}, {1, 1, 0}, {0, 0, 1}, {0, 1, 1}, {1, 1, 1}, {1, 0, 1}};
+        digitalWrite(43, muxChannel[analog_CH][0]);
+        digitalWrite(42, muxChannel[analog_CH][1]);
+        digitalWrite(41, muxChannel[analog_CH][2]);
+        val = analogRead(40);
+      
+   }
+  
+
+  return val;
+}
+int ADC_B(int analog_CH) {
+   int val = 0;
+   if(Sensor_mode_B == 0){
+    if (analog_CH < 8 ) {
+      val = adc.readADC(analog_CH);
+    }
+    else if (analog_CH >= 8 ) {
+      val = analogRead(32+analog_CH);
+    }  
+   }
+   else if(Sensor_mode_B == 1){
+        pinMode(45, OUTPUT);
+        pinMode(46, OUTPUT);
+        pinMode(47, OUTPUT);
+        int muxChannel[8][3] = {{1, 1, 1},{1, 1, 0}, {1, 0, 1}, {1, 0, 0}, {0, 1, 1}, {0, 1, 0}, {0, 0, 1}, {0, 0, 0}};
+        // int muxChannel[8][3] = {{0, 1, 0}, {1, 0, 0}, {0, 0, 0}, {1, 1, 0}, {0, 0, 1}, {0, 1, 1}, {1, 1, 1}, {1, 0, 1}};
+        digitalWrite(47, muxChannel[analog_CH][0]);
+        digitalWrite(46, muxChannel[analog_CH][1]);
+        digitalWrite(45, muxChannel[analog_CH][2]);
+        val = analogRead(44);
+   }
+
   return val;
 }
 
+// int ADC(int analog_CH) {
+//   int val = 0;
+//   if (analog_CH < 8 ) {
+//     pinMode(22, OUTPUT);
+//     pinMode(23, OUTPUT);
+//     pinMode(24, OUTPUT);
+//     int muxChannel[8][3] = {{0, 1, 0}, {1, 0, 0}, {0, 0, 0}, {1, 1, 0}, {0, 0, 1}, {0, 1, 1}, {1, 1, 1}, {1, 0, 1}};
+//     digitalWrite(22, muxChannel[analog_CH][0]);
+//     digitalWrite(23, muxChannel[analog_CH][1]);
+//     digitalWrite(24, muxChannel[analog_CH][2]);
+//     val = analogRead(26);
+//   }
+//   else if (analog_CH >= 8 && analog_CH < 11 ) {
+//     val = analogRead(19 + analog_CH);
+  
+//   }
+//   return val;
+// }
+
 int IN(int _pins) {
-  if (_pins == 1) {_pins = 25;}
-  else if(_pins >=2 && _pins <=4){_pins = 25 +_pins;}
-  else{return 0;}
   pinMode(_pins, INPUT); 
   return digitalRead(_pins);
 }
 void OUT(int _pins,uint8_t _Status){
-  if (_pins == 1) {_pins = 25;}
-  else if(_pins >=2 && _pins <=4){_pins = 25 +_pins;}
   pinMode(_pins, OUTPUT); 
   digitalWrite(_pins,_Status);
 }
@@ -291,8 +381,7 @@ void drawString(String text, uint8_t x,uint8_t y) {
 }
 void wait_SW1_one() {
   int state_waitSW1 = 0;
-  pinMode(3, INPUT_PULLUP);
-
+  pinMode(swpin, INPUT_PULLUP); 
   tft_.setTextSize(2);
   tft_.fillScreen(ST77XX_BLACK);
   tft_.setTextSize(1);
@@ -310,18 +399,19 @@ void wait_SW1_one() {
           printnumber(50,50,String(i)+"=",ADC(i),2,ST77XX_WHITE,ST77XX_BLACK);
         }
         
-        if(digitalRead(3) == 0){break;}
+        if(digitalRead(swpin) == 0){pinMode(swpin,OUTPUT);break;}
       }
-      if(digitalRead(3) == 0){break;}
+      if(digitalRead(swpin) == 0){pinMode(swpin,OUTPUT);break;}
     }
     
-  } while (digitalRead(3) == 1);
+  } while (digitalRead(swpin) == 1);
+  pinMode(swpin,OUTPUT);
   buzzer(2000,100);
   
 }
 void wait_SW1() {
   int state_waitSW1 = 0;
-  pinMode(3, INPUT_PULLUP);
+  pinMode(swpin, INPUT_PULLUP);
 
   tft_.setTextSize(2);
   tft_.fillScreen(ST77XX_BLACK);
@@ -331,27 +421,107 @@ void wait_SW1() {
     tft_.setTextColor(ST77XX_WHITE, ST77XX_BLACK);
   do {
     tft_.setTextSize(2);
-    
-
-    drawString("0="+String(ADC(0))+"  ",0,0);
-    drawString("1="+String(ADC(1))+"  ",80,0);
-    drawString("2="+String(ADC(2))+"  ",0,16);
-    drawString("3="+String(ADC(3))+"  ",80,16);
-    drawString("4="+String(ADC(4))+"  ",0,32);
-    drawString("5="+String(ADC(5))+"  ",80,32);
-    drawString("6="+String(ADC(6))+"  ",0,48);
-    drawString("7="+String(ADC(7))+"  ",80,48);
-    drawString("8="+String(ADC(8))+"  ",0,64);
-    drawString("9="+String(ADC(9))+"  ",80,64);
-    drawString("10="+String(ADC(10))+"  ",0,80);
-    drawString("G="+String((int)Con_yaw_loop1)+"  ",80,80);
+    drawString("0="+String(ADC(0))+"  ",0,0);if(digitalRead(swpin) == 0){pinMode(swpin,OUTPUT);break;}
+    drawString("1="+String(ADC(1))+"  ",80,0);if(digitalRead(swpin) == 0){pinMode(swpin,OUTPUT);break;}
+    drawString("2="+String(ADC(2))+"  ",0,16);if(digitalRead(swpin) == 0){pinMode(swpin,OUTPUT);break;}
+    drawString("3="+String(ADC(3))+"  ",80,16);if(digitalRead(swpin) == 0){pinMode(swpin,OUTPUT);break;}
+    drawString("4="+String(ADC(4))+"  ",0,32);if(digitalRead(swpin) == 0){pinMode(swpin,OUTPUT);break;}
+    drawString("5="+String(ADC(5))+"  ",80,32);if(digitalRead(swpin) == 0){pinMode(swpin,OUTPUT);break;}
+    drawString("6="+String(ADC(6))+"  ",0,48);if(digitalRead(swpin) == 0){pinMode(swpin,OUTPUT);break;}
+    drawString("7="+String(ADC(7))+"  ",80,48);if(digitalRead(swpin) == 0){pinMode(swpin,OUTPUT);break;}
+    drawString("8="+String(ADC(8))+"  ",0,64);if(digitalRead(swpin) == 0){pinMode(swpin,OUTPUT);break;}
+    drawString("9="+String(ADC(9))+"  ",80,64);if(digitalRead(swpin) == 0){pinMode(swpin,OUTPUT);break;}
+    drawString("15="+String(ADC(15))+"  ",0,80);if(digitalRead(swpin) == 0){pinMode(swpin,OUTPUT);break;}
+    drawString("G="+String((int)Con_yaw_loop1)+"  ",80,80);if(digitalRead(swpin) == 0){pinMode(swpin,OUTPUT);break;}
     
     if(Con_yaw_loop1 > 0){
       tft_.setTextColor(ST77XX_BLUE, ST77XX_GREEN);
       drawString("Wait SW1",30,105);
       tft_.setTextColor(ST77XX_WHITE, ST77XX_BLACK);
     }
-  } while (digitalRead(3) == 1);
+  } while (digitalRead(swpin) == 1);
+  pinMode(swpin,OUTPUT);
+  buzzer(500,100);
+  delay(200);
+  buzzer(700,100);
+  delay(200);
+  buzzer(1000,100);
+  delay(200);
+  buzzer(2000,100);
+  // pinMode(swpin, OUTPUT);
+  
+}
+void wait_SW1_ALL() {
+  int state_waitSW1 = 0;
+  pinMode(swpin, INPUT_PULLUP);
+
+  tft_.setTextSize(2);
+  tft_.fillScreen(ST77XX_BLACK);
+  tft_.setTextSize(2);
+  tft_.setTextColor(ST77XX_YELLOW, ST77XX_RED);
+    drawString("Wait SW1",30,110);
+    tft_.setTextColor(ST77XX_WHITE, ST77XX_BLACK);
+  do {
+    tft_.setTextSize(1);
+	    tft_.setTextColor(ST77XX_WHITE, ST77XX_BLACK);
+	    drawString("A0="+String(ADC(0))+"  ",0,0);if(digitalRead(swpin) == 0){pinMode(swpin,OUTPUT);break;}
+	    drawString("A1="+String(ADC(1))+"  ",50,0);if(digitalRead(swpin) == 0){pinMode(swpin,OUTPUT);break;}
+	    drawString("A2="+String(ADC(2))+"  ",100,0);if(digitalRead(swpin) == 0){pinMode(swpin,OUTPUT);break;}
+	    drawString("A3="+String(ADC(3))+"  ",0,10);if(digitalRead(swpin) == 0){pinMode(swpin,OUTPUT);break;}
+	    drawString("A4="+String(ADC(4))+"  ",50,10);if(digitalRead(swpin) == 0){pinMode(swpin,OUTPUT);break;}
+	    drawString("A5="+String(ADC(5))+"  ",100,10);if(digitalRead(swpin) == 0){pinMode(swpin,OUTPUT);break;}
+	    drawString("A6="+String(ADC(6))+"  ",0,20);if(digitalRead(swpin) == 0){pinMode(swpin,OUTPUT);break;}
+	    drawString("A7="+String(ADC(7))+"  ",50,20);if(digitalRead(swpin) == 0){pinMode(swpin,OUTPUT);break;}
+    if(Sensor_mode_F == 1){
+    	tft_.setTextColor(ST77XX_ORANGE, ST77XX_BLACK);
+    	drawString("F0="+String(ADC_F(0))+"  ",0,35);if(digitalRead(swpin) == 0){pinMode(swpin,OUTPUT);break;}
+	    drawString("F1="+String(ADC_F(1))+"  ",50,35);if(digitalRead(swpin) == 0){pinMode(swpin,OUTPUT);break;}
+	    drawString("F2="+String(ADC_F(2))+"  ",100,35);if(digitalRead(swpin) == 0){pinMode(swpin,OUTPUT);break;}
+	    drawString("F3="+String(ADC_F(3))+"  ",0,45);if(digitalRead(swpin) == 0){pinMode(swpin,OUTPUT);break;}
+	    drawString("F4="+String(ADC_F(4))+"  ",50,45);if(digitalRead(swpin) == 0){pinMode(swpin,OUTPUT);break;}
+	    drawString("F5="+String(ADC_F(5))+"  ",100,45);if(digitalRead(swpin) == 0){pinMode(swpin,OUTPUT);break;}
+	    drawString("F6="+String(ADC_F(6))+"  ",0,55);if(digitalRead(swpin) == 0){pinMode(swpin,OUTPUT);break;}
+	    drawString("F7="+String(ADC_F(7))+"  ",50,55);if(digitalRead(swpin) == 0){pinMode(swpin,OUTPUT);break;}
+	    // drawString("F8="+String(ADC_F(8))+"  ",100,50);if(digitalRead(swpin) == 0){pinMode(swpin,OUTPUT);break;}
+    }
+    else {
+    	tft_.setTextColor(ST77XX_WHITE, ST77XX_BLACK);
+    	drawString("A8="+String(ADC(8))+"  ",0,35);if(digitalRead(swpin) == 0){pinMode(swpin,OUTPUT);break;}
+	    drawString("A9="+String(ADC(9))+"  ",50,35);if(digitalRead(swpin) == 0){pinMode(swpin,OUTPUT);break;}
+	    drawString("A10="+String(ADC(10))+"  ",100,35);if(digitalRead(swpin) == 0){pinMode(swpin,OUTPUT);break;}
+	    drawString("A11="+String(ADC(11))+"  ",0,45);if(digitalRead(swpin) == 0){pinMode(swpin,OUTPUT);break;}
+	    // drawString("F4="+String(ADC(4))+"  ",50,45);if(digitalRead(swpin) == 0){pinMode(swpin,OUTPUT);break;}
+    }
+    if(Sensor_mode_B == 0){
+      
+      drawString("A12="+String(ADC(12))+"  ",0,80);if(digitalRead(swpin) == 0){pinMode(swpin,OUTPUT);break;}
+      drawString("A13="+String(ADC(13))+"  ",50,80);if(digitalRead(swpin) == 0){pinMode(swpin,OUTPUT);break;}
+      drawString("A14="+String(ADC(14))+"  ",100,80);if(digitalRead(swpin) == 0){pinMode(swpin,OUTPUT);break;}
+      drawString("A15="+String(ADC(15))+"  ",0,90);if(digitalRead(swpin) == 0){pinMode(swpin,OUTPUT);break;}
+      drawString("G="+String(Con_yaw_loop1)+"  ",100,100);if(digitalRead(swpin) == 0){pinMode(swpin,OUTPUT);break;}
+    }
+    else if(Sensor_mode_B == 1){
+      tft_.setTextColor(ST77XX_YELLOW, ST77XX_BLACK);
+      drawString("B0="+String(ADC_B(0))+"  ",0,70);if(digitalRead(swpin) == 0){pinMode(swpin,OUTPUT);break;}
+      drawString("B1="+String(ADC_B(1))+"  ",50,70);if(digitalRead(swpin) == 0){pinMode(swpin,OUTPUT);break;}
+      drawString("B2="+String(ADC_B(2))+"  ",100,70);if(digitalRead(swpin) == 0){pinMode(swpin,OUTPUT);break;}
+      drawString("B3="+String(ADC_B(3))+"  ",0,80);if(digitalRead(swpin) == 0){pinMode(swpin,OUTPUT);break;}
+      drawString("B4="+String(ADC_B(4))+"  ",50,80);if(digitalRead(swpin) == 0){pinMode(swpin,OUTPUT);break;}
+      drawString("B5="+String(ADC_B(5))+"  ",100,80);if(digitalRead(swpin) == 0){pinMode(swpin,OUTPUT);break;}
+      drawString("B6="+String(ADC_B(6))+"  ",0,90);if(digitalRead(swpin) == 0){pinMode(swpin,OUTPUT);break;}
+      drawString("B7="+String(ADC_B(7))+"  ",50,90);if(digitalRead(swpin) == 0){pinMode(swpin,OUTPUT);break;}
+      drawString("G="+String(Con_yaw_loop1)+"  ",100,100);if(digitalRead(swpin) == 0){pinMode(swpin,OUTPUT);break;}
+    }
+    
+    
+    tft_.setTextSize(2);
+    if(Con_yaw_loop1 > 0){
+      tft_.setTextColor(ST77XX_BLUE, ST77XX_GREEN);
+      drawString("Wait SW1",30,110);
+      tft_.setTextColor(ST77XX_WHITE, ST77XX_BLACK);
+    }
+  } while (digitalRead(swpin) == 1);
+  pinMode(swpin,OUTPUT);
   buzzer(500,100);
   delay(200);
   buzzer(700,100);
@@ -463,39 +633,64 @@ void motor_control(uint8_t state , int _speed) {
     case 0: {
         motor(1, _speed);
         motor(2, _speed);
+        motor(3, _speed);
+        motor(4, _speed);
       } break;
     case 1: {
-        motor(1, -_speed);
-        motor(2, -_speed);
+        motor(1,- _speed);
+        motor(2,- _speed);
+        motor(3,- _speed);
+        motor(4,- _speed);
       } break;
     case 2: {
-        motor(1, _speed);
-        motor(2, 0);
-      } break;
-    case 3: {
         motor(1, 0);
         motor(2, _speed);
+        motor(3, 0);
+        motor(4, _speed);
+      } break;
+    case 3: {
+        motor(1, _speed);
+        motor(2, 0);
+        motor(3, _speed);
+        motor(4, 0);
       } break;
     case 4: {
         motor(1, -_speed);
         motor(2, _speed);
+        motor(3,-_speed);
+        motor(4, _speed);
       } break;
     case 5: {
         motor(1, _speed);
         motor(2, -_speed);
+        motor(3, _speed);
+        motor(4, -_speed);
       } break;
     case 6: {
-        motor(1, _speed);
+        motor(1, -_speed);
+        motor(2, _speed);
+        motor(3, _speed);
+        motor(4, -_speed);
       } break;
     case 7: {
-        motor(2, _speed);
+        motor(1, _speed);
+        motor(2, -_speed);
+        motor(3, -_speed);
+        motor(4, _speed);
       } break;
     case 8: {
-        motor(1, -_speed);
+        motor(1, 0);
+        motor(2, _speed);
+        motor(3, _speed);
+        motor(4, 0);
       } break;
     case 9: {
-        motor(2, -_speed);
+        motor(1, _speed);
+        motor(2, 0);
+        motor(3, 0);
+        motor(4, _speed);
       } break;
+    
   }
 }
 void ao(){
@@ -688,7 +883,7 @@ void servoSweep(int channel, int startAngle, int endAngle, int step, int delayMs
     }
   }
 }
-int ultrasonic(uint8_t Echo_pin , uint8_t Trig_pin) {
+float ultrasonic(uint8_t Echo_pin , uint8_t Trig_pin) {
   int ECHO = Echo_pin;
   int TRIG = Trig_pin;
   pinMode(ECHO, INPUT);
@@ -701,8 +896,11 @@ int ultrasonic(uint8_t Echo_pin , uint8_t Trig_pin) {
   digitalWrite(TRIG, LOW);
   duration += pulseIn(ECHO, HIGH);
 
+  float dis_ = (duration) * 0.034 / 2;
+  if(dis_ <= 0 ) dis_=99;
+
   // Calculating the distance
-  return (duration) * 0.034 / 2;
+  return dis_;
 }
 
 
@@ -753,15 +951,15 @@ void setCalibrate(int round){
   for(int roundOfCalribtate = 0; roundOfCalribtate < round ;roundOfCalribtate++ ){
     for (uint8_t i = 0; i < PID_NumPin; i++)
     {
-      if(ADC(PID_SetupPin[i]) > PID_Max[i] || PID_Max[i] >= 1023 ){
-        PID_Max[i]  = ADC(PID_SetupPin[i]);
+      if(ADC_F(PID_SetupPin[i]) > PID_Max[i] || PID_Max[i] >= 1023 ){
+        PID_Max[i]  = ADC_F(PID_SetupPin[i]);
         if(PID_Max[i] > 1023 )PID_Max[i] = 1023;
       }
     }
     for (uint8_t i = 0; i < PID_NumPin; i++)
     {
-      if(ADC(PID_SetupPin[i]) < PID_Min[i] || PID_Min[i] == 0){
-        PID_Min[i] = ADC(PID_SetupPin[i]);
+      if(ADC_F(PID_SetupPin[i]) < PID_Min[i] || PID_Min[i] == 0){
+        PID_Min[i] = ADC_F(PID_SetupPin[i]);
         if(PID_Min[i] < 0) PID_Min[i] = 0;
       }
     }
@@ -793,10 +991,10 @@ int ReadSensorMaxValue(uint8_t _Pin){
 //   {
 //     long value;
 //     if(Front_color == 0){
-//       value = map(ADC(PID_SetupPin[i]), PID_Min[i], PID_Max[i], 100, 0);
+//       value = map(ADC_F(PID_SetupPin[i]), PID_Min[i], PID_Max[i], 100, 0);
 //     }
 //     else {
-//       value = map(ADC(PID_SetupPin[i]), PID_Min[i], PID_Max[i], 0, 100);
+//       value = map(ADC_F(PID_SetupPin[i]), PID_Min[i], PID_Max[i], 0, 100);
 //     }
     
 //     value = constrain(value,0,100);
@@ -845,10 +1043,10 @@ int readline()
   {
     long value;
     if(Front_color == 0){
-      value = map(ADC(PID_SetupPin[i]), PID_Min[i], PID_Max[i], 100, 0);
+      value = map(ADC_F(PID_SetupPin[i]), PID_Min[i], PID_Max[i], 100, 0);
     }
     else {
-      value = map(ADC(PID_SetupPin[i]), PID_Min[i], PID_Max[i], 0, 100);
+      value = map(ADC_F(PID_SetupPin[i]), PID_Min[i], PID_Max[i], 0, 100);
     }
     
     value = constrain(value,0,100);      
@@ -946,15 +1144,15 @@ void setCalibrate_B(int round){
   for(int roundOfCalribtate = 0; roundOfCalribtate < round ;roundOfCalribtate++ ){
     for (uint8_t i = 0; i < PID_NumPin_B; i++)
     {
-      if(ADC(PID_SetupPin_B[i]) > PID_Max_B[i] || PID_Max_B[i] >= 1023 ){
-        PID_Max_B[i]  = ADC(PID_SetupPin_B[i]);
+      if(ADC_B(PID_SetupPin_B[i]) > PID_Max_B[i] || PID_Max_B[i] >= 1023 ){
+        PID_Max_B[i]  = ADC_B(PID_SetupPin_B[i]);
         if(PID_Max_B[i] > 1023 )PID_Max_B[i] = 1023;
       }
     }
     for (uint8_t i = 0; i < PID_NumPin_B; i++)
     {
-      if(ADC(PID_SetupPin_B[i]) < PID_Min_B[i] || PID_Min_B[i] == 0){
-        PID_Min_B[i] = ADC(PID_SetupPin_B[i]);
+      if(ADC_B(PID_SetupPin_B[i]) < PID_Min_B[i] || PID_Min_B[i] == 0){
+        PID_Min_B[i] = ADC_B(PID_SetupPin_B[i]);
         if(PID_Min_B[i] < 0) PID_Min_B[i] = 0;
       }
     }
@@ -973,10 +1171,10 @@ int readline_B()
   {
     long value_B;
     if(Back_color == 0){
-      value_B = map(ADC(PID_SetupPin_B[i]), PID_Min_B[i], PID_Max_B[i], 100, 0);
+      value_B = map(ADC_B(PID_SetupPin_B[i]), PID_Min_B[i], PID_Max_B[i], 100, 0);
     }
     else {
-      value_B = map(ADC(PID_SetupPin_B[i]), PID_Min_B[i], PID_Max_B[i], 0, 100);
+      value_B = map(ADC_B(PID_SetupPin_B[i]), PID_Min_B[i], PID_Max_B[i], 0, 100);
     }
     value_B = constrain(value_B,0,100); 
     if (value_B > 100 - _Sensitive_B) { 
@@ -1038,20 +1236,20 @@ void Run_PID_B4DW(int RUN_PID_speed,float RUN_PID_KP,float RUN_PID_KD){
 
 
 bool Read_status_sensor(int pin_sensor){
-	return ADC(PID_SetupPin[pin_sensor]) < ((PID_Max[pin_sensor] + PID_Min[pin_sensor]) / 2) ? true : false;
+	return ADC_F(PID_SetupPin[pin_sensor]) < ((PID_Max[pin_sensor] + PID_Min[pin_sensor]) / 2) ? true : false;
 }
 bool Read_status_sensor_B(int pin_sensor){
-	return ADC(PID_SetupPin_B[pin_sensor]) < ((PID_Max_B[pin_sensor] + PID_Min_B[pin_sensor]) / 2) ? true : false;
+	return ADC_B(PID_SetupPin_B[pin_sensor]) < ((PID_Max_B[pin_sensor] + PID_Min_B[pin_sensor]) / 2) ? true : false;
 }
 
 int Read_sumValue_sensor(){
 	int value = 0;
 	for(int i = 0;i<PID_NumPin;i++){
 		if(Front_color == 0){
-	      value += map(ADC(PID_SetupPin[i]), PID_Min[i], PID_Max[i], 100, 0);
+	      value += map(ADC_F(PID_SetupPin[i]), PID_Min[i], PID_Max[i], 100, 0);
 	    }
 	    else {
-	      value += map(ADC(PID_SetupPin[i]), PID_Min[i], PID_Max[i], 0, 100);
+	      value += map(ADC_F(PID_SetupPin[i]), PID_Min[i], PID_Max[i], 0, 100);
 	    }	
 	}
 	 
@@ -1062,10 +1260,10 @@ int Read_sumValue_sensor_B(){
   int value = 0;
   for(int i = 0;i<PID_NumPin_B;i++){
     if(Back_color == 0){
-        value += map(ADC(PID_SetupPin_B[i]), PID_Min_B[i], PID_Max_B[i], 100, 0);
+        value += map(ADC_B(PID_SetupPin_B[i]), PID_Min_B[i], PID_Max_B[i], 100, 0);
       }
       else {
-        value += map(ADC(PID_SetupPin_B[i]), PID_Min_B[i], PID_Max_B[i], 0, 100);
+        value += map(ADC_B(PID_SetupPin_B[i]), PID_Min_B[i], PID_Max_B[i], 0, 100);
       } 
   }
    
@@ -1157,70 +1355,146 @@ void Run_PID4DW_until_frontSensor(int RUN_PID_speed,float RUN_PID_KP,float RUN_P
   }while(Read_sumValue_sensor() < sumValue_traget);
 }
 
+void set_TCS_back(){
+	// Wire1.setSDA(6);
+ //    Wire1.setSCL(7);
+ //    Wire1.begin();
+    if (tcsB.begin(0x29,&Wire1)) {
+    Serial.println("Found sensor");
+  }
+}
+
+bool isConnected(uint8_t addr) {
+  Wire.beginTransmission(addr);
+  return (Wire.endTransmission() == 0);
+}
+bool isConnected_B(uint8_t addr) {
+  Wire1.beginTransmission(addr);
+  return (Wire1.endTransmission() == 0);
+}
 
 long Read_Color_TCS(int color_of_sensor)
 {
+  float average_lib, r_lib, g_lib, b_lib;
+  long data_color = 0.00;
+  uint16_t clearcol_lib, red_lib, green_lib, blue_lib,lux,colorTemp;
+ //delay(100); // Farbmessung dauert c. 50ms 
 
+	if(isConnected(0x29)){
+		 tcs.getRawData(&red_lib, &green_lib, &blue_lib, &clearcol_lib);
+		 colorTemp = tcs.calculateColorTemperature(red_lib, green_lib, blue_lib);
+		  lux = tcs.calculateLux(red_lib, green_lib, blue_lib);
+
+		 average_lib = (red_lib+green_lib+blue_lib)/3;
+		 r_lib = red_lib/average_lib;
+		 g_lib = green_lib/average_lib;
+		 b_lib = blue_lib/average_lib;
+		 
+		 if(color_of_sensor == 0){
+		  data_color =  r_lib*100;
+		 }
+		 else if(color_of_sensor == 1){
+		  data_color =  g_lib*100;
+		 }
+		  else if(color_of_sensor == 2){
+		  data_color =  b_lib*100;
+		 }
+		 else if(color_of_sensor == 3){
+		  data_color =  colorTemp;
+		 }
+		 else if(color_of_sensor == 4){
+		  data_color =  lux;
+		}
+ 	}
+  
+  
+  return data_color;
+}
+int Read_Color_TCS_B(int color_of_sensor)
+{
+  long data_color = 0.00;
+	 if(color_of_sensor == 0){
+	  data_color =  TCS_R;
+	 }
+	 else if(color_of_sensor == 1){
+	  data_color =  TCS_G;
+	 }
+	  else if(color_of_sensor == 2){
+	  data_color =  TCS_B;
+	 }
+	 else if(color_of_sensor == 3){
+	  data_color =  TCS_T;
+	 }
+	 else if(color_of_sensor == 4){
+	  data_color =  TCS_L;
+	 }
+
+  return data_color;
+}
+
+int Read_Color_TCS_B_Raw(int color_of_sensor)
+{
   uint16_t clearcol_lib, red_lib, green_lib, blue_lib,lux,colorTemp;
   float average_lib, r_lib, g_lib, b_lib;
   long data_color = 0.00;
+  if(isConnected_B(0x29)){
  //delay(100); // Farbmessung dauert c. 50ms 
- tcs.getRawData(&red_lib, &green_lib, &blue_lib, &clearcol_lib);
- colorTemp = tcs.calculateColorTemperature(red_lib, green_lib, blue_lib);
-  lux = tcs.calculateLux(red_lib, green_lib, blue_lib);
+	 tcsB.getRawData(&red_lib, &green_lib, &blue_lib, &clearcol_lib);
+	 colorTemp = tcsB.calculateColorTemperature(red_lib, green_lib, blue_lib);
+	  lux = tcsB.calculateLux(red_lib, green_lib, blue_lib);
 
- average_lib = (red_lib+green_lib+blue_lib)/3;
- r_lib = red_lib/average_lib;
- g_lib = green_lib/average_lib;
- b_lib = blue_lib/average_lib;
- if(color_of_sensor == 0){
-  data_color =  r_lib*100;
- }
- else if(color_of_sensor == 1){
-  data_color =  g_lib*100;
- }
-  else if(color_of_sensor == 2){
-  data_color =  b_lib*100;
- }
- else if(color_of_sensor == 3){
-  data_color =  colorTemp;
- }
- else if(color_of_sensor == 4){
-  data_color =  lux;
+	 average_lib = (red_lib+green_lib+blue_lib)/3;
+	 r_lib = red_lib/average_lib;
+	 g_lib = green_lib/average_lib;
+	 b_lib = blue_lib/average_lib;
+	 if(color_of_sensor == 0){
+	  data_color =  r_lib*100;
+	 }
+	 else if(color_of_sensor == 1){
+	  data_color =  g_lib*100;
+	 }
+	  else if(color_of_sensor == 2){
+	  data_color =  b_lib*100;
+	 }
+	 else if(color_of_sensor == 3){
+	  data_color =  colorTemp;
+	 }
+	 else if(color_of_sensor == 4){
+	  data_color =  lux;
+	 }
  }
 
   return data_color;
 }
 
-int Read_Color_TCS_B(int color_of_sensor)
-{
-  uint16_t clearcol_lib, red_lib, green_lib, blue_lib,lux,colorTemp;
-  float average_lib, r_lib, g_lib, b_lib;
-  long data_color = 0.00;
- //delay(100); // Farbmessung dauert c. 50ms 
- tcsB.getRawData(&red_lib, &green_lib, &blue_lib, &clearcol_lib);
- colorTemp = tcsB.calculateColorTemperature(red_lib, green_lib, blue_lib);
-  lux = tcsB.calculateLux(red_lib, green_lib, blue_lib);
+int textWidth(const char* str, int size) {
+  return strlen(str) * 6 * size;
+}
+int textHeight(int size) {
+  return 8 * size;
+}
 
- average_lib = (red_lib+green_lib+blue_lib)/3;
- r_lib = red_lib/average_lib;
- g_lib = green_lib/average_lib;
- b_lib = blue_lib/average_lib;
- if(color_of_sensor == 0){
-  data_color =  r_lib*100;
- }
- else if(color_of_sensor == 1){
-  data_color =  g_lib*100;
- }
-  else if(color_of_sensor == 2){
-  data_color =  b_lib*100;
- }
- else if(color_of_sensor == 3){
-  data_color =  colorTemp;
- }
- else if(color_of_sensor == 4){
-  data_color =  lux;
- }
+void menu_show(int idx, const char* label) {
+  int W = tft_.width();
+  int H = tft_.height();
 
-  return data_color;
+  tft_.fillScreen(ST77XX_BLACK);
+
+  const char* title = "Menu";
+  int titleSize = 2;
+  int titleX = (W - textWidth(title, titleSize)) / 2;
+  int titleY = (H / 4) - (textHeight(titleSize) / 2);
+  printText(titleX, titleY, title, titleSize, ST77XX_WHITE);
+
+  char buf[16];
+  snprintf(buf, sizeof(buf), "#%d", idx);
+  int numSize = 3;
+  int numX = (W - textWidth(buf, numSize)) / 2;
+  int numY = (H / 2) - (textHeight(numSize) / 2);
+  printText(numX, numY, buf, numSize, ST77XX_YELLOW);
+
+  int labelSize = 2;
+  int labelX = (W - textWidth(label, labelSize)) / 2;
+  int labelY = (3 * H / 4) - (textHeight(labelSize) / 2);
+  printText(labelX, labelY, label, labelSize, ST77XX_GREEN);
 }

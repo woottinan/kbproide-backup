@@ -35,14 +35,56 @@ function esptool() {
   return `${toolDir}/esptool.py`;
 }
 
+function esptoolPy() {
+  const wrapper = `${toolDir}/esptool_wrapper.py`;
+  if (fs.existsSync(wrapper)) {
+    return wrapper;
+  }
+  const vendor = `${toolDir}/esptool_py/esptool.py`;
+  if (fs.existsSync(vendor)) {
+    return vendor;
+  }
+  return `${toolDir}/esptool.py`;
+}
+
+function resolvePythonExecutable() {
+  const portable = path.join(toolDir, "python-portable", process.platform === "win32" ? "python.exe" : "bin/python3");
+  if (fs.existsSync(portable)) {
+    return portable;
+  }
+  const envPython = [
+    process.env.PYTHON,
+    process.env.PYTHON3,
+    process.env.PYTHON_PATH,
+  ].find(entry => entry && entry.trim());
+  if (envPython) {
+    return envPython.trim();
+  }
+  if (process.platform === "win32") {
+    return "python.exe";
+  }
+  return "python3";
+}
+
+function quote(arg) {
+  if (arg === undefined || arg === null) {
+    return "\"\"";
+  }
+  const str = String(arg);
+  if (!/[\s"]/.test(str)) {
+    return `"${str}"`;
+  }
+  return `"${str.replace(/"/g, '\\"')}"`;
+}
+
 const getName = (file) => path.basename(file).split(".")[0];
 
-async function readMac({portName, baudrate}) {
-  var cmd = util.format(
-      "\"%s\" --chip esp32 %s read_mac",
-      esptool(),
-      `--port "${portName}" --baud ${baudrate}`,
-  );
+async function readMac({portName, baudrate, chip}) {
+  const pythonExe = resolvePythonExecutable();
+  const script = esptoolPy();
+  const targetChip = String(chip || process.env.ESPTOOL_CHIP || "auto").trim() || "auto";
+  const realBaud = baudrate || 115200;
+  const cmd = `${quote(pythonExe)} ${quote(script)} --chip ${targetChip} --port ${quote(portName)} --baud ${realBaud} read_mac`;
   const {stdout, stderr} = await execPromise(ospath(cmd), {cwd: "./"});
   if (!stderr) {
     var board_id = "";
@@ -136,9 +178,11 @@ const setConfig = (context) => {
 
 function archiveProgram(plugins_sources) {
   log(`>>> Archiving ... ${G.ARCHIVE_FILE} `);
-  let obj_files = plugins_sources.map(
-      plugin => `"${G.app_dir}/${getName(plugin)}.o"`).join(" ");
-  var cmd = `"${G.COMPILER_AR}" cru "${G.ARCHIVE_FILE}" ${obj_files}`;
+  const objFiles = plugins_sources.map(plugin => `${G.app_dir}/${getName(plugin)}.o`);
+  const rspFile = path.join(G.app_dir, "ar_objects.rsp");
+  // Use forward slashes to avoid backslash escaping issues in rsp parsing on Windows.
+  fs.writeFileSync(rspFile, objFiles.map(f => f.replace(/\\/g, "/")).join("\n"));
+  const cmd = `"${G.COMPILER_AR}" cru "${G.ARCHIVE_FILE}" @"${ospath(rspFile)}"`;
   return execPromise(ospath(cmd), {cwd: G.process_dir});
 }
 

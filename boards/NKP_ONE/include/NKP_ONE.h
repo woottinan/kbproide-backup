@@ -66,6 +66,7 @@ int _Sensitive_B = 80;
 
 
 int state_IMU = 0;
+uint8_t status_resetYaw180 = 0;
 void draw_pixel(int16_t x, int16_t y)
 {
   display.setColor(WHITE);

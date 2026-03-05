@@ -89,7 +89,7 @@ export default {
       content: `เราจะมาเปลี่ยนเป็นโหมดโปรแกรมกัน ลองดูว่าจะเกิดอะไรขึ้นบ้าง`,
       params: {
         highlight: true,
-        placement: "bottom",
+        placement: "top",
       },
     },
     {

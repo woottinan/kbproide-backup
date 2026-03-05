@@ -92,13 +92,56 @@
                         >
                           <v-responsive @click.native="selectingBoard = data">
                             <h4
-                              v-if="selectingBoard.name === data.name"
-                              class="bg-success text-white pa-1 pl-2 mb-1"
+                              class="board-card-header pa-1 pl-2 mb-1"
+                              :class="
+                                selectingBoard.name === data.name
+                                  ? 'bg-success text-white'
+                                  : 'bg-gray-400'
+                              "
                             >
-                              {{ data.title }}
-                            </h4>
-                            <h4 v-else class="bg-gray-400 pa-1 pl-2 mb-1">
-                              {{ data.title }}
+                              <span class="board-card-title">{{
+                                data.title
+                              }}</span>
+                              <div class="board-action-buttons">
+                                <v-btn
+                                  v-if="data.status === 'UPDATABLE'"
+                                  icon
+                                  fab
+                                  small
+                                  dark
+                                  class="btn-success board-action-btn"
+                                  @click.stop="updateBoard(data)"
+                                >
+                                  <v-icon>fa-retweet</v-icon>
+                                </v-btn>
+                                <v-btn
+                                  icon
+                                  fab
+                                  small
+                                  dark
+                                  class="red board-action-btn"
+                                  @click.stop="removeBoard(data)"
+                                  :disabled="
+                                    (data.status !== 'READY' &&
+                                      data.status !== 'INSTALLED' &&
+                                      data.status !== 'UPDATABLE') ||
+                                    $global.board.board_info.name === data.name
+                                  "
+                                >
+                                  <v-progress-circular
+                                    v-if="
+                                      data.status === 'DOWNLOAD' ||
+                                      data.status === 'UNZIP'
+                                    "
+                                    indeterminate
+                                    :size="16"
+                                    :width="2"
+                                    color="primary lighten-4"
+                                  >
+                                  </v-progress-circular>
+                                  <v-icon v-else>fa-trash-o</v-icon>
+                                </v-btn>
+                              </div>
                             </h4>
                             <img
                               class="board-image"
@@ -108,47 +151,6 @@
                             />
                           </v-responsive>
                           <v-card-text>
-                            <v-btn
-                              v-if="data.status !== 'UPDATABLE'"
-                              icon
-                              fab
-                              absolute
-                              right
-                              bottom
-                              small
-                              dark
-                              class="red"
-                              style="bottom: 25px; right: 5px"
-                              @click="removeBoard(data)"
-                              :disabled="
-                                (data.status !== 'READY' &&
-                                  data.status !== 'INSTALLED') ||
-                                $global.board.board_info.name === data.name
-                              "
-                            >
-                              <v-progress-circular
-                                v-if="data.status !== 'READY'"
-                                indeterminate
-                                color="primary lighten-4"
-                              >
-                              </v-progress-circular>
-                              <v-icon v-else>fa-trash-o</v-icon>
-                            </v-btn>
-                            <v-btn
-                              v-else
-                              icon
-                              fab
-                              absolute
-                              right
-                              bottom
-                              small
-                              dark
-                              class="btn-success"
-                              style="bottom: 25px; right: 5px"
-                              @click="updateBoard(data)"
-                            >
-                              <v-icon>fa-retweet</v-icon>
-                            </v-btn>
                             <div
                               class="board-desc-text"
                               @click="
@@ -194,47 +196,48 @@
                             :indeterminate="data.status === 'DOWNLOAD'"
                           >
                           </v-progress-linear>
-                          <v-card-actions>
+                          <v-card-actions class="board-card-actions">
                             <span class="ml-2"
                               ><strong>{{ data.version }}</strong></span
                             >
-                            <v-spacer></v-spacer>
-                            <v-btn
-                              flat
-                              small
-                              color="primary"
-                              dark
-                              class="right pa-0 ma-0"
-                              style="min-width: 40px"
-                              @click="openLink(data.website)"
-                              v-if="data.website"
-                            >
-                              <v-icon>fa-link</v-icon>
-                            </v-btn>
-                            <v-btn
-                              flat
-                              small
-                              color="primary"
-                              dark
-                              class="right pa-0 ma-0"
-                              style="min-width: 40px"
-                              @click="openLink('mailto:' + data.email)"
-                              v-if="data.email"
-                            >
-                              <v-icon>fa-envelope-o</v-icon>
-                            </v-btn>
-                            <v-btn
-                              flat
-                              small
-                              color="primary"
-                              dark
-                              class="right pa-0 ma-0 mr-5"
-                              style="min-width: 40px"
-                              @click="openLink(data.git)"
-                              v-if="data.git"
-                            >
-                              <v-icon>fa-github</v-icon>
-                            </v-btn>
+                            <div class="board-link-actions">
+                              <v-btn
+                                flat
+                                small
+                                color="primary"
+                                dark
+                                class="pa-0 ma-0 board-link-btn"
+                                style="min-width: 40px"
+                                @click="openLink(data.website)"
+                                v-if="data.website"
+                              >
+                                <v-icon>fa-link</v-icon>
+                              </v-btn>
+                              <v-btn
+                                flat
+                                small
+                                color="primary"
+                                dark
+                                class="pa-0 ma-0 board-link-btn"
+                                style="min-width: 40px"
+                                @click="openLink('mailto:' + data.email)"
+                                v-if="data.email"
+                              >
+                                <v-icon>fa-envelope-o</v-icon>
+                              </v-btn>
+                              <v-btn
+                                flat
+                                small
+                                color="primary"
+                                dark
+                                class="pa-0 ma-0 board-link-btn"
+                                style="min-width: 40px"
+                                @click="openLink(data.git)"
+                                v-if="data.git"
+                              >
+                                <v-icon>fa-github</v-icon>
+                              </v-btn>
+                            </div>
                           </v-card-actions>
                         </v-card>
                       </v-hover>
@@ -361,47 +364,48 @@
                           :indeterminate="data.status === 'DOWNLOAD'"
                         >
                         </v-progress-linear>
-                        <v-card-actions>
+                        <v-card-actions class="board-card-actions">
                           <span class="ml-2"
                             ><strong>{{ data.version }}</strong></span
                           >
-                          <v-spacer></v-spacer>
-                          <v-btn
-                            flat
-                            small
-                            color="primary"
-                            dark
-                            class="right pa-0 ma-0"
-                            style="min-width: 40px"
-                            @click="openLink(data.url)"
-                            v-if="data.url"
-                          >
-                            <v-icon>fa-link</v-icon>
-                          </v-btn>
-                          <v-btn
-                            flat
-                            small
-                            color="primary"
-                            dark
-                            class="right pa-0 ma-0"
-                            style="min-width: 40px"
-                            @click="openLink('mailto:' + data.email)"
-                            v-if="data.email"
-                          >
-                            <v-icon>fa-envelope-o</v-icon>
-                          </v-btn>
-                          <v-btn
-                            flat
-                            small
-                            color="primary"
-                            dark
-                            class="right pa-0 ma-0 mr-5"
-                            style="min-width: 40px"
-                            @click="openLink(data.git)"
-                            v-if="data.git"
-                          >
-                            <v-icon>fa-github</v-icon>
-                          </v-btn>
+                          <div class="board-link-actions">
+                            <v-btn
+                              flat
+                              small
+                              color="primary"
+                              dark
+                              class="pa-0 ma-0 board-link-btn"
+                              style="min-width: 40px"
+                              @click="openLink(data.url)"
+                              v-if="data.url"
+                            >
+                              <v-icon>fa-link</v-icon>
+                            </v-btn>
+                            <v-btn
+                              flat
+                              small
+                              color="primary"
+                              dark
+                              class="pa-0 ma-0 board-link-btn"
+                              style="min-width: 40px"
+                              @click="openLink('mailto:' + data.email)"
+                              v-if="data.email"
+                            >
+                              <v-icon>fa-envelope-o</v-icon>
+                            </v-btn>
+                            <v-btn
+                              flat
+                              small
+                              color="primary"
+                              dark
+                              class="pa-0 ma-0 board-link-btn"
+                              style="min-width: 40px"
+                              @click="openLink(data.git)"
+                              v-if="data.git"
+                            >
+                              <v-icon>fa-github</v-icon>
+                            </v-btn>
+                          </div>
                         </v-card-actions>
                       </v-card>
                     </template>
@@ -946,6 +950,59 @@ export default {
     transition: max-height 0.2s ease-out;
     overflow: hidden;
     padding-right: 25px;
+}
+
+.board-card-header {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.board-card-title {
+    flex: 1;
+    min-width: 0;
+}
+
+.board-card-actions {
+    display: flex;
+    align-items: center;
+}
+
+.board-link-actions {
+    margin-left: auto;
+    display: flex;
+    align-items: center;
+}
+
+.board-link-actions .board-link-btn + .board-link-btn {
+    margin-left: 8px;
+}
+
+.board-action-buttons {
+    display: flex;
+    align-items: center;
+}
+
+.board-action-buttons .v-btn {
+    margin: 0;
+}
+
+.board-action-buttons .board-action-btn {
+    width: 24px;
+    height: 24px;
+    min-width: 24px;
+}
+
+.board-action-buttons .board-action-btn + .board-action-btn {
+    margin-left: 12px;
+}
+
+.board-action-buttons .board-action-btn .v-btn__content {
+    padding: 0;
+}
+
+.board-action-buttons .board-action-btn .v-icon {
+    font-size: 14px;
 }
 
 .board-desc-text-more {

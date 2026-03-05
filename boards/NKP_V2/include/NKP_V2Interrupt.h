@@ -4,6 +4,7 @@ volatile int interruptCounterA = 0;
 volatile int interruptCounterB = 0;
 int numberOfInterruptsA = 0;
 int numberOfInterruptsB = 0;
+int activeEncoder = 0;
 bool attachEncoderA = false;
 bool attachEncoderB = false;
 
@@ -20,6 +21,7 @@ void resetEncoderB(){
 	numberOfInterruptsB = 0;
 }
 unsigned int encoderA(){
+	activeEncoder = 1;
 	if(attachEncoderA == false){
 		attachEncoderA = true;
 		pinMode(Pin_encoderA, INPUT_PULLUP);
@@ -28,10 +30,16 @@ unsigned int encoderA(){
 	return numberOfInterruptsA;
 }
 unsigned int encoderB(){
+	activeEncoder = 2;
 	if(attachEncoderB == false){
 		attachEncoderB = true;
 		pinMode(Pin_encoderB, INPUT_PULLUP);
  		attachInterrupt(digitalPinToInterrupt(Pin_encoderB), update_EncoderB, CHANGE);
 	}
 	return numberOfInterruptsB;
+}
+unsigned int encoderActive(){
+	if(activeEncoder == 1){ return encoderA(); }
+	if(activeEncoder == 2){ return encoderB(); }
+	return 0;
 }

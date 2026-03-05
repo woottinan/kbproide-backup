@@ -97,6 +97,26 @@ Blockly.JavaScript['PuppyBot_Run_PID'] = function(block) {
   
   return code;
 };
+Blockly.JavaScript['PuppyBot_Run_PID_lineColor'] = function(block) {
+  var value_Driver = block.getFieldValue('Driver');
+  var value_sensor = block.getFieldValue('sensor');
+  var value_line_color = block.getFieldValue('line_color');
+  var value_speed = Blockly.JavaScript.valueToCode(block, 'speed', Blockly.JavaScript.ORDER_ATOMIC) || '0';
+  var value_KP = Blockly.JavaScript.valueToCode(block, 'KP', Blockly.JavaScript.ORDER_ATOMIC) || '0';
+  var value_KD = Blockly.JavaScript.valueToCode(block, 'KD', Blockly.JavaScript.ORDER_ATOMIC) || '0';
+  var code = '';
+  if(value_sensor == 'F'){ code += 'Front_color = ' + value_line_color + ';\n'; }
+  if(value_sensor == 'B'){ code += 'Back_color = ' + value_line_color + ';\n'; }
+  if(value_Driver == '0'){
+    code += (value_sensor == 'B') ? 'Run_PID_B(' + value_speed + ',' + value_KP + ',' + value_KD + ');\n' : 'Run_PID(' + value_speed + ',' + value_KP + ',' + value_KD + ');\n';
+  }
+  if(value_Driver == '1'){
+    code += (value_sensor == 'B') ? 'Run_PID_B4DW(' + value_speed + ',' + value_KP + ',' + value_KD + ');\n' : 'Run_PID4DW(' + value_speed + ',' + value_KP + ',' + value_KD + ');\n';
+  }
+  return code;
+};
+
+
 Blockly.JavaScript['PuppyBot_Run_PID_until_frontSensor'] = function(block) {
   var value_Driver = block.getFieldValue('Driver');
   var value_speed = Blockly.JavaScript.valueToCode(block, 'speed', Blockly.JavaScript.ORDER_ATOMIC) || '0';
@@ -109,6 +129,27 @@ Blockly.JavaScript['PuppyBot_Run_PID_until_frontSensor'] = function(block) {
   
   return code;
 };
+
+Blockly.JavaScript['PuppyBot_Run_PID_until_frontSensor_lineColor'] = function(block) {
+  var value_Driver = block.getFieldValue('Driver');
+  var value_sensor = block.getFieldValue('sensor');
+  var value_line_color = block.getFieldValue('line_color');
+  var value_speed = Blockly.JavaScript.valueToCode(block, 'speed', Blockly.JavaScript.ORDER_ATOMIC) || '0';
+  var value_KP = Blockly.JavaScript.valueToCode(block, 'KP', Blockly.JavaScript.ORDER_ATOMIC) || '0';
+  var value_KD = Blockly.JavaScript.valueToCode(block, 'KD', Blockly.JavaScript.ORDER_ATOMIC) || '0';
+  var value_sum = Blockly.JavaScript.valueToCode(block, 'sumSensor', Blockly.JavaScript.ORDER_ATOMIC) || '0';
+  var code = '';
+  if(value_sensor == 'F'){ code += 'Front_color = ' + value_line_color + ';\n'; }
+  if(value_sensor == 'B'){ code += 'Back_color = ' + value_line_color + ';\n'; }
+  if(value_Driver == '0'){
+    code += (value_sensor == 'B') ? 'Run_PID_B_until_backSensor(' + value_speed + ',' + value_KP + ',' + value_KD + ',' + value_sum + ');\n' : 'Run_PID_until_frontSensor(' + value_speed + ',' + value_KP + ',' + value_KD + ',' + value_sum + ');\n';
+  }
+  if(value_Driver == '1'){
+    code += (value_sensor == 'B') ? 'Run_PID_B4DW_until_backSensor(' + value_speed + ',' + value_KP + ',' + value_KD + ',' + value_sum + ');\n' : 'Run_PID4DW_until_frontSensor(' + value_speed + ',' + value_KP + ',' + value_KD + ',' + value_sum + ');\n';
+  }
+  return code;
+};
+
 
 Blockly.JavaScript['set_calibrate_Front_sensor'] = function(block) {
   var value_Round = Blockly.JavaScript.valueToCode(block, 'Round', Blockly.JavaScript.ORDER_ATOMIC) || '0';
@@ -294,6 +335,90 @@ Blockly.JavaScript['PID_readSumSensor_B'] = function(block) {
     return [code, Blockly.JavaScript.ORDER_ATOMIC];
 };
 
+// PID follow line by encoder
+Blockly.JavaScript['PID_follow_line_by_encoder'] = function(block) {
+  var drive = block.getFieldValue('DRIVE');    
+  var dir = block.getFieldValue('DIR');        
+  var speed = Blockly.JavaScript.valueToCode(block, 'SPEED', Blockly.JavaScript.ORDER_ATOMIC) || '0';
+  var KP = Blockly.JavaScript.valueToCode(block, 'KP', Blockly.JavaScript.ORDER_ATOMIC) || '0';
+  var KD = Blockly.JavaScript.valueToCode(block, 'KD', Blockly.JavaScript.ORDER_ATOMIC) || '0';
+  var encCur = Blockly.JavaScript.valueToCode(block, 'ENC_CUR', Blockly.JavaScript.ORDER_ATOMIC) || null;
+  var pulses = Blockly.JavaScript.valueToCode(block, 'PULSES', Blockly.JavaScript.ORDER_ATOMIC) || '0';
+  var timeoutMs = block.getFieldValue('TIMEOUT') || '0';
+
+  // If no encoder block is supplied, default to selection_Encoder.
+  var baseRead = encCur ? encCur : 'get_pulse_Encoder()';
+
+  var runPID = (drive === '1') ? 'Run_PID4DW' : 'Run_PID';
+  var signedSpeed = (dir === 'BWD') ? ('-(' + speed + ')') : (speed);
+
+  var code = '';
+  code += '{\n';
+  code += '  long (*read_enc_pid_follow_fn)() = []()->long { return ' + baseRead + '; };\n';
+  code += '  follow_line_by_encoder_safe(' + drive + ',' + signedSpeed + ',' + KP + ',' + KD + ',' + pulses + ',' + timeoutMs + ', read_enc_pid_follow_fn);\n';
+  code += '}\n';
+
+  return code;
+};
+
+// PID follow line by encoder + save pulses, optional reset + timeout
+Blockly.JavaScript['PID_follow_line_by_encoder_store'] = function(block) {
+  var drive = block.getFieldValue('DRIVE');    
+  var dir = block.getFieldValue('DIR');        
+  var speed = Blockly.JavaScript.valueToCode(block, 'SPEED', Blockly.JavaScript.ORDER_ATOMIC) || '0';
+  var KP = Blockly.JavaScript.valueToCode(block, 'KP', Blockly.JavaScript.ORDER_ATOMIC) || '0';
+  var KD = Blockly.JavaScript.valueToCode(block, 'KD', Blockly.JavaScript.ORDER_ATOMIC) || '0';
+  var encCur = Blockly.JavaScript.valueToCode(block, 'ENC_CUR', Blockly.JavaScript.ORDER_ATOMIC) || null;
+  var pulses = Blockly.JavaScript.valueToCode(block, 'PULSES', Blockly.JavaScript.ORDER_ATOMIC) || '0';
+  var timeoutMs = block.getFieldValue('TIMEOUT') || '0';
+  var resetEnc = (block.getFieldValue('RESET_ENC') === 'TRUE');
+  var varName = Blockly.JavaScript.variableDB_.getName(block.getFieldValue('VAR'), Blockly.Variables.NAME_TYPE);
+
+  var baseRead = encCur ? encCur : 'get_pulse_Encoder()';
+
+  var runPID = (drive === '1') ? 'Run_PID4DW' : 'Run_PID';
+  var signedSpeed = (dir === 'BWD') ? ('-(' + speed + ')') : (speed);
+
+  var code = '';
+  code += '{\n';
+  code += '  long (*read_enc_pid_follow_store_fn)() = []()->long { return ' + baseRead + '; };\n';
+  code += '  follow_line_by_encoder_store_safe(' + drive + ',' + signedSpeed + ',' + KP + ',' + KD + ',' + pulses + ',' + timeoutMs + ',' + (resetEnc ? 'true' : 'false') + ', read_enc_pid_follow_store_fn, (long*)&' + varName + ');\n';
+  code += '}\n';
+
+  return code;
+};
+
+// PID follow line until cross (+)
+Blockly.JavaScript['PID_follow_line_cross'] = function(block) {
+  var drive = block.getFieldValue('DRIVE');    
+  var dir = block.getFieldValue('DIR');        
+  var speed = Blockly.JavaScript.valueToCode(block, 'SPEED', Blockly.JavaScript.ORDER_ATOMIC) || '0';
+  var KP = Blockly.JavaScript.valueToCode(block, 'KP', Blockly.JavaScript.ORDER_ATOMIC) || '0';
+  var KD = Blockly.JavaScript.valueToCode(block, 'KD', Blockly.JavaScript.ORDER_ATOMIC) || '0';
+  var encCur = Blockly.JavaScript.valueToCode(block, 'ENC_CUR', Blockly.JavaScript.ORDER_ATOMIC) || null;
+  var sumThreshold = Blockly.JavaScript.valueToCode(block, 'SUM_THRESHOLD', Blockly.JavaScript.ORDER_ATOMIC) || '0';
+  var crosses = Blockly.JavaScript.valueToCode(block, 'CROSS_COUNT', Blockly.JavaScript.ORDER_ATOMIC) || '1';
+  var extra = Blockly.JavaScript.valueToCode(block, 'EXTRA_PULSES', Blockly.JavaScript.ORDER_ATOMIC) || '0';
+  var extraMode = block.getFieldValue('EXTRA_MODE') || 'ENC';
+  var stopDelay = Blockly.JavaScript.valueToCode(block, 'STOP_DELAY', Blockly.JavaScript.ORDER_ATOMIC) || '100';
+  var timeoutMs = block.getFieldValue('TIMEOUT') || '0';
+  var resetEnc = (block.getFieldValue('RESET_ENC') === 'TRUE');
+
+  var baseRead = encCur ? encCur : 'get_pulse_Encoder()';
+  var runPID = (drive === '1') ? 'Run_PID4DW' : 'Run_PID';
+  var signedSpeed = (dir === 'BWD') ? ('-(' + speed + ')') : (speed);
+
+  var extraModeEnum = (extraMode === 'TIME') ? '1' : '0'; // 0=ENC, 1=TIME (int based)
+
+  var code = '';
+  code += '{\n';
+  code += '  long (*read_enc_pid_cross_fn)() = []()->long { return ' + baseRead + '; };\n';
+  code += '  follow_line_cross_safe(' + drive + ',' + signedSpeed + ',' + KP + ',' + KD + ',' + sumThreshold + ',' + crosses + ',' + extra + ',' + extraModeEnum + ',' + stopDelay + ',' + timeoutMs + ',' + (resetEnc ? 'true' : 'false') + ', read_enc_pid_cross_fn);\n';
+  code += '}\n';
+
+  return code;
+};
+
 
 
 
@@ -330,8 +455,16 @@ Blockly.JavaScript['BlockComment'] = function(block) {
  Blockly.JavaScript['basic_forever_timeout'] = function(block) {
   var value_timer = Blockly.JavaScript.valueToCode(block, 'timer', Blockly.JavaScript.ORDER_ATOMIC) || '0';
   var statements_code = Blockly.JavaScript.statementToCode(block, 'HANDLER');
-  var code = `unsigned long loop_timer = millis();
+  var code = `loop_timer = millis();
     while(millis() - loop_timer < ${value_timer}) \n{${statements_code}\n}\n`;
+  // var code = `
+  //   if(${variable_instance}.decode(&results)) \n{${statements_code}\n${variable_instance}.resume();}\n`;
+  return code;
+  };
+   Blockly.JavaScript['basic_forever_count'] = function(block) {
+  var value_timer = Blockly.JavaScript.valueToCode(block, 'timer', Blockly.JavaScript.ORDER_ATOMIC) || '0';
+  var statements_code = Blockly.JavaScript.statementToCode(block, 'HANDLER');
+  var code = `for(int _loop_count_time=0;_loop_count_time < ${value_timer};_loop_count_time++) \n{${statements_code}\n}\n`;
   // var code = `
   //   if(${variable_instance}.decode(&results)) \n{${statements_code}\n${variable_instance}.resume();}\n`;
   return code;

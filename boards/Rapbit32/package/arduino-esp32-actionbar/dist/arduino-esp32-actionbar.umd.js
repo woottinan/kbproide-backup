@@ -143,6 +143,57 @@ module.exports = function (S, index, unicode) {
 
 /***/ }),
 
+/***/ "0a49":
+/***/ (function(module, exports, __webpack_require__) {
+
+// 0 -> Array#forEach
+// 1 -> Array#map
+// 2 -> Array#filter
+// 3 -> Array#some
+// 4 -> Array#every
+// 5 -> Array#find
+// 6 -> Array#findIndex
+var ctx = __webpack_require__("9b43");
+var IObject = __webpack_require__("626a");
+var toObject = __webpack_require__("4bf8");
+var toLength = __webpack_require__("9def");
+var asc = __webpack_require__("cd1c");
+module.exports = function (TYPE, $create) {
+  var IS_MAP = TYPE == 1;
+  var IS_FILTER = TYPE == 2;
+  var IS_SOME = TYPE == 3;
+  var IS_EVERY = TYPE == 4;
+  var IS_FIND_INDEX = TYPE == 6;
+  var NO_HOLES = TYPE == 5 || IS_FIND_INDEX;
+  var create = $create || asc;
+  return function ($this, callbackfn, that) {
+    var O = toObject($this);
+    var self = IObject(O);
+    var f = ctx(callbackfn, that, 3);
+    var length = toLength(self.length);
+    var index = 0;
+    var result = IS_MAP ? create($this, length) : IS_FILTER ? create($this, 0) : undefined;
+    var val, res;
+    for (;length > index; index++) if (NO_HOLES || index in self) {
+      val = self[index];
+      res = f(val, index, O);
+      if (TYPE) {
+        if (IS_MAP) result[index] = res;   // map
+        else if (res) switch (TYPE) {
+          case 3: return true;             // some
+          case 5: return val;              // find
+          case 6: return index;            // findIndex
+          case 2: result.push(val);        // filter
+        } else if (IS_EVERY) return false; // every
+      }
+    }
+    return IS_FIND_INDEX ? -1 : IS_SOME || IS_EVERY ? IS_EVERY : result;
+  };
+};
+
+
+/***/ }),
+
 /***/ "0bfb":
 /***/ (function(module, exports, __webpack_require__) {
 
@@ -159,6 +210,18 @@ module.exports = function () {
   if (that.unicode) result += 'u';
   if (that.sticky) result += 'y';
   return result;
+};
+
+
+/***/ }),
+
+/***/ "1169":
+/***/ (function(module, exports, __webpack_require__) {
+
+// 7.2.2 IsArray(argument)
+var cof = __webpack_require__("2d95");
+module.exports = Array.isArray || function isArray(arg) {
+  return cof(arg) == 'Array';
 };
 
 
@@ -458,6 +521,148 @@ module.exports = __webpack_require__("8378").getIteratorMethod = function (it) {
 
 /***/ }),
 
+/***/ "28a5":
+/***/ (function(module, exports, __webpack_require__) {
+
+"use strict";
+
+
+var isRegExp = __webpack_require__("aae3");
+var anObject = __webpack_require__("cb7c");
+var speciesConstructor = __webpack_require__("ebd6");
+var advanceStringIndex = __webpack_require__("0390");
+var toLength = __webpack_require__("9def");
+var callRegExpExec = __webpack_require__("5f1b");
+var regexpExec = __webpack_require__("520a");
+var fails = __webpack_require__("79e5");
+var $min = Math.min;
+var $push = [].push;
+var $SPLIT = 'split';
+var LENGTH = 'length';
+var LAST_INDEX = 'lastIndex';
+var MAX_UINT32 = 0xffffffff;
+
+// babel-minify transpiles RegExp('x', 'y') -> /x/y and it causes SyntaxError
+var SUPPORTS_Y = !fails(function () { RegExp(MAX_UINT32, 'y'); });
+
+// @@split logic
+__webpack_require__("214f")('split', 2, function (defined, SPLIT, $split, maybeCallNative) {
+  var internalSplit;
+  if (
+    'abbc'[$SPLIT](/(b)*/)[1] == 'c' ||
+    'test'[$SPLIT](/(?:)/, -1)[LENGTH] != 4 ||
+    'ab'[$SPLIT](/(?:ab)*/)[LENGTH] != 2 ||
+    '.'[$SPLIT](/(.?)(.?)/)[LENGTH] != 4 ||
+    '.'[$SPLIT](/()()/)[LENGTH] > 1 ||
+    ''[$SPLIT](/.?/)[LENGTH]
+  ) {
+    // based on es5-shim implementation, need to rework it
+    internalSplit = function (separator, limit) {
+      var string = String(this);
+      if (separator === undefined && limit === 0) return [];
+      // If `separator` is not a regex, use native split
+      if (!isRegExp(separator)) return $split.call(string, separator, limit);
+      var output = [];
+      var flags = (separator.ignoreCase ? 'i' : '') +
+                  (separator.multiline ? 'm' : '') +
+                  (separator.unicode ? 'u' : '') +
+                  (separator.sticky ? 'y' : '');
+      var lastLastIndex = 0;
+      var splitLimit = limit === undefined ? MAX_UINT32 : limit >>> 0;
+      // Make `global` and avoid `lastIndex` issues by working with a copy
+      var separatorCopy = new RegExp(separator.source, flags + 'g');
+      var match, lastIndex, lastLength;
+      while (match = regexpExec.call(separatorCopy, string)) {
+        lastIndex = separatorCopy[LAST_INDEX];
+        if (lastIndex > lastLastIndex) {
+          output.push(string.slice(lastLastIndex, match.index));
+          if (match[LENGTH] > 1 && match.index < string[LENGTH]) $push.apply(output, match.slice(1));
+          lastLength = match[0][LENGTH];
+          lastLastIndex = lastIndex;
+          if (output[LENGTH] >= splitLimit) break;
+        }
+        if (separatorCopy[LAST_INDEX] === match.index) separatorCopy[LAST_INDEX]++; // Avoid an infinite loop
+      }
+      if (lastLastIndex === string[LENGTH]) {
+        if (lastLength || !separatorCopy.test('')) output.push('');
+      } else output.push(string.slice(lastLastIndex));
+      return output[LENGTH] > splitLimit ? output.slice(0, splitLimit) : output;
+    };
+  // Chakra, V8
+  } else if ('0'[$SPLIT](undefined, 0)[LENGTH]) {
+    internalSplit = function (separator, limit) {
+      return separator === undefined && limit === 0 ? [] : $split.call(this, separator, limit);
+    };
+  } else {
+    internalSplit = $split;
+  }
+
+  return [
+    // `String.prototype.split` method
+    // https://tc39.github.io/ecma262/#sec-string.prototype.split
+    function split(separator, limit) {
+      var O = defined(this);
+      var splitter = separator == undefined ? undefined : separator[SPLIT];
+      return splitter !== undefined
+        ? splitter.call(separator, O, limit)
+        : internalSplit.call(String(O), separator, limit);
+    },
+    // `RegExp.prototype[@@split]` method
+    // https://tc39.github.io/ecma262/#sec-regexp.prototype-@@split
+    //
+    // NOTE: This cannot be properly polyfilled in engines that don't support
+    // the 'y' flag.
+    function (regexp, limit) {
+      var res = maybeCallNative(internalSplit, regexp, this, limit, internalSplit !== $split);
+      if (res.done) return res.value;
+
+      var rx = anObject(regexp);
+      var S = String(this);
+      var C = speciesConstructor(rx, RegExp);
+
+      var unicodeMatching = rx.unicode;
+      var flags = (rx.ignoreCase ? 'i' : '') +
+                  (rx.multiline ? 'm' : '') +
+                  (rx.unicode ? 'u' : '') +
+                  (SUPPORTS_Y ? 'y' : 'g');
+
+      // ^(? + rx + ) is needed, in combination with some S slicing, to
+      // simulate the 'y' flag.
+      var splitter = new C(SUPPORTS_Y ? rx : '^(?:' + rx.source + ')', flags);
+      var lim = limit === undefined ? MAX_UINT32 : limit >>> 0;
+      if (lim === 0) return [];
+      if (S.length === 0) return callRegExpExec(splitter, S) === null ? [S] : [];
+      var p = 0;
+      var q = 0;
+      var A = [];
+      while (q < S.length) {
+        splitter.lastIndex = SUPPORTS_Y ? q : 0;
+        var z = callRegExpExec(splitter, SUPPORTS_Y ? S : S.slice(q));
+        var e;
+        if (
+          z === null ||
+          (e = $min(toLength(splitter.lastIndex + (SUPPORTS_Y ? 0 : q)), S.length)) === p
+        ) {
+          q = advanceStringIndex(S, q, unicodeMatching);
+        } else {
+          A.push(S.slice(p, q));
+          if (A.length === lim) return A;
+          for (var i = 1; i <= z.length - 1; i++) {
+            A.push(z[i]);
+            if (A.length === lim) return A;
+          }
+          q = p = e;
+        }
+      }
+      A.push(S.slice(p));
+      return A;
+    }
+  ];
+});
+
+
+/***/ }),
+
 /***/ "2aba":
 /***/ (function(module, exports, __webpack_require__) {
 
@@ -530,6 +735,26 @@ var toString = {}.toString;
 module.exports = function (it) {
   return toString.call(it).slice(8, -1);
 };
+
+
+/***/ }),
+
+/***/ "2fdb":
+/***/ (function(module, exports, __webpack_require__) {
+
+"use strict";
+// 21.1.3.7 String.prototype.includes(searchString, position = 0)
+
+var $export = __webpack_require__("5ca1");
+var context = __webpack_require__("d2c8");
+var INCLUDES = 'includes';
+
+$export($export.P + $export.F * __webpack_require__("5147")(INCLUDES), 'String', {
+  includes: function includes(searchString /* , position = 0 */) {
+    return !!~context(this, searchString, INCLUDES)
+      .indexOf(searchString, arguments.length > 1 ? arguments[1] : undefined);
+  }
+});
 
 
 /***/ }),
@@ -691,6 +916,25 @@ module.exports = function (it) {
 /***/ (function(module, exports, __webpack_require__) {
 
 // extracted by mini-css-extract-plugin
+
+/***/ }),
+
+/***/ "5147":
+/***/ (function(module, exports, __webpack_require__) {
+
+var MATCH = __webpack_require__("2b4c")('match');
+module.exports = function (KEY) {
+  var re = /./;
+  try {
+    '/./'[KEY](re);
+  } catch (e) {
+    try {
+      re[MATCH] = false;
+      return !'/./'[KEY](re);
+    } catch (f) { /* empty */ }
+  } return true;
+};
+
 
 /***/ }),
 
@@ -1067,7 +1311,7 @@ var store = global[SHARED] || (global[SHARED] = {});
 })('versions', []).push({
   version: core.version,
   mode: __webpack_require__("2d00") ? 'pure' : 'global',
-  copyright: '© 2019 Denis Pushkarev (zloirock.ru)'
+  copyright: '© 2020 Denis Pushkarev (zloirock.ru)'
 });
 
 
@@ -1208,32 +1452,6 @@ module.exports = Object('z').propertyIsEnumerable(0) ? Object : function (it) {
 
 /***/ }),
 
-/***/ "6544":
-/***/ (function(module, exports) {
-
-// IMPORTANT: Do NOT use ES2015 features in this file (except for modules).
-// This module is a runtime utility for cleaner component module output and will
-// be included in the final webpack user bundle.
-
-module.exports = function installComponents (component, components) {
-  var options = typeof component.exports === 'function'
-    ? component.exports.extendOptions
-    : component.options
-
-  if (typeof component.exports === 'function') {
-    options.components = component.exports.options.components
-  }
-
-  options.components = options.components || {}
-
-  for (var i in components) {
-    options.components[i] = options.components[i] || components[i]
-  }
-}
-
-
-/***/ }),
-
 /***/ "6762":
 /***/ (function(module, exports, __webpack_require__) {
 
@@ -1301,6 +1519,28 @@ module.exports = function (it, S) {
 /***/ (function(module, exports, __webpack_require__) {
 
 // extracted by mini-css-extract-plugin
+
+/***/ }),
+
+/***/ "7514":
+/***/ (function(module, exports, __webpack_require__) {
+
+"use strict";
+
+// 22.1.3.8 Array.prototype.find(predicate, thisArg = undefined)
+var $export = __webpack_require__("5ca1");
+var $find = __webpack_require__("0a49")(5);
+var KEY = 'find';
+var forced = true;
+// Shouldn't skip holes
+if (KEY in []) Array(1)[KEY](function () { forced = false; });
+$export($export.P + $export.F * forced, 'Array', {
+  find: function find(callbackfn /* , that = undefined */) {
+    return $find(this, callbackfn, arguments.length > 1 ? arguments[1] : undefined);
+  }
+});
+__webpack_require__("9c6c")(KEY);
+
 
 /***/ }),
 
@@ -1459,7 +1699,7 @@ module.exports = function () {
 /***/ "8378":
 /***/ (function(module, exports) {
 
-var core = module.exports = { version: '2.6.11' };
+var core = module.exports = { version: '2.6.12' };
 if (typeof __e == 'number') __e = core; // eslint-disable-line no-undef
 
 
@@ -1773,6 +2013,21 @@ module.exports.f = function (C) {
 
 /***/ }),
 
+/***/ "aae3":
+/***/ (function(module, exports, __webpack_require__) {
+
+// 7.2.8 IsRegExp(argument)
+var isObject = __webpack_require__("d3f4");
+var cof = __webpack_require__("2d95");
+var MATCH = __webpack_require__("2b4c")('match');
+module.exports = function (it) {
+  var isRegExp;
+  return isObject(it) && ((isRegExp = it[MATCH]) !== undefined ? !!isRegExp : cof(it) == 'RegExp');
+};
+
+
+/***/ }),
+
 /***/ "b0c5":
 /***/ (function(module, exports, __webpack_require__) {
 
@@ -1927,6 +2182,19 @@ module.exports = function (it) {
 
 /***/ }),
 
+/***/ "cd1c":
+/***/ (function(module, exports, __webpack_require__) {
+
+// 9.4.2.3 ArraySpeciesCreate(originalArray, length)
+var speciesConstructor = __webpack_require__("e853");
+
+module.exports = function (original, length) {
+  return new (speciesConstructor(original))(length);
+};
+
+
+/***/ }),
+
 /***/ "d0cb":
 /***/ (function(module, exports, __webpack_require__) {
 
@@ -1938,6 +2206,21 @@ module.exports = function (it) {
 /***/ (function(module, exports, __webpack_require__) {
 
 // extracted by mini-css-extract-plugin
+
+/***/ }),
+
+/***/ "d2c8":
+/***/ (function(module, exports, __webpack_require__) {
+
+// helper for String#{startsWith, endsWith, includes}
+var isRegExp = __webpack_require__("aae3");
+var defined = __webpack_require__("be13");
+
+module.exports = function (that, searchString, NAME) {
+  if (isRegExp(searchString)) throw TypeError('String#' + NAME + " doesn't accept regex!");
+  return String(defined(that));
+};
+
 
 /***/ }),
 
@@ -1983,6 +2266,29 @@ var redefine = __webpack_require__("2aba");
 module.exports = function (target, src, safe) {
   for (var key in src) redefine(target, key, src[key], safe);
   return target;
+};
+
+
+/***/ }),
+
+/***/ "e853":
+/***/ (function(module, exports, __webpack_require__) {
+
+var isObject = __webpack_require__("d3f4");
+var isArray = __webpack_require__("1169");
+var SPECIES = __webpack_require__("2b4c")('species');
+
+module.exports = function (original) {
+  var C;
+  if (isArray(original)) {
+    C = original.constructor;
+    // cross-realm fallback
+    if (typeof C == 'function' && (C === Array || isArray(C.prototype))) C = undefined;
+    if (isObject(C)) {
+      C = C[SPECIES];
+      if (C === null) C = undefined;
+    }
+  } return C === undefined ? Array : C;
 };
 
 
@@ -2094,7 +2400,10 @@ module.exports = document && document.documentElement;
 /***/ (function(module, __webpack_exports__, __webpack_require__) {
 
 "use strict";
+// ESM COMPAT FLAG
 __webpack_require__.r(__webpack_exports__);
+
+// NAMESPACE OBJECT: ./src/actionbar/index.js
 var actionbar_namespaceObject = {};
 __webpack_require__.r(actionbar_namespaceObject);
 __webpack_require__.d(actionbar_namespaceObject, "ActionbarBuild", function() { return ActionbarBuild; });
@@ -2117,337 +2426,6 @@ if (typeof window !== 'undefined') {
 
 // Indicate to webpack that this file can be concatenated
 /* harmony default export */ var setPublicPath = (null);
-
-// CONCATENATED MODULE: ./node_modules/cache-loader/dist/cjs.js?{"cacheDirectory":"node_modules/.cache/vue-loader","cacheIdentifier":"7ba726f8-vue-loader-template"}!./node_modules/vue-loader/lib/loaders/templateLoader.js??vue-loader-options!./node_modules/vuetify-loader/lib/loader.js??ref--18-0!./node_modules/cache-loader/dist/cjs.js??ref--0-0!./node_modules/vue-loader/lib??vue-loader-options!./src/actionbar/ActionbarBuild.vue?vue&type=template&id=18ea5cda&
-var ActionbarBuildvue_type_template_id_18ea5cda_render = function () {var _vm=this;var _h=_vm.$createElement;var _c=_vm._self._c||_h;return _c('div',[_c('v-tooltip',{attrs:{"bottom":""}},[_c('v-btn',{attrs:{"slot":"activator","color":"primary darken-2","icon":""},on:{"click":function($event){_vm.compileDialog = true}},slot:"activator"},[_c('v-icon',{attrs:{"dark":""}},[_vm._v("fa-play")])],1),_c('span',[_vm._v("Compile & Run")])],1),_c('v-dialog',{attrs:{"persistent":"","max-width":"450px"},model:{value:(_vm.compileDialog),callback:function ($$v) {_vm.compileDialog=$$v},expression:"compileDialog"}},[_c('v-card',[_c('v-card-title',[_c('span',{staticClass:"headline"},[_vm._v("Compile & Run")])]),_c('v-card-text',[_c('v-container',[_c('v-layout',{attrs:{"align-center":"","column":""}},[_c('v-flex',{attrs:{"xs12":""}},[(_vm.compileStep <= 3)?_c('v-progress-circular',{attrs:{"size":80,"width":8,"color":"primary","indeterminate":""}}):_vm._e(),_c('v-fade-transition',{attrs:{"hide-on-leave":true}},[(_vm.compileStep > 3)?_c('v-icon',{attrs:{"color":"green","size":"110"}},[_vm._v("\n                                    check_circle_outline\n                                ")]):_vm._e()],1)],1)],1)],1),_c('v-flex',{attrs:{"xs12":""}},[_c('v-stepper',{staticClass:"elevation-0 pb-0",attrs:{"vertical":""},model:{value:(_vm.compileStep),callback:function ($$v) {_vm.compileStep=$$v},expression:"compileStep"}},[_c('v-stepper-step',{attrs:{"step":"1","complete":_vm.compileStep > 1,"rules":[function (){ return _vm.stepResult['1'].result }]}},[_vm._v("\n                            Finding board\n                            "),(_vm.compileStep > 1)?_c('small',[_vm._v(_vm._s(_vm.stepResult["1"].msg))]):_vm._e()]),(_vm.compileStep >= 1)?_c('v-stepper-content',{attrs:{"step":"1"}},[_vm._v("\n                            "+_vm._s(_vm.stepResult["1"].msg)+"\n                        ")]):_vm._e(),_c('v-stepper-step',{attrs:{"step":"2","complete":_vm.compileStep > 2,"rules":[function (){ return _vm.stepResult['2'].result }]}},[_vm._v("\n                            Compile the code\n                            "),(_vm.compileStep > 2)?_c('small',[_vm._v(_vm._s(_vm.stepResult["2"].msg))]):_vm._e()]),(_vm.compileStep >= 2)?_c('v-stepper-content',{attrs:{"step":"2"}},[_vm._v("\n                            "+_vm._s(_vm.stepResult["2"].msg)+"\n                        ")]):_vm._e(),_c('v-stepper-step',{attrs:{"step":"3","complete":_vm.compileStep > 3,"rules":[function (){ return _vm.stepResult['3'].result }]}},[_vm._v("\n                            Upload program and Run\n                            "),(_vm.compileStep > 3)?_c('small',[_vm._v(_vm._s(_vm.stepResult["3"].msg))]):_vm._e()]),(_vm.compileStep >= 3)?_c('v-stepper-content',{attrs:{"step":"3"}},[_vm._v("\n                            "+_vm._s(_vm.stepResult["3"].msg)+"\n                            "),_c('v-progress-linear',{attrs:{"height":"2","active":_vm.compileStep < 4,"indeterminate":true}})],1):_vm._e()],1)],1)],1),_c('v-card-actions',[_c('v-spacer'),_c('v-btn',{attrs:{"color":"blue darken-1","flat":"","disabled":_vm.compileStep < 4 && _vm.failed === false},on:{"click":function($event){_vm.compileDialog = false}}},[_vm._v("Close\n                ")])],1)],1)],1)],1)}
-var staticRenderFns = []
-
-
-// CONCATENATED MODULE: ./src/actionbar/ActionbarBuild.vue?vue&type=template&id=18ea5cda&
-
-// EXTERNAL MODULE: ./node_modules/core-js/modules/es6.regexp.replace.js
-var es6_regexp_replace = __webpack_require__("a481");
-
-// CONCATENATED MODULE: ./node_modules/cache-loader/dist/cjs.js??ref--12-0!./node_modules/thread-loader/dist/cjs.js!./node_modules/babel-loader/lib!./node_modules/vuetify-loader/lib/loader.js??ref--18-0!./node_modules/cache-loader/dist/cjs.js??ref--0-0!./node_modules/vue-loader/lib??vue-loader-options!./src/actionbar/ActionbarBuild.vue?vue&type=script&lang=js&
-
-//
-//
-//
-//
-//
-//
-//
-//
-//
-//
-//
-//
-//
-//
-//
-//
-//
-//
-//
-//
-//
-//
-//
-//
-//
-//
-//
-//
-//
-//
-//
-//
-//
-//
-//
-//
-//
-//
-//
-//
-//
-//
-//
-//
-//
-//
-//
-//
-//
-//
-//
-//
-//
-//
-//
-//
-//
-//
-//
-//
-//
-//
-//
-//
-//
-//
-//
-//
-//
-//
-//
-//
-//
-//
-//
-//
-//
-//
-//
-var engine = Vue.prototype.$engine;
-var G = Vue.prototype.$global;
-var ActionbarBuildvue_type_script_lang_js_path = "".concat(G.board.board_info.dir, "/compiler.js");
-var boardCompiler = engine.util.requireFunc(ActionbarBuildvue_type_script_lang_js_path);
-var comport = "";
-var baudrate = 230400;
-var mac = "";
-var boardName = "";
-/* harmony default export */ var ActionbarBuildvue_type_script_lang_js_ = ({
-  data: function data() {
-    return {
-      compileStep: 1,
-      compileDialog: false,
-      failed: false,
-      stepResult: {
-        "1": {
-          result: true,
-          msg: ""
-        },
-        "2": {
-          result: true,
-          msg: ""
-        },
-        "3": {
-          result: true,
-          msg: ""
-        }
-      }
-    };
-  },
-  mounted: function mounted() {},
-  beforeDestroy: function beforeDestroy() {},
-  methods: {
-    run: function run() {
-      var _this = this;
-
-      //find port and mac
-      G.$emit("compile-begin"); //<<<<< fire event
-
-      console.log("---> step 1 <---");
-      comport = G.board.package["arduino-esp32-actionbar"].comport;
-      baudrate = G.board.package["arduino-esp32-actionbar"].baudrate;
-      this.stepResult["1"].msg = "Finding board using ".concat(comport);
-
-      if (!comport) {
-        console.log("------ process error ------");
-        this.stepResult["1"].msg = "Cannot find COMPORT : ".concat(comport);
-        this.stepResult["1"].result = false;
-        this.failed = true;
-        return;
-      }
-
-      boardCompiler.readMac({
-        portName: comport,
-        baudrate: baudrate
-      }).then(function (boardMac) {
-        _this.stepResult["1"].msg += " MAC ".concat(boardMac.mac);
-        mac = boardMac.mac;
-        boardName = mac.replace(/:/g, "-");
-        console.log("[STEP 1] got it boardName = ".concat(boardName, " mac = ").concat(mac));
-        _this.compileStep = 2;
-        console.log("---> step 2 <---");
-        _this.stepResult["2"].msg = "Compile board ... "; //setInterval(() => {
-        //console.log("running..");
-        //this.stepResult["2"].msg += ".";
-        //}, 100);
-        //------ just update it prevent unupdated data -------//
-
-        G.editor.rawCode = G.editor.Blockly.JavaScript.workspaceToCode(G.editor.workspace);
-        var xml = G.editor.Blockly.Xml.domToText(G.editor.Blockly.Xml.workspaceToDom(G.editor.Blockly.mainWorkspace));
-        G.editor.blockCode = xml; //----------------------------------------------------//
-
-        var rawCode = G.editor.mode >= 3 ? G.editor.sourceCode : G.editor.rawCode;
-        var isSourceCode = G.editor.mode >= 3 ? true : false;
-        var config = {
-          board_mac_addr: mac,
-          isSourceCode: isSourceCode
-        };
-
-        var compileCb = function compileCb(status) {
-          console.log("compileCb called.");
-          _this.stepResult["2"].msg = status;
-        };
-
-        return boardCompiler.compile(rawCode, boardName, config, compileCb);
-      }).then(function () {
-        G.$emit("compile-success"); //<<<<< fire event
-
-        _this.stepResult["2"].msg = "Compile done!";
-        _this.compileStep = 3;
-        _this.stepResult["3"].msg = "Uploading ... ";
-        console.log("---> step 3 <---");
-        G.$emit("upload-begin"); //<<<<< fire event
-
-        return boardCompiler.flash(comport, baudrate);
-      }).then(function () {
-        _this.stepResult["3"].msg = "Upload success";
-        _this.compileStep = 4;
-        G.$emit("upload-success"); //<<<<< fire event
-      }).catch(function (err) {
-        console.log("------ process error ------", err);
-        _this.failed = true;
-        engine.util.compiler.parseError(err).then(function (errors) {
-          _this.failed = true;
-          console.error("errors:", errors);
-          G.$emit("compile-error", errors); //<<<<< fire event
-
-          if (_this.compileStep === 1) {
-            _this.stepResult["1"].msg = "Cannot find KidBright : " + err;
-            _this.stepResult["1"].result = false;
-          } else if (_this.compileStep === 2) {
-            _this.stepResult["2"].msg = "".concat(errors.join("\n"));
-            _this.stepResult["2"].result = false;
-          } else if (_this.compileStep === 3) {
-            _this.stepResult["3"].msg = "Cannot upload program : " + err;
-            _this.stepResult["3"].result = false;
-          }
-        }).catch(function (e) {
-          _this.stepResult["1"].msg = "".concat(err);
-          _this.stepResult["1"].result = false;
-          _this.failed = true;
-        });
-      });
-    }
-  },
-  watch: {
-    "compileDialog": function compileDialog(val) {
-      if (val) {
-        //on opening
-        this.compileStep = 1;
-        this.failed = false;
-        this.stepResult["1"].result = true;
-        this.stepResult["2"].result = true;
-        this.stepResult["3"].result = true;
-        this.run();
-      }
-    }
-  }
-});
-// CONCATENATED MODULE: ./src/actionbar/ActionbarBuild.vue?vue&type=script&lang=js&
- /* harmony default export */ var actionbar_ActionbarBuildvue_type_script_lang_js_ = (ActionbarBuildvue_type_script_lang_js_); 
-// CONCATENATED MODULE: ./node_modules/vue-loader/lib/runtime/componentNormalizer.js
-/* globals __VUE_SSR_CONTEXT__ */
-
-// IMPORTANT: Do NOT use ES2015 features in this file (except for modules).
-// This module is a runtime utility for cleaner component module output and will
-// be included in the final webpack user bundle.
-
-function normalizeComponent (
-  scriptExports,
-  render,
-  staticRenderFns,
-  functionalTemplate,
-  injectStyles,
-  scopeId,
-  moduleIdentifier, /* server only */
-  shadowMode /* vue-cli only */
-) {
-  // Vue.extend constructor export interop
-  var options = typeof scriptExports === 'function'
-    ? scriptExports.options
-    : scriptExports
-
-  // render functions
-  if (render) {
-    options.render = render
-    options.staticRenderFns = staticRenderFns
-    options._compiled = true
-  }
-
-  // functional template
-  if (functionalTemplate) {
-    options.functional = true
-  }
-
-  // scopedId
-  if (scopeId) {
-    options._scopeId = 'data-v-' + scopeId
-  }
-
-  var hook
-  if (moduleIdentifier) { // server build
-    hook = function (context) {
-      // 2.3 injection
-      context =
-        context || // cached call
-        (this.$vnode && this.$vnode.ssrContext) || // stateful
-        (this.parent && this.parent.$vnode && this.parent.$vnode.ssrContext) // functional
-      // 2.2 with runInNewContext: true
-      if (!context && typeof __VUE_SSR_CONTEXT__ !== 'undefined') {
-        context = __VUE_SSR_CONTEXT__
-      }
-      // inject component styles
-      if (injectStyles) {
-        injectStyles.call(this, context)
-      }
-      // register component module identifier for async chunk inferrence
-      if (context && context._registeredComponents) {
-        context._registeredComponents.add(moduleIdentifier)
-      }
-    }
-    // used by ssr in case component is cached and beforeCreate
-    // never gets called
-    options._ssrRegister = hook
-  } else if (injectStyles) {
-    hook = shadowMode
-      ? function () { injectStyles.call(this, this.$root.$options.shadowRoot) }
-      : injectStyles
-  }
-
-  if (hook) {
-    if (options.functional) {
-      // for template-only hot-reload because in that case the render fn doesn't
-      // go through the normalizer
-      options._injectStyles = hook
-      // register for functioal component in vue file
-      var originalRender = options.render
-      options.render = function renderWithStyleInjection (h, context) {
-        hook.call(context)
-        return originalRender(h, context)
-      }
-    } else {
-      // inject component registration as beforeCreate hook
-      var existing = options.beforeCreate
-      options.beforeCreate = existing
-        ? [].concat(existing, hook)
-        : [hook]
-    }
-  }
-
-  return {
-    exports: scriptExports,
-    options: options
-  }
-}
-
-// EXTERNAL MODULE: ./node_modules/vuetify-loader/lib/runtime/installComponents.js
-var installComponents = __webpack_require__("6544");
-var installComponents_default = /*#__PURE__*/__webpack_require__.n(installComponents);
 
 // EXTERNAL MODULE: ./node_modules/vuetify/src/stylus/components/_buttons.styl
 var _buttons = __webpack_require__("bced");
@@ -6538,28 +6516,7 @@ function VTooltip_defineProperty(obj, key, value) { if (key in obj) { Object.def
     }
 });
 //# sourceMappingURL=VTooltip.js.map
-// CONCATENATED MODULE: ./src/actionbar/ActionbarBuild.vue
-
-
-
-
-
-/* normalize component */
-
-var component = normalizeComponent(
-  actionbar_ActionbarBuildvue_type_script_lang_js_,
-  ActionbarBuildvue_type_template_id_18ea5cda_render,
-  staticRenderFns,
-  false,
-  null,
-  null,
-  null
-  
-)
-
-/* harmony default export */ var ActionbarBuild = (component.exports);
-
-/* vuetify-loader */
+// CONCATENATED MODULE: ./node_modules/cache-loader/dist/cjs.js?{"cacheDirectory":"node_modules/.cache/vue-loader","cacheIdentifier":"0eb0d748-vue-loader-template"}!./node_modules/vuetify-loader/lib/loader.js??ref--4!./node_modules/cache-loader/dist/cjs.js??ref--12-0!./node_modules/babel-loader/lib!./node_modules/vue-loader/lib/loaders/templateLoader.js??ref--7!./node_modules/cache-loader/dist/cjs.js??ref--0-0!./node_modules/vue-loader/lib??vue-loader-options!./src/actionbar/ActionbarBuild.vue?vue&type=template&id=cf1f01d2
 
 
 
@@ -6579,97 +6536,157 @@ var component = normalizeComponent(
 
 
 
-installComponents_default()(component, {VBtn: VBtn,VCard: VCard,VCardActions: VCardActions,VCardText: VCardText,VCardTitle: VCardTitle,VContainer: VContainer,VDialog: VDialog,VFadeTransition: VFadeTransition,VFlex: VFlex,VIcon: VIcon_VIcon,VLayout: VLayout,VProgressCircular: VProgressCircular,VProgressLinear: VProgressLinear,VSpacer: VSpacer,VStepper: VStepper,VStepperContent: VStepperContent,VStepperStep: VStepperStep,VTooltip: VTooltip})
+var ActionbarBuildvue_type_template_id_cf1f01d2_render = function render() {
+  var _vm = this,
+    _c = _vm._self._c;
+  return _c('div', [_c(VTooltip, {
+    attrs: {
+      "bottom": ""
+    }
+  }, [_c(VBtn, {
+    attrs: {
+      "slot": "activator",
+      "color": "primary darken-2",
+      "icon": ""
+    },
+    on: {
+      "click": function click($event) {
+        _vm.compileDialog = true;
+      }
+    },
+    slot: "activator"
+  }, [_c(VIcon_VIcon, {
+    attrs: {
+      "dark": ""
+    }
+  }, [_vm._v("fa-play")])], 1), _c('span', [_vm._v("Compile & Run")])], 1), _c(VDialog, {
+    attrs: {
+      "persistent": "",
+      "max-width": "450px"
+    },
+    model: {
+      value: _vm.compileDialog,
+      callback: function callback($$v) {
+        _vm.compileDialog = $$v;
+      },
+      expression: "compileDialog"
+    }
+  }, [_c(VCard, [_c(VCardTitle, [_c('span', {
+    staticClass: "headline"
+  }, [_vm._v("Compile & Run")])]), _c(VCardText, [_c(VContainer, [_c(VLayout, {
+    attrs: {
+      "align-center": "",
+      "column": ""
+    }
+  }, [_c(VFlex, {
+    attrs: {
+      "xs12": ""
+    }
+  }, [_vm.compileStep <= 3 ? _c(VProgressCircular, {
+    attrs: {
+      "size": 80,
+      "width": 8,
+      "color": "primary",
+      "indeterminate": ""
+    }
+  }) : _vm._e(), _c(VFadeTransition, {
+    attrs: {
+      "hide-on-leave": true
+    }
+  }, [_vm.compileStep > 3 ? _c(VIcon_VIcon, {
+    attrs: {
+      "color": "green",
+      "size": "110"
+    }
+  }, [_vm._v("\n                                    check_circle_outline\n                                ")]) : _vm._e()], 1)], 1)], 1)], 1), _c(VFlex, {
+    attrs: {
+      "xs12": ""
+    }
+  }, [_c(VStepper, {
+    staticClass: "elevation-0 pb-0",
+    attrs: {
+      "vertical": ""
+    },
+    model: {
+      value: _vm.compileStep,
+      callback: function callback($$v) {
+        _vm.compileStep = $$v;
+      },
+      expression: "compileStep"
+    }
+  }, [_c(VStepperStep, {
+    attrs: {
+      "step": "1",
+      "complete": _vm.compileStep > 1,
+      "rules": [function () {
+        return _vm.stepResult['1'].result;
+      }]
+    }
+  }, [_vm._v("\n                            Finding board\n                            "), _vm.compileStep > 1 ? _c('small', [_vm._v(_vm._s(_vm.stepResult["1"].msg))]) : _vm._e()]), _vm.compileStep >= 1 ? _c(VStepperContent, {
+    attrs: {
+      "step": "1"
+    }
+  }, [_vm._v("\n                            " + _vm._s(_vm.stepResult["1"].msg) + "\n                        ")]) : _vm._e(), _c(VStepperStep, {
+    attrs: {
+      "step": "2",
+      "complete": _vm.compileStep > 2,
+      "rules": [function () {
+        return _vm.stepResult['2'].result;
+      }]
+    }
+  }, [_vm._v("\n                            Compile the code\n                            "), _vm.compileStep > 2 ? _c('small', [_vm._v(_vm._s(_vm.stepResult["2"].msg))]) : _vm._e()]), _vm.compileStep >= 2 ? _c(VStepperContent, {
+    attrs: {
+      "step": "2"
+    }
+  }, [_vm._v("\n                            " + _vm._s(_vm.stepResult["2"].msg) + "\n                        ")]) : _vm._e(), _c(VStepperStep, {
+    attrs: {
+      "step": "3",
+      "complete": _vm.compileStep > 3,
+      "rules": [function () {
+        return _vm.stepResult['3'].result;
+      }]
+    }
+  }, [_vm._v("\n                            Upload program and Run\n                            "), _vm.compileStep > 3 ? _c('small', [_vm._v(_vm._s(_vm.stepResult["3"].msg))]) : _vm._e()]), _vm.compileStep >= 3 ? _c(VStepperContent, {
+    attrs: {
+      "step": "3"
+    }
+  }, [_vm._v("\n                            " + _vm._s(_vm.stepResult["3"].msg) + "\n                            "), _c(VProgressLinear, {
+    attrs: {
+      "height": "2",
+      "active": _vm.compileStep < 4,
+      "indeterminate": true
+    }
+  })], 1) : _vm._e()], 1)], 1)], 1), _c(VCardActions, [_c(VSpacer), _c(VBtn, {
+    attrs: {
+      "color": "blue darken-1",
+      "flat": "",
+      "disabled": _vm.compileStep < 4 && _vm.failed === false
+    },
+    on: {
+      "click": function click($event) {
+        _vm.compileDialog = false;
+      }
+    }
+  }, [_vm._v("Close\n                ")])], 1)], 1)], 1)], 1);
+};
+var staticRenderFns = [];
 
-// CONCATENATED MODULE: ./node_modules/cache-loader/dist/cjs.js?{"cacheDirectory":"node_modules/.cache/vue-loader","cacheIdentifier":"7ba726f8-vue-loader-template"}!./node_modules/vue-loader/lib/loaders/templateLoader.js??vue-loader-options!./node_modules/vuetify-loader/lib/loader.js??ref--18-0!./node_modules/cache-loader/dist/cjs.js??ref--0-0!./node_modules/vue-loader/lib??vue-loader-options!./src/actionbar/ActionbarJustCompile.vue?vue&type=template&id=04aa2427&
-var ActionbarJustCompilevue_type_template_id_04aa2427_render = function () {var _vm=this;var _h=_vm.$createElement;var _c=_vm._self._c||_h;return _c('div',[_c('v-tooltip',{attrs:{"bottom":""}},[_c('v-btn',{attrs:{"slot":"activator","color":"primary darken-2","icon":""},on:{"click":function($event){_vm.compileDialog = true}},slot:"activator"},[_c('v-icon',{attrs:{"dark":""}},[_vm._v("fa-check")])],1),_c('span',[_vm._v("Just Compile")])],1),_c('v-dialog',{attrs:{"persistent":"","max-width":"450px"},model:{value:(_vm.compileDialog),callback:function ($$v) {_vm.compileDialog=$$v},expression:"compileDialog"}},[_c('v-card',[_c('v-card-title',[_c('span',{staticClass:"headline"},[_vm._v("Compile Program")])]),_c('v-card-text',[_c('v-container',[_c('v-layout',{attrs:{"align-center":"","column":""}},[_c('v-flex',{attrs:{"xs12":""}},[(_vm.compileStep <= 2 && !_vm.failed)?_c('v-progress-circular',{attrs:{"size":80,"width":8,"color":"primary","indeterminate":""}}):_vm._e(),_c('v-fade-transition',{attrs:{"hide-on-leave":true}},[(_vm.compileStep > 2)?_c('v-icon',{attrs:{"color":"green","size":"110"}},[_vm._v("\n                                    check_circle_outline\n                                ")]):_vm._e()],1)],1)],1)],1),_c('v-flex',{attrs:{"xs12":""}},[_c('v-stepper',{staticClass:"elevation-0 pb-0",attrs:{"vertical":""},model:{value:(_vm.compileStep),callback:function ($$v) {_vm.compileStep=$$v},expression:"compileStep"}},[_c('v-stepper-step',{attrs:{"step":"1","complete":_vm.compileStep > 1,"rules":[function (){ return _vm.stepResult['1'].result }]}},[_vm._v("\n                            Finding board\n                            "),(_vm.compileStep > 1)?_c('small',[_vm._v(_vm._s(_vm.stepResult["1"].msg))]):_vm._e()]),(_vm.compileStep >= 1)?_c('v-stepper-content',{attrs:{"step":"1"}},[_vm._v("\n                            "+_vm._s(_vm.stepResult["1"].msg)+"\n                        ")]):_vm._e(),_c('v-stepper-step',{attrs:{"step":"2","complete":_vm.compileStep >= 2,"rules":[function (){ return _vm.stepResult['2'].result }]}},[_vm._v("\n                            Compile the code\n                            "),(_vm.compileStep > 2)?_c('small',[_vm._v(_vm._s(_vm.stepResult["2"].msg))]):_vm._e()]),(_vm.compileStep >= 2)?_c('v-stepper-content',{attrs:{"step":"2"}},[_vm._v("\n                            "+_vm._s(_vm.stepResult["2"].msg)+"\n                        ")]):_vm._e()],1)],1)],1),_c('v-card-actions',[_c('v-spacer'),_c('v-btn',{attrs:{"color":"blue darken-1","flat":"","disabled":_vm.compileStep <= 2 && _vm.failed === false},on:{"click":_vm.run}},[_vm._v("Recompile\n                ")]),_c('v-btn',{attrs:{"color":"blue darken-1","flat":"","disabled":_vm.compileStep <= 2 && _vm.failed === false},on:{"click":function($event){_vm.compileDialog = false}}},[_vm._v("Close\n                ")])],1)],1)],1)],1)}
-var ActionbarJustCompilevue_type_template_id_04aa2427_staticRenderFns = []
+// CONCATENATED MODULE: ./src/actionbar/ActionbarBuild.vue?vue&type=template&id=cf1f01d2
 
+// EXTERNAL MODULE: ./node_modules/core-js/modules/es6.regexp.split.js
+var es6_regexp_split = __webpack_require__("28a5");
 
-// CONCATENATED MODULE: ./src/actionbar/ActionbarJustCompile.vue?vue&type=template&id=04aa2427&
+// CONCATENATED MODULE: ./node_modules/cache-loader/dist/cjs.js??ref--12-0!./node_modules/thread-loader/dist/cjs.js!./node_modules/babel-loader/lib!./node_modules/cache-loader/dist/cjs.js??ref--0-0!./node_modules/vue-loader/lib??vue-loader-options!./src/actionbar/ActionbarBuild.vue?vue&type=script&lang=js
 
-// EXTERNAL MODULE: ./node_modules/core-js/modules/es6.promise.js
-var es6_promise = __webpack_require__("551c");
-
-// CONCATENATED MODULE: ./node_modules/cache-loader/dist/cjs.js??ref--12-0!./node_modules/thread-loader/dist/cjs.js!./node_modules/babel-loader/lib!./node_modules/vuetify-loader/lib/loader.js??ref--18-0!./node_modules/cache-loader/dist/cjs.js??ref--0-0!./node_modules/vue-loader/lib??vue-loader-options!./src/actionbar/ActionbarJustCompile.vue?vue&type=script&lang=js&
-
-
-//
-//
-//
-//
-//
-//
-//
-//
-//
-//
-//
-//
-//
-//
-//
-//
-//
-//
-//
-//
-//
-//
-//
-//
-//
-//
-//
-//
-//
-//
-//
-//
-//
-//
-//
-//
-//
-//
-//
-//
-//
-//
-//
-//
-//
-//
-//
-//
-//
-//
-//
-//
-//
-//
-//
-//
-//
-//
-//
-//
-//
-//
-//
-//
-//
-//
-//
-//
-//
-var ActionbarJustCompilevue_type_script_lang_js_engine = Vue.prototype.$engine;
-var ActionbarJustCompilevue_type_script_lang_js_G = Vue.prototype.$global;
-var ActionbarJustCompilevue_type_script_lang_js_path = "".concat(ActionbarJustCompilevue_type_script_lang_js_G.board.board_info.dir, "/compiler.js");
-var ActionbarJustCompilevue_type_script_lang_js_boardCompiler = ActionbarJustCompilevue_type_script_lang_js_engine.util.requireFunc(ActionbarJustCompilevue_type_script_lang_js_path);
-var ActionbarJustCompilevue_type_script_lang_js_mac = "";
-var ActionbarJustCompilevue_type_script_lang_js_boardName = "";
-/* harmony default export */ var ActionbarJustCompilevue_type_script_lang_js_ = ({
+var engine = Vue.prototype.$engine;
+var G = Vue.prototype.$global;
+var ActionbarBuildvue_type_script_lang_js_path = "".concat(G.board.board_info.dir, "/compiler.js");
+var boardCompiler = engine.util.requireFunc(ActionbarBuildvue_type_script_lang_js_path);
+var comport = "";
+var baudrate = 230400;
+var mac = "";
+var boardName = "";
+/* harmony default export */ var ActionbarBuildvue_type_script_lang_js = ({
   data: function data() {
     return {
       compileStep: 1,
@@ -6694,22 +6711,476 @@ var ActionbarJustCompilevue_type_script_lang_js_boardName = "";
   mounted: function mounted() {},
   beforeDestroy: function beforeDestroy() {},
   methods: {
-    updateCompileStep: function updateCompileStep(step) {
-      this.compileStep = step;
+    _translateCompileErrorThai: function _translateCompileErrorThai(errors) {
+      var raw = Array.isArray(errors) ? errors.filter(Boolean).map(function (e) {
+        return typeof e === "string" ? e : e && (e.stderr || e.message || e.error) ? e.stderr || e.message || e.error : String(e);
+      }).join("\n") : typeof errors === "string" ? errors : errors && (errors.stderr || errors.message || errors.error) ? errors.stderr || errors.message || errors.error : String(errors || "");
+      var full = raw.trim();
+      var generic = "\u0E04\u0E2D\u0E21\u0E44\u0E1E\u0E25\u0E4C\u0E44\u0E21\u0E48\u0E1C\u0E48\u0E32\u0E19: \u0E42\u0E04\u0E49\u0E14\u0E1C\u0E34\u0E14\u0E2B\u0E23\u0E37\u0E2D\u0E40\u0E02\u0E35\u0E22\u0E19\u0E42\u0E04\u0E49\u0E14\u0E44\u0E21\u0E48\u0E04\u0E23\u0E1A";
+      var noBoardMsg = "\u0E44\u0E21\u0E48\u0E1E\u0E1A\u0E1A\u0E2D\u0E23\u0E4C\u0E14: \u0E44\u0E21\u0E48\u0E44\u0E14\u0E49\u0E40\u0E2A\u0E35\u0E22\u0E1A\u0E2A\u0E32\u0E22\u0E2D\u0E31\u0E1B\u0E42\u0E2B\u0E25\u0E14";
+      if (!full) return generic;
+      if (/Failed to connect to Espressif device|No serial data received|could not open port|access is denied|permission denied|Cannot find COMPORT|PortNotOpenError|serial\.serialutil/i.test(full)) {
+        return noBoardMsg;
+      }
+      return generic;
+    },
+    getRealComPort: function getRealComPort() {
+      var rawPort = G.board.package["arduino-esp32-actionbar"].comport;
+      if (!rawPort || typeof rawPort !== "string") return "";
+      return rawPort.split(" ")[0];
     },
     run: function run() {
       var _this = this;
+      //find port and mac
+      var SKIP_UPLOAD = {
+        skip: true
+      };
+      var noBoardMsg = "\u0E44\u0E21\u0E48\u0E1E\u0E1A\u0E1A\u0E2D\u0E23\u0E4C\u0E14: \u0E44\u0E21\u0E48\u0E44\u0E14\u0E49\u0E40\u0E2A\u0E35\u0E22\u0E1A\u0E2A\u0E32\u0E22\u0E2D\u0E31\u0E1B\u0E42\u0E2B\u0E25\u0E14";
+      G.$emit("compile-begin"); //<<<<< fire event
+      console.log("---> step 1 <---");
+      this.compileStep = 1;
+      this.failed = false;
+      this.stepResult["1"].result = true;
+      this.stepResult["2"].result = true;
+      this.stepResult["3"].result = true;
+      this.stepResult["1"].msg = "check";
+      this.stepResult["2"].msg = "";
+      this.stepResult["3"].msg = "";
+      this.compileStep = 2;
+      console.log("---> step 2 <---");
+      this.stepResult["2"].msg = "Compile board ... ";
+      //------ just update it prevent unupdated data -------//
+      G.editor.rawCode = G.editor.Blockly.JavaScript.workspaceToCode(G.editor.workspace);
+      var xml = G.editor.Blockly.Xml.domToText(G.editor.Blockly.Xml.workspaceToDom(G.editor.Blockly.mainWorkspace));
+      G.editor.blockCode = xml;
+      //----------------------------------------------------//
+      var rawCode = G.editor.mode >= 3 ? G.editor.sourceCode : G.editor.rawCode;
+      var isSourceCode = G.editor.mode >= 3 ? true : false;
+      boardName = "ff-ff-ff-ff-ff-ff";
+      var compileConfig = {
+        board_mac_addr: "ff:ff:ff:ff:ff:ff",
+        isSourceCode: isSourceCode
+      };
+      var compileCb = function compileCb(status) {
+        // Keep full compile details in console only.
+        console.log("[compile] ".concat(status));
+      };
+      boardCompiler.compile(rawCode, boardName, compileConfig, compileCb).then(function () {
+        G.$emit("compile-success"); //<<<<< fire event
+        _this.stepResult["2"].msg = "Compile done!";
+        _this.compileStep = 3;
+        console.log("---> step 3 <---");
+        comport = _this.getRealComPort();
+        baudrate = G.board.package["arduino-esp32-actionbar"].baudrate;
+        _this.stepResult["3"].msg = "Finding board using ".concat(comport || "-");
+        if (!comport) {
+          _this.stepResult["3"].msg = noBoardMsg;
+          _this.stepResult["3"].result = false;
+          _this.failed = true;
+          return SKIP_UPLOAD;
+        }
+        return boardCompiler.readMac({
+          portName: comport,
+          baudrate: baudrate
+        });
+      }).then(function (boardMac) {
+        if (boardMac === SKIP_UPLOAD) return SKIP_UPLOAD;
+        _this.stepResult["3"].msg += " MAC ".concat(boardMac.mac);
+        mac = boardMac.mac;
+        console.log("[STEP 3] got it boardName = ".concat(boardName, " mac = ").concat(mac));
+        _this.stepResult["3"].msg = "Uploading ... ";
+        G.$emit("upload-begin"); //<<<<< fire event
+        return boardCompiler.flash(comport, baudrate);
+      }).then(function (uploadResult) {
+        if (uploadResult === SKIP_UPLOAD) return;
+        _this.stepResult["3"].msg = "Upload success";
+        _this.compileStep = 4;
+        G.$emit("upload-success"); //<<<<< fire event
+      }).catch(function (err) {
+        console.log("------ process error ------", err);
+        _this.failed = true;
+        engine.util.compiler.parseError(err).then(function (errors) {
+          _this.failed = true;
+          console.error("errors:", errors);
+          G.$emit("compile-error", errors); //<<<<< fire event
+          if (_this.compileStep === 1) {
+            _this.stepResult["1"].msg = noBoardMsg;
+            _this.stepResult["1"].result = false;
+          } else if (_this.compileStep === 2) {
+            _this.stepResult["2"].msg = _this._translateCompileErrorThai(errors);
+            _this.stepResult["2"].result = false;
+          } else if (_this.compileStep === 3) {
+            _this.stepResult["3"].msg = _this._translateCompileErrorThai([errors, err]);
+            _this.stepResult["3"].result = false;
+          }
+        }).catch(function (e) {
+          if (_this.compileStep === 1) {
+            _this.stepResult["1"].msg = noBoardMsg;
+            _this.stepResult["1"].result = false;
+          } else if (_this.compileStep === 2) {
+            _this.stepResult["2"].msg = _this._translateCompileErrorThai([err]);
+            _this.stepResult["2"].result = false;
+          } else if (_this.compileStep === 3) {
+            _this.stepResult["3"].msg = _this._translateCompileErrorThai([err]);
+            _this.stepResult["3"].result = false;
+          }
+          _this.failed = true;
+        });
+      });
+    }
+  },
+  watch: {
+    "compileDialog": function compileDialog(val) {
+      if (val) {
+        //on opening
+        this.compileStep = 1;
+        this.failed = false;
+        this.stepResult["1"].result = true;
+        this.stepResult["2"].result = true;
+        this.stepResult["3"].result = true;
+        this.run();
+      }
+    }
+  }
+});
+// CONCATENATED MODULE: ./src/actionbar/ActionbarBuild.vue?vue&type=script&lang=js
+ /* harmony default export */ var actionbar_ActionbarBuildvue_type_script_lang_js = (ActionbarBuildvue_type_script_lang_js); 
+// CONCATENATED MODULE: ./node_modules/vue-loader/lib/runtime/componentNormalizer.js
+/* globals __VUE_SSR_CONTEXT__ */
 
+// IMPORTANT: Do NOT use ES2015 features in this file (except for modules).
+// This module is a runtime utility for cleaner component module output and will
+// be included in the final webpack user bundle.
+
+function normalizeComponent(
+  scriptExports,
+  render,
+  staticRenderFns,
+  functionalTemplate,
+  injectStyles,
+  scopeId,
+  moduleIdentifier /* server only */,
+  shadowMode /* vue-cli only */
+) {
+  // Vue.extend constructor export interop
+  var options =
+    typeof scriptExports === 'function' ? scriptExports.options : scriptExports
+
+  // render functions
+  if (render) {
+    options.render = render
+    options.staticRenderFns = staticRenderFns
+    options._compiled = true
+  }
+
+  // functional template
+  if (functionalTemplate) {
+    options.functional = true
+  }
+
+  // scopedId
+  if (scopeId) {
+    options._scopeId = 'data-v-' + scopeId
+  }
+
+  var hook
+  if (moduleIdentifier) {
+    // server build
+    hook = function (context) {
+      // 2.3 injection
+      context =
+        context || // cached call
+        (this.$vnode && this.$vnode.ssrContext) || // stateful
+        (this.parent && this.parent.$vnode && this.parent.$vnode.ssrContext) // functional
+      // 2.2 with runInNewContext: true
+      if (!context && typeof __VUE_SSR_CONTEXT__ !== 'undefined') {
+        context = __VUE_SSR_CONTEXT__
+      }
+      // inject component styles
+      if (injectStyles) {
+        injectStyles.call(this, context)
+      }
+      // register component module identifier for async chunk inferrence
+      if (context && context._registeredComponents) {
+        context._registeredComponents.add(moduleIdentifier)
+      }
+    }
+    // used by ssr in case component is cached and beforeCreate
+    // never gets called
+    options._ssrRegister = hook
+  } else if (injectStyles) {
+    hook = shadowMode
+      ? function () {
+          injectStyles.call(
+            this,
+            (options.functional ? this.parent : this).$root.$options.shadowRoot
+          )
+        }
+      : injectStyles
+  }
+
+  if (hook) {
+    if (options.functional) {
+      // for template-only hot-reload because in that case the render fn doesn't
+      // go through the normalizer
+      options._injectStyles = hook
+      // register for functional component in vue file
+      var originalRender = options.render
+      options.render = function renderWithStyleInjection(h, context) {
+        hook.call(context)
+        return originalRender(h, context)
+      }
+    } else {
+      // inject component registration as beforeCreate hook
+      var existing = options.beforeCreate
+      options.beforeCreate = existing ? [].concat(existing, hook) : [hook]
+    }
+  }
+
+  return {
+    exports: scriptExports,
+    options: options
+  }
+}
+
+// CONCATENATED MODULE: ./src/actionbar/ActionbarBuild.vue
+
+
+
+
+
+/* normalize component */
+
+var component = normalizeComponent(
+  actionbar_ActionbarBuildvue_type_script_lang_js,
+  ActionbarBuildvue_type_template_id_cf1f01d2_render,
+  staticRenderFns,
+  false,
+  null,
+  null,
+  null
+  
+)
+
+/* harmony default export */ var ActionbarBuild = (component.exports);
+// CONCATENATED MODULE: ./node_modules/cache-loader/dist/cjs.js?{"cacheDirectory":"node_modules/.cache/vue-loader","cacheIdentifier":"0eb0d748-vue-loader-template"}!./node_modules/vuetify-loader/lib/loader.js??ref--4!./node_modules/cache-loader/dist/cjs.js??ref--12-0!./node_modules/babel-loader/lib!./node_modules/vue-loader/lib/loaders/templateLoader.js??ref--7!./node_modules/cache-loader/dist/cjs.js??ref--0-0!./node_modules/vue-loader/lib??vue-loader-options!./src/actionbar/ActionbarJustCompile.vue?vue&type=template&id=34ea41d8
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+var ActionbarJustCompilevue_type_template_id_34ea41d8_render = function render() {
+  var _vm = this,
+    _c = _vm._self._c;
+  return _c('div', [_c(VTooltip, {
+    attrs: {
+      "bottom": ""
+    }
+  }, [_c(VBtn, {
+    attrs: {
+      "slot": "activator",
+      "color": "primary darken-2",
+      "icon": ""
+    },
+    on: {
+      "click": function click($event) {
+        _vm.compileDialog = true;
+      }
+    },
+    slot: "activator"
+  }, [_c(VIcon_VIcon, {
+    attrs: {
+      "dark": ""
+    }
+  }, [_vm._v("fa-check")])], 1), _c('span', [_vm._v("Just Compile")])], 1), _c(VDialog, {
+    attrs: {
+      "persistent": "",
+      "max-width": "450px"
+    },
+    model: {
+      value: _vm.compileDialog,
+      callback: function callback($$v) {
+        _vm.compileDialog = $$v;
+      },
+      expression: "compileDialog"
+    }
+  }, [_c(VCard, [_c(VCardTitle, [_c('span', {
+    staticClass: "headline"
+  }, [_vm._v("Compile Program")])]), _c(VCardText, [_c(VContainer, [_c(VLayout, {
+    attrs: {
+      "align-center": "",
+      "column": ""
+    }
+  }, [_c(VFlex, {
+    attrs: {
+      "xs12": ""
+    }
+  }, [_vm.compileStep <= 2 && !_vm.failed ? _c(VProgressCircular, {
+    attrs: {
+      "size": 80,
+      "width": 8,
+      "color": "primary",
+      "indeterminate": ""
+    }
+  }) : _vm._e(), _c(VFadeTransition, {
+    attrs: {
+      "hide-on-leave": true
+    }
+  }, [_vm.compileStep > 2 ? _c(VIcon_VIcon, {
+    attrs: {
+      "color": "green",
+      "size": "110"
+    }
+  }, [_vm._v("\n                  check_circle_outline\n                ")]) : _vm._e()], 1)], 1)], 1)], 1), _c(VFlex, {
+    attrs: {
+      "xs12": ""
+    }
+  }, [_c(VStepper, {
+    staticClass: "elevation-0 pb-0",
+    attrs: {
+      "vertical": ""
+    },
+    model: {
+      value: _vm.compileStep,
+      callback: function callback($$v) {
+        _vm.compileStep = $$v;
+      },
+      expression: "compileStep"
+    }
+  }, [_c(VStepperStep, {
+    attrs: {
+      "step": "1",
+      "complete": _vm.compileStep > 1,
+      "rules": [function () {
+        return _vm.stepResult['1'].result;
+      }]
+    }
+  }, [_vm._v("\n              Finding board\n              "), _vm.compileStep > 1 ? _c('small', [_vm._v(_vm._s(_vm.stepResult["1"].msg))]) : _vm._e()]), _vm.compileStep >= 1 ? _c(VStepperContent, {
+    attrs: {
+      "step": "1"
+    }
+  }, [_vm._v("\n              " + _vm._s(_vm.stepResult["1"].msg) + "\n            ")]) : _vm._e(), _c(VStepperStep, {
+    attrs: {
+      "step": "2",
+      "complete": _vm.compileStep >= 2,
+      "rules": [function () {
+        return _vm.stepResult['2'].result;
+      }]
+    }
+  }, [_vm._v("\n              Compile the code\n              "), _vm.compileStep > 2 ? _c('small', [_vm._v(_vm._s(_vm.stepResult["2"].msg))]) : _vm._e()]), _vm.compileStep >= 2 ? _c(VStepperContent, {
+    attrs: {
+      "step": "2"
+    }
+  }, [_vm._v("\n              " + _vm._s(_vm.stepResult["2"].msg) + "\n            ")]) : _vm._e()], 1)], 1)], 1), _c(VCardActions, [_c(VSpacer), _c(VBtn, {
+    attrs: {
+      "color": "blue darken-1",
+      "flat": "",
+      "disabled": _vm.compileStep <= 2 && _vm.failed === false
+    },
+    on: {
+      "click": _vm.run
+    }
+  }, [_vm._v("Recompile\n        ")]), _c(VBtn, {
+    attrs: {
+      "color": "blue darken-1",
+      "flat": "",
+      "disabled": _vm.compileStep <= 2 && _vm.failed === false
+    },
+    on: {
+      "click": function click($event) {
+        _vm.compileDialog = false;
+      }
+    }
+  }, [_vm._v("Close\n        ")])], 1)], 1)], 1)], 1);
+};
+var ActionbarJustCompilevue_type_template_id_34ea41d8_staticRenderFns = [];
+
+// CONCATENATED MODULE: ./src/actionbar/ActionbarJustCompile.vue?vue&type=template&id=34ea41d8
+
+// EXTERNAL MODULE: ./node_modules/core-js/modules/es6.regexp.replace.js
+var es6_regexp_replace = __webpack_require__("a481");
+
+// EXTERNAL MODULE: ./node_modules/core-js/modules/es6.promise.js
+var es6_promise = __webpack_require__("551c");
+
+// CONCATENATED MODULE: ./node_modules/cache-loader/dist/cjs.js??ref--12-0!./node_modules/thread-loader/dist/cjs.js!./node_modules/babel-loader/lib!./node_modules/cache-loader/dist/cjs.js??ref--0-0!./node_modules/vue-loader/lib??vue-loader-options!./src/actionbar/ActionbarJustCompile.vue?vue&type=script&lang=js
+
+
+
+var ActionbarJustCompilevue_type_script_lang_js_engine = Vue.prototype.$engine;
+var ActionbarJustCompilevue_type_script_lang_js_G = Vue.prototype.$global;
+var ActionbarJustCompilevue_type_script_lang_js_path = "".concat(ActionbarJustCompilevue_type_script_lang_js_G.board.board_info.dir, "/compiler.js");
+var ActionbarJustCompilevue_type_script_lang_js_boardCompiler = ActionbarJustCompilevue_type_script_lang_js_engine.util.requireFunc(ActionbarJustCompilevue_type_script_lang_js_path);
+var ActionbarJustCompilevue_type_script_lang_js_mac = "";
+var ActionbarJustCompilevue_type_script_lang_js_boardName = "";
+/* harmony default export */ var ActionbarJustCompilevue_type_script_lang_js = ({
+  data: function data() {
+    return {
+      compileStep: 1,
+      compileDialog: false,
+      failed: false,
+      stepResult: {
+        1: {
+          result: true,
+          msg: ""
+        },
+        2: {
+          result: true,
+          msg: ""
+        },
+        3: {
+          result: true,
+          msg: ""
+        }
+      }
+    };
+  },
+  mounted: function mounted() {},
+  beforeDestroy: function beforeDestroy() {},
+  methods: {
+    updateCompileStep: function updateCompileStep(step) {
+      this.compileStep = step;
+    },
+    _translateCompileErrorThai: function _translateCompileErrorThai(errors) {
+      var raw = Array.isArray(errors) ? errors.filter(Boolean).map(function (e) {
+        return typeof e === "string" ? e : e && (e.stderr || e.message || e.error) ? e.stderr || e.message || e.error : String(e);
+      }).join("\n") : typeof errors === "string" ? errors : errors && (errors.stderr || errors.message || errors.error) ? errors.stderr || errors.message || errors.error : String(errors || "");
+      var full = raw.trim();
+      var generic = "\u0E04\u0E2D\u0E21\u0E44\u0E1E\u0E25\u0E4C\u0E44\u0E21\u0E48\u0E1C\u0E48\u0E32\u0E19: \u0E42\u0E04\u0E49\u0E14\u0E1C\u0E34\u0E14\u0E2B\u0E23\u0E37\u0E2D\u0E40\u0E02\u0E35\u0E22\u0E19\u0E42\u0E04\u0E49\u0E14\u0E44\u0E21\u0E48\u0E04\u0E23\u0E1A";
+      if (!full) return generic;
+      // Just compile should always report compile-oriented feedback.
+      return generic;
+    },
+    getRealComPort: function getRealComPort() {
+      var rawPort = ActionbarJustCompilevue_type_script_lang_js_G.board.package["arduino-esp32-actionbar"].comport;
+      if (!rawPort || typeof rawPort !== "string") return "";
+      return rawPort.split(" ")[0];
+    },
+    run: function run() {
+      var _this = this;
       //find port and mac
       ActionbarJustCompilevue_type_script_lang_js_G.$emit("compile-begin"); //<<<<< fire event
-
       this.updateCompileStep(1);
       this.stepResult["1"].result = true;
       this.stepResult["2"].result = true;
       this.stepResult["3"].result = true;
       this.failed = false;
       console.log("---> step 1 <---");
-      this.stepResult["1"].msg = "Compiling..";
+      this.stepResult["1"].msg = "Finding board ...";
+      var realComPort = this.getRealComPort();
       var p = new Promise(function (resolve, reject) {
         resolve({
           mac: "ff:ff:ff:ff:ff:ff"
@@ -6718,33 +7189,30 @@ var ActionbarJustCompilevue_type_script_lang_js_boardName = "";
       p.then(function (boardMac) {
         ActionbarJustCompilevue_type_script_lang_js_mac = boardMac.mac;
         ActionbarJustCompilevue_type_script_lang_js_boardName = ActionbarJustCompilevue_type_script_lang_js_mac.replace(/:/g, "-");
-
+        _this.stepResult["1"].msg = realComPort ? "Found ".concat(realComPort) : "check";
         _this.updateCompileStep(2);
-
         console.log("---> step 2 <---");
-        _this.stepResult["2"].msg = "Compile board ... "; //------ just update it prevent unupdated data -------//
-
+        _this.stepResult["2"].msg = "Compile board ... ";
+        //------ just update it prevent unupdated data -------//
         ActionbarJustCompilevue_type_script_lang_js_G.editor.rawCode = ActionbarJustCompilevue_type_script_lang_js_G.editor.Blockly.JavaScript.workspaceToCode(ActionbarJustCompilevue_type_script_lang_js_G.editor.workspace);
         var xml = ActionbarJustCompilevue_type_script_lang_js_G.editor.Blockly.Xml.domToText(ActionbarJustCompilevue_type_script_lang_js_G.editor.Blockly.Xml.workspaceToDom(ActionbarJustCompilevue_type_script_lang_js_G.editor.Blockly.mainWorkspace));
-        ActionbarJustCompilevue_type_script_lang_js_G.editor.blockCode = xml; //----------------------------------------------------//
-
+        ActionbarJustCompilevue_type_script_lang_js_G.editor.blockCode = xml;
+        //----------------------------------------------------//
         var rawCode = ActionbarJustCompilevue_type_script_lang_js_G.editor.mode >= 3 ? ActionbarJustCompilevue_type_script_lang_js_G.editor.sourceCode : ActionbarJustCompilevue_type_script_lang_js_G.editor.rawCode;
         var isSourceCode = ActionbarJustCompilevue_type_script_lang_js_G.editor.mode >= 3;
         var config = {
           board_mac_addr: ActionbarJustCompilevue_type_script_lang_js_mac,
-          isSourceCode: isSourceCode
-        }; //console.log(`calling boardCompiler.. from ActionbarJustCompile.`);
-
+          isSourceCode: isSourceCode,
+          comport: realComPort
+        };
+        //console.log(`calling boardCompiler.. from ActionbarJustCompile.`);
         return ActionbarJustCompilevue_type_script_lang_js_boardCompiler.compile(rawCode, ActionbarJustCompilevue_type_script_lang_js_boardName, config, function (status) {
           _this.updateCompileStep(2);
-
-          if (!_this.failed) {
-            _this.stepResult["2"].msg = status;
-          }
+          // Keep full compile details in console only.
+          console.log("[compile] ".concat(status));
         });
       }).then(function () {
         _this.updateCompileStep(3);
-
         _this.stepResult["2"].msg = "Compile done!";
         console.log("---> step 3 <---");
         ActionbarJustCompilevue_type_script_lang_js_G.$emit("compile-success"); //<<<<< fire event
@@ -6753,21 +7221,31 @@ var ActionbarJustCompilevue_type_script_lang_js_boardName = "";
         ActionbarJustCompilevue_type_script_lang_js_engine.util.compiler.parseError(err).then(function (errors) {
           console.error("errors:", errors);
           ActionbarJustCompilevue_type_script_lang_js_G.$emit("compile-error", errors); //<<<<< fire event
-
           _this.failed = true;
-
           if (_this.compileStep == 1) {
-            _this.stepResult["1"].msg = "";
-            _this.stepResult["1"].result = false;
+            _this.updateCompileStep(2);
+            _this.stepResult["2"].msg = _this._translateCompileErrorThai(errors);
+            _this.stepResult["2"].result = false;
           } else if (_this.compileStep == 2) {
-            _this.stepResult["2"].msg = "".concat(errors.join("\n"));
+            _this.stepResult["2"].msg = _this._translateCompileErrorThai(errors);
             _this.stepResult["2"].result = false;
           } else if (_this.compileStep == 3) {
-            _this.stepResult["3"].msg = "Cannot upload program : " + err;
+            _this.stepResult["3"].msg = _this._translateCompileErrorThai([errors, err]);
             _this.stepResult["3"].result = false;
           }
         }).catch(function (errors) {
           console.log("errors", errors, err);
+          if (_this.compileStep == 1) {
+            _this.updateCompileStep(2);
+            _this.stepResult["2"].msg = _this._translateCompileErrorThai([err]);
+            _this.stepResult["2"].result = false;
+          } else if (_this.compileStep == 2) {
+            _this.stepResult["2"].msg = _this._translateCompileErrorThai([err]);
+            _this.stepResult["2"].result = false;
+          } else if (_this.compileStep == 3) {
+            _this.stepResult["3"].msg = _this._translateCompileErrorThai([err]);
+            _this.stepResult["3"].result = false;
+          }
           _this.failed = true;
         });
         _this.failed = true;
@@ -6775,7 +7253,7 @@ var ActionbarJustCompilevue_type_script_lang_js_boardName = "";
     }
   },
   watch: {
-    "compileDialog": function compileDialog(val) {
+    compileDialog: function compileDialog(val) {
       if (val) {
         //on opening
         this.run();
@@ -6783,8 +7261,8 @@ var ActionbarJustCompilevue_type_script_lang_js_boardName = "";
     }
   }
 });
-// CONCATENATED MODULE: ./src/actionbar/ActionbarJustCompile.vue?vue&type=script&lang=js&
- /* harmony default export */ var actionbar_ActionbarJustCompilevue_type_script_lang_js_ = (ActionbarJustCompilevue_type_script_lang_js_); 
+// CONCATENATED MODULE: ./src/actionbar/ActionbarJustCompile.vue?vue&type=script&lang=js
+ /* harmony default export */ var actionbar_ActionbarJustCompilevue_type_script_lang_js = (ActionbarJustCompilevue_type_script_lang_js); 
 // CONCATENATED MODULE: ./src/actionbar/ActionbarJustCompile.vue
 
 
@@ -6794,9 +7272,9 @@ var ActionbarJustCompilevue_type_script_lang_js_boardName = "";
 /* normalize component */
 
 var ActionbarJustCompile_component = normalizeComponent(
-  actionbar_ActionbarJustCompilevue_type_script_lang_js_,
-  ActionbarJustCompilevue_type_template_id_04aa2427_render,
-  ActionbarJustCompilevue_type_template_id_04aa2427_staticRenderFns,
+  actionbar_ActionbarJustCompilevue_type_script_lang_js,
+  ActionbarJustCompilevue_type_template_id_34ea41d8_render,
+  ActionbarJustCompilevue_type_template_id_34ea41d8_staticRenderFns,
   false,
   null,
   null,
@@ -6805,156 +7283,6 @@ var ActionbarJustCompile_component = normalizeComponent(
 )
 
 /* harmony default export */ var ActionbarJustCompile = (ActionbarJustCompile_component.exports);
-
-/* vuetify-loader */
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-installComponents_default()(ActionbarJustCompile_component, {VBtn: VBtn,VCard: VCard,VCardActions: VCardActions,VCardText: VCardText,VCardTitle: VCardTitle,VContainer: VContainer,VDialog: VDialog,VFadeTransition: VFadeTransition,VFlex: VFlex,VIcon: VIcon_VIcon,VLayout: VLayout,VProgressCircular: VProgressCircular,VSpacer: VSpacer,VStepper: VStepper,VStepperContent: VStepperContent,VStepperStep: VStepperStep,VTooltip: VTooltip})
-
-// CONCATENATED MODULE: ./node_modules/cache-loader/dist/cjs.js?{"cacheDirectory":"node_modules/.cache/vue-loader","cacheIdentifier":"7ba726f8-vue-loader-template"}!./node_modules/vue-loader/lib/loaders/templateLoader.js??vue-loader-options!./node_modules/vuetify-loader/lib/loader.js??ref--18-0!./node_modules/cache-loader/dist/cjs.js??ref--0-0!./node_modules/vue-loader/lib??vue-loader-options!./src/actionbar/ActionbarSetting.vue?vue&type=template&id=90b11412&
-var ActionbarSettingvue_type_template_id_90b11412_render = function () {var _vm=this;var _h=_vm.$createElement;var _c=_vm._self._c||_h;return _c('div',[_c('v-tooltip',{attrs:{"bottom":""}},[_c('v-btn',{attrs:{"slot":"activator","color":"primary darken-2","icon":""},on:{"click":function($event){_vm.settingDialog = true}},slot:"activator"},[_c('v-icon',{attrs:{"dark":""}},[_vm._v("fa-cogs")])],1),_c('span',[_vm._v("Setup board")])],1),_c('v-dialog',{attrs:{"max-width":"500px"},model:{value:(_vm.settingDialog),callback:function ($$v) {_vm.settingDialog=$$v},expression:"settingDialog"}},[_c('v-card',[_c('v-card-title',[_c('span',{staticClass:"headline"},[_vm._v("Setup board")])]),_c('v-divider'),_c('v-card-text',[_c('v-container',{attrs:{"grid-list-md":""}},[_c('v-layout',{attrs:{"wrap":""}},[_c('v-flex',{attrs:{"xs12":""}},[_c('v-subheader',{staticClass:"pa-0 mb-2"},[_vm._v("Board setting")]),_c('div',{staticClass:"d-flex"},[_c('v-combobox',{staticClass:"mr-3",attrs:{"items":_vm.comports,"label":"Select COM port"},model:{value:(_vm.currentPort),callback:function ($$v) {_vm.currentPort=$$v},expression:"currentPort"}}),_c('v-combobox',{attrs:{"items":_vm.baudrates,"label":"Serial upload baudrate"},model:{value:(_vm.baudrate),callback:function ($$v) {_vm.baudrate=$$v},expression:"baudrate"}})],1)],1)],1)],1)],1),_c('v-card-actions',[_c('v-spacer'),_c('v-btn',{attrs:{"color":"blue darken-1","flat":""},nativeOn:{"click":function($event){_vm.settingDialog = false}}},[_vm._v("Close")])],1)],1)],1)],1)}
-var ActionbarSettingvue_type_template_id_90b11412_staticRenderFns = []
-
-
-// CONCATENATED MODULE: ./src/actionbar/ActionbarSetting.vue?vue&type=template&id=90b11412&
-
-// EXTERNAL MODULE: ./node_modules/core-js/modules/es7.array.includes.js
-var es7_array_includes = __webpack_require__("6762");
-
-// CONCATENATED MODULE: ./node_modules/cache-loader/dist/cjs.js??ref--12-0!./node_modules/thread-loader/dist/cjs.js!./node_modules/babel-loader/lib!./node_modules/vuetify-loader/lib/loader.js??ref--18-0!./node_modules/cache-loader/dist/cjs.js??ref--0-0!./node_modules/vue-loader/lib??vue-loader-options!./src/actionbar/ActionbarSetting.vue?vue&type=script&lang=js&
-
-//
-//
-//
-//
-//
-//
-//
-//
-//
-//
-//
-//
-//
-//
-//
-//
-//
-//
-//
-//
-//
-//
-//
-//
-//
-//
-//
-//
-//
-//
-//
-//
-//
-//
-//
-//
-//
-//
-//
-//
-//
-//
-//
-//
-//
-//
-var ActionbarSettingvue_type_script_lang_js_engine = Vue.prototype.$engine;
-var ActionbarSettingvue_type_script_lang_js_G = Vue.prototype.$global;
-var SerialPort = ActionbarSettingvue_type_script_lang_js_engine.util.requireFunc("serialport");
-/* harmony default export */ var ActionbarSettingvue_type_script_lang_js_ = ({
-  data: function data() {
-    return {
-      comports: [],
-      isFirstLoad: true,
-      currentPort: this.$global.board.package["arduino-esp32-actionbar"].comport,
-      baudrates: [921600],
-      baudrate: this.$global.board.package["arduino-esp32-actionbar"].baudrate,
-      showPassword: false,
-      settingDialog: false
-    };
-  },
-  mounted: function mounted() {
-    this.listPort();
-  },
-  methods: {
-    listPort: function listPort() {
-      var _this = this;
-
-      SerialPort.list().then(function (ports) {
-        if (ports.length > 0) {
-          var excludePorts = ["/dev/tty.Bluetooth-Incoming-Port"];
-          _this.comports = ports.map(function (obj) {
-            return obj.comName;
-          });
-          _this.comports = _this.comports.filter(function (port) {
-            return !excludePorts.includes(port);
-          });
-          /*comName : "COM5"
-          locationId : undefined
-          manufacturer : "FTDI"
-          pnpId : "FTDIBUS\VID_0403+PID_6015+DM01USZ0A\0000"
-          productId : "6015"
-          serialNumber : "DM01USZ0"
-          vendorId :"0403"*/
-          //this.comport = this.comports[0];
-
-          if (_this.isFirstLoad) {
-            _this.currentPort = _this.comports[0];
-          }
-        }
-      }).catch(function (err) {
-        console.log("Error on list port");
-      });
-    }
-  },
-  watch: {
-    settingDialog: function settingDialog(port) {
-      if (port) {
-        //on opening
-        this.listPort();
-        this.isFirstLoad = false;
-      }
-    },
-    currentPort: function currentPort(port) {
-      console.log("currentrt changed. HONEYLemon Board to ".concat(port)); //this.$global.board.package["arduino-esp32-actionbar"].comport = this.comports[0];
-
-      this.$global.board.package["arduino-esp32-actionbar"].comport = port;
-    },
-    baudrate: function baudrate(rate) {
-      console.log("current rate changed. to ".concat(rate));
-      this.$global.board.package["arduino-esp32-actionbar"].baudrate = rate;
-    }
-  }
-});
-// CONCATENATED MODULE: ./src/actionbar/ActionbarSetting.vue?vue&type=script&lang=js&
- /* harmony default export */ var actionbar_ActionbarSettingvue_type_script_lang_js_ = (ActionbarSettingvue_type_script_lang_js_); 
 // EXTERNAL MODULE: ./node_modules/vuetify/src/stylus/components/_autocompletes.styl
 var _autocompletes = __webpack_require__("b3df");
 
@@ -9314,7 +9642,7 @@ var mask_maskText = function maskText(text, masked, dontFillMaskBlanks) {
     return newText;
 };
 var mask_unmaskText = function unmaskText(text) {
-    return text ? String(text).replace(new RegExp(defaultDelimiters, 'g'), '') : text;
+    return text ? String(text).replace(new RegExp(defaultDelimiters.source, 'g'), '') : text;
 };
 //# sourceMappingURL=mask.js.map
 // CONCATENATED MODULE: ./node_modules/vuetify/lib/mixins/maskable.js
@@ -9680,15 +10008,22 @@ var dirtyTypes = ['color', 'file', 'time', 'date', 'datetime-local', 'week', 'mo
         },
 
         /** @public */
-        blur: function blur() {
-            this.$refs.input ? this.$refs.input.blur() : this.onBlur();
+        blur: function blur(e) {
+            var _this2 = this;
+
+            // https://github.com/vuetifyjs/vuetify/issues/5913
+            // Safari tab order gets broken if called synchronous
+            window.requestAnimationFrame(function () {
+                _this2.$refs.input && _this2.$refs.input.blur();
+            });
+            this.onBlur(e);
         },
         clearableCallback: function clearableCallback() {
-            var _this2 = this;
+            var _this3 = this;
 
             this.internalValue = null;
             this.$nextTick(function () {
-                return _this2.$refs.input.focus();
+                return _this3.$refs.input.focus();
             });
         },
         genAppendSlot: function genAppendSlot() {
@@ -9815,7 +10150,7 @@ var dirtyTypes = ['color', 'file', 'time', 'date', 'datetime-local', 'week', 'mo
             // to allow external change
             // to persist
             this.internalChange = false;
-            this.$emit('blur', e);
+            e && this.$emit('blur', e);
         },
         onClick: function onClick() {
             if (this.isFocused || this.disabled) return;
@@ -10109,11 +10444,9 @@ var defaultMenuProps = {
     methods: {
         /** @public */
         blur: function blur(e) {
+            VTextField.options.methods.blur.call(this, e);
             this.isMenuActive = false;
-            this.isFocused = false;
-            this.$refs.input && this.$refs.input.blur();
             this.selectedIndex = -1;
-            this.onBlur(e);
         },
 
         /** @public */
@@ -10342,9 +10675,6 @@ var defaultMenuProps = {
         getValue: function getValue(item) {
             return getPropertyFromItem(item, this.itemValue, this.getText(item));
         },
-        onBlur: function onBlur(e) {
-            this.$emit('blur', e);
-        },
         onChipInput: function onChipInput(item) {
             if (this.multiple) this.selectItem(item);else this.setValue(null);
             // If all items have been deleted,
@@ -10386,7 +10716,8 @@ var defaultMenuProps = {
             this.keyboardLookupPrefix += e.key.toLowerCase();
             this.keyboardLookupLastTime = now;
             var index = this.allItems.findIndex(function (item) {
-                return _this7.getText(item).toLowerCase().startsWith(_this7.keyboardLookupPrefix);
+                var text = (_this7.getText(item) || '').toString();
+                return text.toLowerCase().startsWith(_this7.keyboardLookupPrefix);
             });
             var item = this.allItems[index];
             if (index !== -1) {
@@ -11025,6 +11356,227 @@ var VAutocomplete_defaultMenuProps = VAutocomplete_extends({}, defaultMenuProps,
     }
 });
 //# sourceMappingURL=VCombobox.js.map
+// CONCATENATED MODULE: ./node_modules/cache-loader/dist/cjs.js?{"cacheDirectory":"node_modules/.cache/vue-loader","cacheIdentifier":"0eb0d748-vue-loader-template"}!./node_modules/vuetify-loader/lib/loader.js??ref--4!./node_modules/cache-loader/dist/cjs.js??ref--12-0!./node_modules/babel-loader/lib!./node_modules/vue-loader/lib/loaders/templateLoader.js??ref--7!./node_modules/cache-loader/dist/cjs.js??ref--0-0!./node_modules/vue-loader/lib??vue-loader-options!./src/actionbar/ActionbarSetting.vue?vue&type=template&id=ba8b5eae
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+var ActionbarSettingvue_type_template_id_ba8b5eae_render = function render() {
+  var _vm = this,
+    _c = _vm._self._c;
+  return _c('div', [_c(VTooltip, {
+    attrs: {
+      "bottom": ""
+    }
+  }, [_c(VBtn, {
+    attrs: {
+      "slot": "activator",
+      "color": "primary darken-2",
+      "icon": ""
+    },
+    on: {
+      "click": function click($event) {
+        _vm.settingDialog = true;
+      }
+    },
+    slot: "activator"
+  }, [_c(VIcon_VIcon, {
+    attrs: {
+      "dark": ""
+    }
+  }, [_vm._v("fa-cogs")])], 1), _c('span', [_vm._v("Setup board")])], 1), _c(VDialog, {
+    attrs: {
+      "max-width": "500px"
+    },
+    model: {
+      value: _vm.settingDialog,
+      callback: function callback($$v) {
+        _vm.settingDialog = $$v;
+      },
+      expression: "settingDialog"
+    }
+  }, [_c(VCard, [_c(VCardTitle, [_c('span', {
+    staticClass: "headline"
+  }, [_vm._v("Setup board")])]), _c(VDivider), _c(VCardText, [_c(VContainer, {
+    attrs: {
+      "grid-list-md": ""
+    }
+  }, [_c(VLayout, {
+    attrs: {
+      "wrap": ""
+    }
+  }, [_c(VFlex, {
+    attrs: {
+      "xs12": ""
+    }
+  }, [_c(VSubheader, {
+    staticClass: "pa-0 mb-2"
+  }, [_vm._v("Board setting")]), _c('div', {
+    staticClass: "d-flex"
+  }, [_c(VCombobox, {
+    staticClass: "mr-3",
+    attrs: {
+      "items": _vm.comports,
+      "item-text": "text",
+      "item-value": "value",
+      "label": "Select COM port"
+    },
+    model: {
+      value: _vm.currentPort,
+      callback: function callback($$v) {
+        _vm.currentPort = $$v;
+      },
+      expression: "currentPort"
+    }
+  }), _c(VCombobox, {
+    attrs: {
+      "items": _vm.baudrates,
+      "label": "Serial upload baudrate"
+    },
+    model: {
+      value: _vm.baudrate,
+      callback: function callback($$v) {
+        _vm.baudrate = $$v;
+      },
+      expression: "baudrate"
+    }
+  })], 1)], 1)], 1)], 1)], 1), _c(VCardActions, [_c(VSpacer), _c(VBtn, {
+    attrs: {
+      "color": "blue darken-1",
+      "flat": ""
+    },
+    nativeOn: {
+      "click": function click($event) {
+        _vm.settingDialog = false;
+      }
+    }
+  }, [_vm._v("Close")])], 1)], 1)], 1)], 1);
+};
+var ActionbarSettingvue_type_template_id_ba8b5eae_staticRenderFns = [];
+
+// CONCATENATED MODULE: ./src/actionbar/ActionbarSetting.vue?vue&type=template&id=ba8b5eae
+
+// CONCATENATED MODULE: ./node_modules/@babel/runtime/helpers/esm/typeof.js
+function typeof_typeof(o) {
+  "@babel/helpers - typeof";
+
+  return typeof_typeof = "function" == typeof Symbol && "symbol" == typeof Symbol.iterator ? function (o) {
+    return typeof o;
+  } : function (o) {
+    return o && "function" == typeof Symbol && o.constructor === Symbol && o !== Symbol.prototype ? "symbol" : typeof o;
+  }, typeof_typeof(o);
+}
+
+// EXTERNAL MODULE: ./node_modules/core-js/modules/es6.array.find.js
+var es6_array_find = __webpack_require__("7514");
+
+// EXTERNAL MODULE: ./node_modules/core-js/modules/es6.string.includes.js
+var es6_string_includes = __webpack_require__("2fdb");
+
+// EXTERNAL MODULE: ./node_modules/core-js/modules/es7.array.includes.js
+var es7_array_includes = __webpack_require__("6762");
+
+// CONCATENATED MODULE: ./node_modules/cache-loader/dist/cjs.js??ref--12-0!./node_modules/thread-loader/dist/cjs.js!./node_modules/babel-loader/lib!./node_modules/cache-loader/dist/cjs.js??ref--0-0!./node_modules/vue-loader/lib??vue-loader-options!./src/actionbar/ActionbarSetting.vue?vue&type=script&lang=js
+
+
+
+
+
+var ActionbarSettingvue_type_script_lang_js_engine = Vue.prototype.$engine;
+var ActionbarSettingvue_type_script_lang_js_G = Vue.prototype.$global;
+var SerialPort = ActionbarSettingvue_type_script_lang_js_engine.util.requireFunc("serialport");
+/* harmony default export */ var ActionbarSettingvue_type_script_lang_js = ({
+  data: function data() {
+    return {
+      comports: [],
+      isFirstLoad: true,
+      currentPort: null,
+      baudrates: [57600, 115200, 256000, 230400, 512000, 921600],
+      baudrate: 921600,
+      showPassword: false,
+      settingDialog: false
+    };
+  },
+  mounted: function mounted() {
+    this.listPort();
+    this.$global.$on("board-change", this.listPort);
+  },
+  methods: {
+    listPort: function listPort() {
+      var _this = this;
+      SerialPort.list().then(function (ports) {
+        if (ports.length > 0) {
+          var excludePorts = ["/dev/tty.Bluetooth-Incoming-Port"];
+          _this.comports = ports.filter(function (p) {
+            return !excludePorts.includes(p.comName);
+          }).map(function (port) {
+            var label = port.comName;
+            var description = "".concat(port.pnpId || "", " ").concat(port.manufacturer || "", " ").concat(port.friendlyName || "").toUpperCase();
+            var isCH340 = description.includes("CH340") || description.includes("USB-SERIAL") || description.includes("WCH") || description.includes("VID_1A86") || description.includes("CH9102") || description.includes("USB SERIAL") || description.includes("USB SERIAL DEVICE") || description.includes("VID_2E8A");
+            if (isCH340) label += " (ROBOT)";
+            return {
+              value: port.comName,
+              text: label
+            };
+          });
+          // ✅ เพิ่ม COM1 เข้าไปถ้ายังไม่มี
+          if (!_this.comports.some(function (p) {
+            return p.value === "COM1";
+          })) {
+            _this.comports.unshift({
+              value: "COM1",
+              text: "COM1"
+            });
+          }
+          var preferredPortObj = _this.comports.find(function (p) {
+            return p.text.includes("ROBOT");
+          }) || _this.comports[0];
+          _this.currentPort = preferredPortObj;
+          _this.baudrate = 921600;
+          var realPort = preferredPortObj && preferredPortObj.value || preferredPortObj;
+          _this.$global.board.package["arduino-esp32-actionbar"].comport = realPort;
+          _this.$global.board.package["arduino-esp32-actionbar"].baudrate = 921600;
+        } else {
+          _this.comports = [];
+          _this.currentPort = null;
+        }
+      }).catch(function (err) {
+        console.log("Error on list port:", err);
+      });
+    }
+  },
+  watch: {
+    settingDialog: function settingDialog(val) {
+      if (val) {
+        this.listPort();
+        this.isFirstLoad = false;
+      }
+    },
+    currentPort: function currentPort(val) {
+      console.log("currentPort changed:", val);
+      var realPort = val && typeof_typeof(val) === "object" ? val.value : typeof val === "string" ? val.split(" ")[0] : null;
+      this.$global.board.package["arduino-esp32-actionbar"].comport = realPort;
+    },
+    baudrate: function baudrate(val) {
+      console.log("Baudrate changed to: ".concat(val));
+      this.$global.board.package["arduino-esp32-actionbar"].baudrate = val;
+    }
+  }
+});
+// CONCATENATED MODULE: ./src/actionbar/ActionbarSetting.vue?vue&type=script&lang=js
+ /* harmony default export */ var actionbar_ActionbarSettingvue_type_script_lang_js = (ActionbarSettingvue_type_script_lang_js); 
 // CONCATENATED MODULE: ./src/actionbar/ActionbarSetting.vue
 
 
@@ -11034,9 +11586,9 @@ var VAutocomplete_defaultMenuProps = VAutocomplete_extends({}, defaultMenuProps,
 /* normalize component */
 
 var ActionbarSetting_component = normalizeComponent(
-  actionbar_ActionbarSettingvue_type_script_lang_js_,
-  ActionbarSettingvue_type_template_id_90b11412_render,
-  ActionbarSettingvue_type_template_id_90b11412_staticRenderFns,
+  actionbar_ActionbarSettingvue_type_script_lang_js,
+  ActionbarSettingvue_type_template_id_ba8b5eae_render,
+  ActionbarSettingvue_type_template_id_ba8b5eae_staticRenderFns,
   false,
   null,
   null,
@@ -11045,26 +11597,6 @@ var ActionbarSetting_component = normalizeComponent(
 )
 
 /* harmony default export */ var ActionbarSetting = (ActionbarSetting_component.exports);
-
-/* vuetify-loader */
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-installComponents_default()(ActionbarSetting_component, {VBtn: VBtn,VCard: VCard,VCardActions: VCardActions,VCardText: VCardText,VCardTitle: VCardTitle,VCombobox: VCombobox,VContainer: VContainer,VDialog: VDialog,VDivider: VDivider,VFlex: VFlex,VIcon: VIcon_VIcon,VLayout: VLayout,VSpacer: VSpacer,VSubheader: VSubheader,VTooltip: VTooltip})
-
 // CONCATENATED MODULE: ./src/actionbar/index.js
 
 

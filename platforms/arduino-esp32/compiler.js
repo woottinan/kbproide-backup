@@ -148,11 +148,14 @@ function compile(rawCode, boardName, config, cb) {
         (path.extname(file) === ".cpp" || path.extname(file) === ".c")
         && inc_src.find(el=>el.endsWith(path.basename(file))) == null
     ));
-    //------ clear build folder and create new one --------//
-    if (fs.existsSync(app_dir)) {
+    //------ clear build folder and create new one (optional clean) --------//
+    const FORCE_CLEAN = String(process.env.KBIDE_FORCE_CLEAN || "").trim() === "1";
+    if (!fs.existsSync(app_dir)) {
+      mkdirp.sync(app_dir);
+    } else if (FORCE_CLEAN) {
       engine.util.rmdirf(app_dir);
+      mkdirp.sync(app_dir);
     }
-    mkdirp.sync(app_dir);
     //-----------------------------------------------------//
     fs.writeFileSync(`${app_dir}/user_app.cpp`, sourceCode, "utf8");
     //--- step 3 load variable and flags ---//
@@ -227,7 +230,12 @@ const compileFiles = function(sources, boardCppOptions, boardcflags, plugins_inc
         }
       } catch (e) {
         log("Compile Error : " + e);
-        console.error(`[arduino-esp32].compiler.js catch something`, e.error);
+        const stderr = e && e.stderr ? e.stderr : null;
+        const stdout = e && e.stdout ? e.stdout : null;
+        const errInfo = e && (e.error || e.message) ? (e.error || e.message) : e;
+        console.error(`[arduino-esp32].compiler.js catch something`, errInfo);
+        if (stderr) console.error(`[arduino-esp32].compiler.js stderr >>>\n${stderr}`);
+        if (stdout) console.error(`[arduino-esp32].compiler.js stdout >>>\n${stdout}`);
         console.error(`[arduino-esp32].compiler.js >>> `, e);
         let _e = {
           file: file,

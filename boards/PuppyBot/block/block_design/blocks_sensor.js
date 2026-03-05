@@ -142,6 +142,17 @@ Blockly.Blocks['IMU_begin'] = {
  this.setHelpUrl("");
   }
 };
+Blockly.Blocks['IMU_resetTo180'] = {
+  init: function() {
+    this.appendDummyInput()
+        .appendField("Reset IMU To 180");
+    this.setPreviousStatement(true, null);
+    this.setNextStatement(true, null);
+    this.setColour(65);
+ this.setTooltip("Reset IMU To 180");
+ this.setHelpUrl("");
+  }
+};
 Blockly.Blocks['IMU_update'] = {
   init: function() {
     this.appendDummyInput()

@@ -216,6 +216,7 @@ module.exports = {
                     xml: `<sep gap="25"></sep><label text="ใช้งาน IMU รุ่นใหม่ " web-class="main-content"></label>`
                 },
                 'IMU_begin',
+                'IMU_resetTo180',
                 {xml:
                       `<block type="IMU_set_dataFor_turnDirection">
                             <value name="S0">
@@ -235,7 +236,7 @@ module.exports = {
                             </value>
                             <value name="S3">
                                 <shadow type="math_number">
-                                    <field name="NUM">0.1</field>
+                                    <field name="NUM">0</field>
                                 </shadow>
                             </value>
                             <value name="S4">
@@ -274,7 +275,7 @@ module.exports = {
                             </value>
                             <value name="S4">
                                 <shadow type="math_number">
-                                    <field name="NUM">0.1</field>
+                                    <field name="NUM">0</field>
                                 </shadow>
                             </value>
                         </block>`
@@ -308,7 +309,7 @@ module.exports = {
                             </value>
                              <value name="S5">
                                 <shadow type="math_number">
-                                    <field name="NUM">0.5</field>
+                                    <field name="NUM">0</field>
                                 </shadow>
                             </value>
                         </block>`
@@ -337,7 +338,41 @@ module.exports = {
                             </value>
                              <value name="S5">
                                 <shadow type="math_number">
-                                    <field name="NUM">0.5</field>
+                                    <field name="NUM">0</field>
+                                </shadow>
+                            </value>
+                        </block>`
+              },
+              {xml:
+                      `<block type="IMU_moveStraightPID_Encoder">
+                             <value name="S0">
+                                <shadow type="math_number">
+                                    <field name="NUM">180</field>
+                                </shadow>
+                            </value>
+                            <value name="S1">
+                                <shadow type="math_number">
+                                    <field name="NUM">50</field>
+                                </shadow>
+                            </value>
+                            <value name="S2">
+                                <shadow type="math_number">
+                                    <field name="NUM">2000</field>
+                                </shadow>
+                            </value>
+                            <value name="S3">
+                                <shadow type="math_number">
+                                    <field name="NUM">1</field>
+                                </shadow>
+                            </value>
+                            <value name="S4">
+                                <shadow type="math_number">
+                                    <field name="NUM">0</field>
+                                </shadow>
+                            </value>
+                             <value name="S5">
+                                <shadow type="math_number">
+                                    <field name="NUM">0</field>
                                 </shadow>
                             </value>
                         </block>`
@@ -349,19 +384,24 @@ module.exports = {
                         <field name="MODE">WHILE</field>
                         <value name="BOOL">
                             <block type="logic_compare">
-                            <field name="OP">LT</field>
+                            <field name="OP">GT</field>
                             <value name="A">
                                 <block type="Ultrasonic_Sensor" />
                             </value>
                             <value name="B">
                                 <shadow type="math_number">
-                                <field name="NUM">40</field>
+                                <field name="NUM">10</field>
                                 </shadow>
                             </value>
                             </block>
                         </value>
                         <statement name="DO">
                             <block type="IMU_moveStraightDirection_noLoop">
+                             <value name="S0">
+                                <shadow type="math_number">
+                                <field name="NUM">180</field>
+                                </shadow>
+                            </value>
                             <value name="S1">
                                 <shadow type="math_number">
                                 <field name="NUM">50</field>

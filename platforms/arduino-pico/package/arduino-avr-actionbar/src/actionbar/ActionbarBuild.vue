@@ -32,7 +32,7 @@
                     </v-container>
                     <v-flex xs12>
                         <v-stepper v-model="compileStep" vertical class="elevation-0 pb-0">
-                            <v-stepper-step step="1" :complete="compileStep > 1"
+                            <v-stepper-step step="1" :complete="compileStep > 1 && stepResult['1'].result"
                                             :rules="[()=>{ return stepResult['1'].result }]">
                                 Finding board
                                 <small v-if="compileStep > 1">{{stepResult["1"].msg}}</small>
@@ -41,7 +41,7 @@
                                 {{stepResult["1"].msg}}
                             </v-stepper-content>
 
-                            <v-stepper-step step="2" :complete="compileStep > 2"
+                            <v-stepper-step step="2" :complete="compileStep > 2 && stepResult['2'].result"
                                             :rules="[()=>{ return stepResult['2'].result }]">
                                 Compile the code
                                 <small v-if="compileStep > 2">{{stepResult["2"].msg}}</small>
@@ -50,7 +50,7 @@
                                 {{stepResult["2"].msg}}
                             </v-stepper-content>
 
-                            <v-stepper-step step="3" :complete="compileStep > 3"
+                            <v-stepper-step step="3" :complete="compileStep > 3 && stepResult['3'].result"
                                             :rules="[()=>{ return stepResult['3'].result }]">
                                 Upload program and Run
                                 <small v-if="compileStep > 3">{{stepResult["3"].msg}}</small>
@@ -119,14 +119,49 @@
 
     },
     methods: {
+      _translateCompileErrorThai(errors) {
+        const raw = Array.isArray(errors)
+          ? errors
+              .filter(Boolean)
+              .map((e) =>
+                typeof e === "string"
+                  ? e
+                  : e && (e.stderr || e.message || e.error)
+                  ? e.stderr || e.message || e.error
+                  : String(e)
+              )
+              .join("\n")
+          : typeof errors === "string"
+          ? errors
+          : errors && (errors.stderr || errors.message || errors.error)
+          ? errors.stderr || errors.message || errors.error
+          : String(errors || "");
+        const full = raw.trim();
+        const generic = "\u0e04\u0e2d\u0e21\u0e44\u0e1e\u0e25\u0e4c\u0e44\u0e21\u0e48\u0e1c\u0e48\u0e32\u0e19: \u0e42\u0e04\u0e49\u0e14\u0e1c\u0e34\u0e14\u0e2b\u0e23\u0e37\u0e2d\u0e40\u0e02\u0e35\u0e22\u0e19\u0e42\u0e04\u0e49\u0e14\u0e44\u0e21\u0e48\u0e04\u0e23\u0e1a";
+        const noBoardMsg =
+          "\u0e44\u0e21\u0e48\u0e1e\u0e1a\u0e1a\u0e2d\u0e23\u0e4c\u0e14: \u0e44\u0e21\u0e48\u0e44\u0e14\u0e49\u0e40\u0e2a\u0e35\u0e22\u0e1a\u0e2a\u0e32\u0e22\u0e2d\u0e31\u0e1b\u0e42\u0e2b\u0e25\u0e14";
+        if (!full) {
+          return generic;
+        }
+        if (
+          /Failed to connect to Espressif device|No serial data received|could not open port|access is denied|permission denied|Cannot find COMPORT|FLASH firmware\.uf2|uf2conv\.py|serial\.serialutil|PortNotOpenError|No drive to deploy/i.test(
+            full
+          )
+        ) {
+          return noBoardMsg;
+        }
+        return generic;
+      },
       run() { //find port and mac
+        const noBoardMsg =
+          "\u0e44\u0e21\u0e48\u0e1e\u0e1a\u0e1a\u0e2d\u0e23\u0e4c\u0e14: \u0e44\u0e21\u0e48\u0e44\u0e14\u0e49\u0e40\u0e2a\u0e35\u0e22\u0e1a\u0e2a\u0e32\u0e22\u0e2d\u0e31\u0e1b\u0e42\u0e2b\u0e25\u0e14";
         G.$emit("compile-begin"); //<<<<< fire event
         console.log("---> step 1 <---");
         comport = G.board.package["arduino-avr-actionbar"].comport;
         baudrate = G.board.package["arduino-avr-actionbar"].baudrate;
         if (!comport) {
           console.log("------ process error ------");
-          this.stepResult["1"].msg = `Cannot find COMPORT : ${comport}`;
+          this.stepResult["1"].msg = noBoardMsg;
           this.stepResult["1"].result = false;
           this.failed = true;
           return;
@@ -180,18 +215,28 @@
               console.error(`errors:`, errors);
               G.$emit("compile-error",errors); //<<<<< fire event
               if (this.compileStep === 1) {
-                this.stepResult["1"].msg = "Cannot find Arduino : " + err;
+                this.stepResult["1"].msg = noBoardMsg;
                 this.stepResult["1"].result = false;
               } else if (this.compileStep === 2) {
-                this.stepResult["2"].msg = `${errors.join("\n")}`;
+                this.stepResult["2"].msg = this._translateCompileErrorThai(
+                  errors
+                );
                 this.stepResult["2"].result = false;
               } else if (this.compileStep === 3) {
-                this.stepResult["3"].msg = "Cannot upload program : " + err;
+                this.stepResult["3"].msg = this._translateCompileErrorThai([
+                  errors,
+                  err,
+                ]);
                 this.stepResult["3"].result = false;
               }
             }).catch(e => {
-              this.stepResult["1"].msg = `${err}`;
-              this.stepResult["1"].result = false;
+              if (this.compileStep === 1) {
+                this.stepResult["1"].msg = noBoardMsg;
+                this.stepResult["1"].result = false;
+              } else {
+                this.stepResult["1"].msg = `${err}`;
+                this.stepResult["1"].result = false;
+              }
               this.failed = true;
             });
           });

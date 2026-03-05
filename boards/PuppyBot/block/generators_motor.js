@@ -181,5 +181,63 @@ Blockly.JavaScript['PuppyBot_backward2_4WD'] = function(block) {
   return code;
 };
 
+//เพิ่มใหม่ 15/9/2025
+Blockly.JavaScript['PuppyBot_stop_time'] = function (block) {
+  var time = Blockly.JavaScript.valueToCode(block, 'time', Blockly.JavaScript.ORDER_ATOMIC) || '0';
+  // ao() = คำสั่งหยุดมอเตอร์ทั้งหมดใน puppybot/puppybot6 (คงชื่อที่คุณใช้)
+  var code = 'ao();\n' +
+             'delay(' + time + ');\n';
+  return code;
+};
+
+//เพิ่มใหม่ 16/9/2025
+/* -----------------------------------------------------------
+ * Generator: drive_move
+ * ใช้ฟังก์ชันเดิมของ PuppyBot: motor(), motor_control(), ao(), delay()
+ * ---------------------------------------------------------*/
+Blockly.JavaScript['drive_move'] = function(block) {
+  var drive = block.getFieldValue('DRIVE');  // '2WD' | '4WD'
+  var mode  = block.getFieldValue('MODE');   // 'FWD','BWD','SPIN_L','SPIN_R','TURN_L','TURN_R'
+  var spd   = Blockly.JavaScript.valueToCode(block, 'SPEED', Blockly.JavaScript.ORDER_ATOMIC) || '0';
+
+  var runDelay  = Blockly.JavaScript.valueToCode(block, 'RUN_DELAY',  Blockly.JavaScript.ORDER_ATOMIC) || '0';
+  var doStop    = (block.getFieldValue('DO_STOP') === 'TRUE');
+  var stopDelay = Blockly.JavaScript.valueToCode(block, 'STOP_DELAY', Blockly.JavaScript.ORDER_ATOMIC) || '0';
+
+  var code = '';
+
+  if (drive === '2WD') {
+    // 2 ล้อ: ใช้ motor(channel, speed)
+    switch (mode) {
+      case 'FWD':     code += 'motor(1,'+spd+'); motor(2,'+spd+');\n'; break;
+      case 'BWD':     code += 'motor(1,-'+spd+'); motor(2,-'+spd+');\n'; break;
+      case 'SPIN_L':  code += 'motor(1,-'+spd+'); motor(2,'+spd+');\n'; break;
+      case 'SPIN_R':  code += 'motor(1,'+spd+'); motor(2,-'+spd+');\n'; break;
+      case 'TURN_L':  code += 'motor(1,0); motor(2,-'+spd+');\n'; break;
+      case 'TURN_R':  code += 'motor(1,-'+spd+'); motor(2,0);\n'; break;
+    }
+  } else {
+    // 4 ล้อ: map ไป index ของ motor_control(direction, speed)
+    var dirIdx = 0;
+    switch (mode) {
+      case 'FWD':    dirIdx = 0; break;
+      case 'BWD':    dirIdx = 1; break;
+      case 'TURN_L': dirIdx = 2; break;
+      case 'TURN_R': dirIdx = 3; break;
+      case 'SPIN_L': dirIdx = 4; break;
+      case 'SPIN_R': dirIdx = 5; break;
+    }
+    code += 'motor_control(' + dirIdx + ', ' + spd + ');\n';
+  }
+
+  if (runDelay !== '0') code += 'delay(' + runDelay + ');\n';
+  if (doStop) {
+    code += 'ao();\n';
+    if (stopDelay !== '0') code += 'delay(' + stopDelay + ');\n';
+  }
+
+  return code;
+};
+
 
 }

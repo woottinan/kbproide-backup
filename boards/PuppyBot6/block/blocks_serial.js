@@ -79,4 +79,37 @@ Blockly.Blocks['serial_read_until'] = {
   }
 };
 
+Blockly.Blocks['EditTextCode'] = {
+  init: function() {
+    this.appendValueInput("Text")
+      .appendField("custom code:");
+    this.setInputsInline(true);
+    this.setPreviousStatement(true, null);
+    this.setNextStatement(true, null);
+    this.setColour(180);
+    this.setTooltip("");
+  }
+};
+Blockly.Blocks['EditTextCode_INPUT'] = {
+  init: function() {
+    this.appendValueInput("Text")
+      .appendField("custom code:");
+    this.setInputsInline(true);
+    this.setOutput(true);
+    this.setColour(180);
+    this.setTooltip("");
+  }
+};
+Blockly.Blocks['BlockComment'] = {
+  init: function() {
+    this.appendValueInput("Text")
+      .appendField("Comment:");
+    this.setInputsInline(false);
+    this.setPreviousStatement(false, null);
+    this.setNextStatement(false, null);
+    this.setColour(180);
+    this.setTooltip("");
+  }
+};
+
 };

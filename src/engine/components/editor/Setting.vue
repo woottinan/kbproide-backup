@@ -2,113 +2,40 @@
   <div>
     <v-divider></v-divider>
     <v-flex>
-      <v-subheader class="px-1 my-2"> Editor Setting </v-subheader>
+      <v-subheader class="px-1 my-2">Editor Dark Mode</v-subheader>
       <div class="my-3">
-        <v-select
-          :items="editorTheme"
-          label="Select theme"
-          v-model="editorThemeValue"
-        >
-        </v-select>
-      </div>
-      <div class="my-3">
-        <v-select
-          :items="fontSize"
-          label="Font size"
-          v-model="editorFontsize"
-        ></v-select>
+        <v-switch
+          v-model="$global.setting.editorDark"
+          :label="`Enabled : ${$global.setting.editorDark ? 'ON' : 'OFF'}`"
+        />
       </div>
     </v-flex>
   </div>
 </template>
+
 <script>
 export default {
-  data() {
-    return {
-      fontSize: [
-        "10",
-        "12",
-        "14",
-        "16",
-        "18",
-        "20",
-        "24",
-        "28",
-        "32",
-        "64",
-        "78",
-      ],
-      editorTheme: [
-        "vs-dark",
-        "Active4D",
-        "All Hallows Eve",
-        "Amy",
-        "Birds of Paradise",
-        "Blackboard",
-        "Brilliance Black",
-        "Brilliance Dull",
-        "Chrome DevTools",
-        "Clouds Midnight",
-        "Clouds",
-        "Cobalt",
-        "Dawn",
-        "Dreamweaver",
-        "Eiffel",
-        "Espresso Libre",
-        "GitHub",
-        "IDLE",
-        "Katzenmilch",
-        "Kuroir Theme",
-        "LAZY",
-        "MagicWB (Amiga)",
-        "Merbivore Soft",
-        "Merbivore",
-        "Monokai Bright",
-        "Monokai",
-        "Night Owl",
-        "Oceanic Next",
-        "Pastels on Dark",
-        "Slush and Poppies",
-        "Solarized-dark",
-        "Solarized-light",
-        "SpaceCadet",
-        "Sunburst",
-        "Textmate (Mac Classic)",
-        "Tomorrow-Night-Blue",
-        "Tomorrow-Night-Bright",
-        "Tomorrow-Night-Eighties",
-        "Tomorrow-Night",
-        "Tomorrow",
-        "Twilight",
-        "Upstream Sunburst",
-        "Vibrant Ink",
-        "Xcode_default",
-        "Zenburnesque",
-        "iPlastic",
-        "idleFingers",
-        "krTheme",
-        "monoindustrial",
-      ],
-      editorThemeValue: this.$global.editor.theme,
-      editorFontsize: this.$global.editor.fontSize,
-    };
+  name: "editor-dark-toggle",
+  mounted() {
+    // ให้แน่ใจว่ามี key สำหรับ v-model
+    if (typeof this.$global.setting.editorDark === "undefined") {
+      this.$set(this.$global.setting, "editorDark", false);
+    }
+    // โหลดค่าที่เคยบันทึกไว้
+    const saved = localStorage.getItem("editorDark");
+    if (saved !== null) {
+      this.$global.setting.editorDark = saved === "true";
+    }
+    // sync ไปหน้า Editor ทันทีตอนเปิดหน้านี้
+    this.$global.$emit("editor-set-dark", !!this.$global.setting.editorDark);
   },
   watch: {
-    editorThemeValue: {
-      handler(value) {
-        if (value) {
-          this.$global.editor.theme = value;
-          this.$global.$emit("editor-theme-change", value);
-        }
-      },
-      immediate: true,
-    },
-    editorFontsize: {
-      handler(value) {
-        if (value) {
-          this.$global.editor.fontSize = value;
-          this.$global.$emit("editor-fontsize-change", value);
-        }
+    "$global.setting.editorDark": {
+      handler(val) {
+        // ให้หน้า Editor.vue จัดการเพิ่ม/ลบคลาส dark
+        this.$global.$emit("editor-set-dark", !!val);
+        // จำค่าไว้ใช้ครั้งถัดไป
+        localStorage.setItem("editorDark", String(!!val));
       },
     },
   },

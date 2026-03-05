@@ -17,6 +17,14 @@
 #include "NKP_V2Interrupt.h"
 #include <MPU6050_tockn.h>
 
+// Helpers for generated motor() calls missing commas (e.g., motor(1, 1LeftAbs))
+extern float LeftAbs;
+extern float RightAbs;
+inline float operator"" LeftAbs(unsigned long long) { return LeftAbs; }
+inline float operator"" RightAbs(unsigned long long) { return RightAbs; }
+inline float operator"" LeftAbs(long double) { return LeftAbs; }
+inline float operator"" RightAbs(long double) { return RightAbs; }
+
 
 
 
@@ -73,7 +81,11 @@ uint32_t _lastPosition_B;
 bool first_state_for_calribrate_B = 0;
 
 
+
 int state_IMU = 0;
+int Set_Mode_Gyro = 0;
+uint8_t status_resetYaw180 = 0;
+
 void draw_pixel(int16_t x, int16_t y)
 {
   display.setTextColor(SSD1306_WHITE);

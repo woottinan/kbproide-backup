@@ -34,7 +34,7 @@ int PID_NumPin = 7;
 int Front_color = 0;
 int PID_SetupPin[] = {0,0,0,0,0,0,0,0,0};
 int PID_Min[] = {10,10,10,10,10,10,10,10,10};
-int PID_Max[] = {4000,4000,4000,4000,4000,4000,4000,4000,4000};
+int PID_Max[] = {1023,1023,1023,1023,1023,1023,1023,1023,1023};
 float errors = 0;
 float output = 0;
 float integral = 0;
@@ -47,7 +47,7 @@ int PID_NumPin_B = 3;
 int Back_color = 0;
 int PID_SetupPin_B[] = {0,0,0,0,0,0,0,0};
 int PID_Min_B[] = {10,10,10,10,10,10,10,10};
-int PID_Max_B[] = {4000,4000,4000,4000,4000,4000,4000,4000};
+int PID_Max_B[] = {1023,1023,1023,1023,1023,1023,1023,1023};
 
 
 
@@ -61,9 +61,11 @@ uint16_t state_on_Line_B = 0;
 uint32_t _lastPosition_B;
 bool first_state_for_calribrate_B = 0;
 
-int _Sensitive_F = 80;
-int _Sensitive_B = 80;
+int _Sensitive_F = 90;
+int _Sensitive_B = 90;
 int current_degree_servo  = 90;
+
+
 
 void ao(){
 	analogWrite(motor1B, 1023);
@@ -106,9 +108,9 @@ void GenieBot_setup() {
   analogWriteRange(1023);
   pinMode(9, INPUT_PULLUP);
   buzzer(500,100);
-  Wire1.setSDA(14);
-  Wire1.setSCL(15);
-  Wire1.begin();
+  // Wire1.setSDA(14);
+  // Wire1.setSCL(15);
+  // Wire1.begin();
   Wire.begin();
   display.begin(SSD1306_SWITCHCAPVCC, 0x3C);
   display.setRotation(2);
@@ -132,6 +134,8 @@ void drawString(int x,int y,int Text){
   display.setCursor(x, y);
   display.println(String(Text));
 }
+
+
 int ADC(int analog_CH) {
 	int analog = 0;
 	if(analog_CH >=1 and analog_CH <=7 ){
@@ -385,7 +389,18 @@ void PID_set_Pin(int S0,int S1,int S2,int S3,int S4,int S5,int S6,int S7,int S8)
   PID_SetupPin[0] = S0;PID_SetupPin[1] = S1;PID_SetupPin[2] = S2;PID_SetupPin[3] = S3;
   PID_SetupPin[4] = S4;PID_SetupPin[5] = S5;PID_SetupPin[6] = S6;PID_SetupPin[7] = S7;PID_SetupPin[8] = S8;
 }
-
+void PID_set_Min(int S0,int S1,int S2,int S3,int S4,int S5,int S6,int S7){
+  PID_Min[0] = S0;PID_Min[1] = S1;PID_Min[2] = S2;PID_Min[3] = S3;
+  PID_Min[4] = S4;PID_Min[5] = S5;PID_Min[6] = S6;PID_Min[7] = S7;
+}
+void PID_set_Max(int S0,int S1,int S2,int S3,int S4,int S5,int S6,int S7){
+  PID_Max[0] = S0;PID_Max[1] = S1;PID_Max[2] = S2;PID_Max[3] = S3;
+  PID_Max[4] = S4;PID_Max[5] = S5;PID_Max[6] = S6;PID_Max[7] = S7;
+}
+void PID_set_Pin(int S0,int S1,int S2,int S3,int S4,int S5,int S6){
+  PID_SetupPin[0] = S0;PID_SetupPin[1] = S1;PID_SetupPin[2] = S2;PID_SetupPin[3] = S3;
+  PID_SetupPin[4] = S4;PID_SetupPin[5] = S5;PID_SetupPin[6] = S6;
+}
 
 
 int ReadSensorMinValue(uint8_t _Pin){
@@ -394,6 +409,7 @@ int ReadSensorMinValue(uint8_t _Pin){
 int ReadSensorMaxValue(uint8_t _Pin){
     return PID_Max[_Pin];
 }
+
 int readline()   
 {                
   int onLine = 0;
@@ -413,7 +429,7 @@ int readline()
 
     value = constrain(value, 0, 100);      
 
-    if (value > 50) {  
+    if (value > 30) {  
       onLine = 1;
     }
 
@@ -422,16 +438,16 @@ int readline()
     }
 
     if (value > 5) {
-      avg += (long)value * (i * 100) + 50;
+      avg += (long)value * (i * 100);
       sum += value;
     }
   }
 
   if (onLine == 0) {
-    if (_lastPosition < 300) {
-      return 100; 
+    if (_lastPosition < 350) {
+      return 0; 
     } else {
-      return 500; 
+      return 600; 
     }
   }
 
@@ -446,6 +462,7 @@ int readline()
   _lastPosition = avg / sum;
   return _lastPosition;
 }
+
 
 
 void Run_PID(int RUN_PID_speed, float RUN_PID_KP, float RUN_PID_KD) {
@@ -468,80 +485,6 @@ void Run_PID(int RUN_PID_speed, float RUN_PID_KP, float RUN_PID_KD) {
   previous_error = errors;
 }
 
-// int readline()   
-// {                
-//   int onLine = 0;
-//   long avg = 0;
-//   long sum = 0;
-//   for (uint8_t i = 0; i < PID_NumPin ; i++) 
-//   {
-//     long value;
-//     if(Front_color == 0){
-//       value = map(ADC(PID_SetupPin[i]), PID_Min[i], PID_Max[i], 100, 0);
-//     }
-//     else {
-//       value = map(ADC(PID_SetupPin[i]), PID_Min[i], PID_Max[i], 0, 100);
-//     }
-    
-//     value = constrain(value,0,100);      
-//     if (value > 100 - 50) { 
-//       onLine = 1;
-//     }
-//     if (value > 5){
-//       avg += (long)value * (i * 100)+ 50;
-//       sum += value;
-//     }
-//   }
-//    if (onLine == 0)
-//   {
-//     // int leftThreshold = ((PID_NumPin - 1) * 100) / 3;
-//     // int rightThreshold = ((PID_NumPin - 1) * 100) * 2 / 3;
-//     // int center = ((PID_NumPin - 1) * 100) / 2;
-
-//     // if (_lastPosition < leftThreshold) {
-//     //   return 0; // หันซ้าย
-//     // } else if (_lastPosition > rightThreshold) {
-//     //   return ((PID_NumPin - 1) * 100); // หันขวา
-//     // } else {
-//     //   return center; // วิ่งตรง
-//     // }
-
-//     if (_lastPosition < 300) {
-//       return 0; // หันซ้าย
-//     } else  {
-//       return (600); // หันขวา
-//     } 
-//   }
-
-//   if (sum == 0) return _lastPosition; // ป้องกันหาร 0
-//   _lastPosition = avg / sum;
-//   return _lastPosition;
-// }
-// void Run_PID(int RUN_PID_speed,float RUN_PID_KP,float RUN_PID_KD){
-  
-//   int present_position = readline();
-//   int setpoint = ((PID_NumPin - 1) * 100) / 2;
-//   errors = present_position - setpoint;
-//   integral = integral + errors ;
-//   derivative = (errors - previous_error) ;
-//   output = RUN_PID_KP * errors  + RUN_PID_KD * derivative;
-
-//   m1Speed = constrain(m1Speed, -80, 80);
-//   m2Speed = constrain(m2Speed, -80, 80);
-
-//   int m1Speed = RUN_PID_speed + output ;
-//   int m2Speed = RUN_PID_speed - output;
-//   motor(1,m1Speed);
-//   motor(2,m2Speed);
-//   delay(1);
-//   previous_error = errors;
-// }
-
-
-
-// bool Read_status_sensor(int pin_sensor){
-// 	return ADC(PID_SetupPin[pin_sensor]) < ((PID_Max[pin_sensor] + PID_Min[pin_sensor]) / 2) ? true : false;
-// }
 bool Read_status_sensor(int pin_sensor) {
     const float percent = 0.4; // ใช้ 30%
     int minVal = PID_Min[pin_sensor];
@@ -565,8 +508,6 @@ int Read_sumValue_sensor(){
     return value;
 }
 
-
-
 int ReadSensorMinValue_B(uint8_t _Pin){
     return PID_Min_B[_Pin];
 }
@@ -574,21 +515,22 @@ int ReadSensorMaxValue_B(uint8_t _Pin){
     return PID_Max_B[_Pin];
 }
 
-void Run_PID_until_frontSensor(int RUN_PID_speed,float RUN_PID_KP,float RUN_PID_KD,int sumValue_traget){
-  static int previous_error = 0;
-  do{
-    int present_position = readline();
-    int setpoint = ((PID_NumPin - 1) * 100) / 2;
-    errors = present_position - setpoint;
-    derivative = (errors - previous_error) ;
-    output = RUN_PID_KP * errors  + RUN_PID_KD * derivative;
+// void Run_PID_until_frontSensor(int RUN_PID_speed,float RUN_PID_KP,float RUN_PID_KD,int sumValue_traget){
+//   static int previous_error = 0;
+//   do{
+//     int present_position = readline();
+//     int setpoint = ((PID_NumPin - 1) * 100) / 2;
+//     errors = present_position - setpoint;
+//     derivative = (errors - previous_error) ;
+//     output = RUN_PID_KP * errors  + RUN_PID_KD * derivative;
     
-    int m1Speed = RUN_PID_speed + output ;
-    int m2Speed = RUN_PID_speed - output;
-    motor(1,m1Speed);
-    motor(2,m2Speed);
-    delay(1);
-    previous_error = errors;
-  }while(Read_sumValue_sensor() < sumValue_traget);
-}
+//     int m1Speed = RUN_PID_speed + output ;
+//     int m2Speed = RUN_PID_speed - output;
+//     motor(1,m1Speed);
+//     motor(2,m2Speed);
+//     delay(1);
+//     previous_error = errors;
+//   }while(Read_sumValue_sensor() < sumValue_traget);
+// }
+
 

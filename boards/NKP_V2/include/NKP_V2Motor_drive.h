@@ -124,6 +124,13 @@ void motor(int ch,float speed){
   }
 }
 
+// Overload: dir (0=stop, 1=forward, 2=backward) with speed 0..100
+inline void motor(int ch, int dir, float speedAbs) {
+  if (speedAbs < 0) speedAbs = -speedAbs;
+  float signedSpeed = (dir == 2) ? -speedAbs : (dir == 1 ? speedAbs : 0);
+  motor(ch, signedSpeed);
+}
+
 // void MT(int speeda, int speedb,int time_speed){ 
 //   motor(1,1,speeda);
 //   motor(2,1,speeda);

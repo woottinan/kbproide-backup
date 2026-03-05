@@ -13,7 +13,7 @@ module.exports = function(Blockly){
   // music
   // =============================================================================
   Blockly.JavaScript['music_note'] = function(block) {
-    var code = 'music._tone('+ block.getFieldValue('NOTE') + ',' + block.getFieldValue('DURATION') + ');\n';
+    var code = 'softTone('+ block.getFieldValue('NOTE') + ',' + block.getFieldValue('DURATION') + ');\n';
     return code;
   };
   

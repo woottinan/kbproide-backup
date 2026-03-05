@@ -98,22 +98,22 @@ void DFRobot_VL53L0X::writeData(unsigned char Reg ,unsigned char *buf,
 }
 
 void DFRobot_VL53L0X::writeByteData(unsigned char Reg, unsigned char byte){
-	Wire1.beginTransmission(_detailedData.i2cDevAddr); // transmit to device #8
-	Wire1.write(Reg);              // sends one byte
-	Wire1.write((uint8_t)byte);
-	Wire1.endTransmission();     // stop transmitting
+	Wire.beginTransmission(_detailedData.i2cDevAddr); // transmit to device #8
+	Wire.write(Reg);              // sends one byte
+	Wire.write((uint8_t)byte);
+	Wire.endTransmission();     // stop transmitting
 }
 
 void DFRobot_VL53L0X::readData(unsigned char Reg, unsigned char Num){
 
-	Wire1.beginTransmission(_detailedData.i2cDevAddr); // transmit to device #8
-	Wire1.write((uint8_t)Reg);              // sends one byte
-	Wire1.endTransmission();    // stop transmitting
-    Wire1.requestFrom((uint8_t)_detailedData.i2cDevAddr, (uint8_t)Num);
+	Wire.beginTransmission(_detailedData.i2cDevAddr); // transmit to device #8
+	Wire.write((uint8_t)Reg);              // sends one byte
+	Wire.endTransmission();    // stop transmitting
+    Wire.requestFrom((uint8_t)_detailedData.i2cDevAddr, (uint8_t)Num);
 
 	for(int i=0;i<Num;i++)
 	{
-		_detailedData.originalData[i] = Wire1.read();
+		_detailedData.originalData[i] = Wire.read();
 		delay(1);
 	}
 }
@@ -121,11 +121,11 @@ void DFRobot_VL53L0X::readData(unsigned char Reg, unsigned char Num){
 
 uint8_t DFRobot_VL53L0X::readByteData(unsigned char Reg){
 	uint8_t data;
-	Wire1.beginTransmission(_detailedData.i2cDevAddr); // transmit to device #8
-	Wire1.write((uint8_t)Reg);              // sends one byte
-	Wire1.endTransmission();    // stop transmitting
-    Wire1.requestFrom((uint8_t)_detailedData.i2cDevAddr, (uint8_t)1);
-	data = Wire1.read();
+	Wire.beginTransmission(_detailedData.i2cDevAddr); // transmit to device #8
+	Wire.write((uint8_t)Reg);              // sends one byte
+	Wire.endTransmission();    // stop transmitting
+    Wire.requestFrom((uint8_t)_detailedData.i2cDevAddr, (uint8_t)1);
+	data = Wire.read();
 	return data;
 }
 

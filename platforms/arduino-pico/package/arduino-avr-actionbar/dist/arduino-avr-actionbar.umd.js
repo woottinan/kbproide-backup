@@ -1620,6 +1620,29 @@ module.exports = function (it, tag, stat) {
 
 /***/ }),
 
+/***/ "7f7f":
+/***/ (function(module, exports, __webpack_require__) {
+
+var dP = __webpack_require__("86cc").f;
+var FProto = Function.prototype;
+var nameRE = /^\s*function ([^ (]*)/;
+var NAME = 'name';
+
+// 19.2.4.2 name
+NAME in FProto || __webpack_require__("9e1e") && dP(FProto, NAME, {
+  configurable: true,
+  get: function () {
+    try {
+      return ('' + this).match(nameRE)[1];
+    } catch (e) {
+      return '';
+    }
+  }
+});
+
+
+/***/ }),
+
 /***/ "8079":
 /***/ (function(module, exports, __webpack_require__) {
 
@@ -6516,7 +6539,7 @@ function VTooltip_defineProperty(obj, key, value) { if (key in obj) { Object.def
     }
 });
 //# sourceMappingURL=VTooltip.js.map
-// CONCATENATED MODULE: ./node_modules/cache-loader/dist/cjs.js?{"cacheDirectory":"node_modules/.cache/vue-loader","cacheIdentifier":"5dd60c84-vue-loader-template"}!./node_modules/vuetify-loader/lib/loader.js??ref--4!./node_modules/cache-loader/dist/cjs.js??ref--12-0!./node_modules/babel-loader/lib!./node_modules/vue-loader/lib/loaders/templateLoader.js??ref--7!./node_modules/cache-loader/dist/cjs.js??ref--0-0!./node_modules/vue-loader/lib??vue-loader-options!./src/actionbar/ActionbarBuild.vue?vue&type=template&id=0c0313ec
+// CONCATENATED MODULE: ./node_modules/cache-loader/dist/cjs.js?{"cacheDirectory":"node_modules/.cache/vue-loader","cacheIdentifier":"ee00913c-vue-loader-template"}!./node_modules/vuetify-loader/lib/loader.js??ref--4!./node_modules/cache-loader/dist/cjs.js??ref--12-0!./node_modules/babel-loader/lib!./node_modules/vue-loader/lib/loaders/templateLoader.js??ref--7!./node_modules/cache-loader/dist/cjs.js??ref--0-0!./node_modules/vue-loader/lib??vue-loader-options!./src/actionbar/ActionbarBuild.vue?vue&type=template&id=1074c8ce
 
 
 
@@ -6536,7 +6559,7 @@ function VTooltip_defineProperty(obj, key, value) { if (key in obj) { Object.def
 
 
 
-var ActionbarBuildvue_type_template_id_0c0313ec_render = function render() {
+var ActionbarBuildvue_type_template_id_1074c8ce_render = function render() {
   var _vm = this,
     _c = _vm._self._c;
   return _c('div', [_c(VTooltip, {
@@ -6617,7 +6640,7 @@ var ActionbarBuildvue_type_template_id_0c0313ec_render = function render() {
   }, [_c(VStepperStep, {
     attrs: {
       "step": "1",
-      "complete": _vm.compileStep > 1,
+      "complete": _vm.compileStep > 1 && _vm.stepResult['1'].result,
       "rules": [function () {
         return _vm.stepResult['1'].result;
       }]
@@ -6629,7 +6652,7 @@ var ActionbarBuildvue_type_template_id_0c0313ec_render = function render() {
   }, [_vm._v("\n                            " + _vm._s(_vm.stepResult["1"].msg) + "\n                        ")]) : _vm._e(), _c(VStepperStep, {
     attrs: {
       "step": "2",
-      "complete": _vm.compileStep > 2,
+      "complete": _vm.compileStep > 2 && _vm.stepResult['2'].result,
       "rules": [function () {
         return _vm.stepResult['2'].result;
       }]
@@ -6641,7 +6664,7 @@ var ActionbarBuildvue_type_template_id_0c0313ec_render = function render() {
   }, [_vm._v("\n                            " + _vm._s(_vm.stepResult["2"].msg) + "\n                        ")]) : _vm._e(), _c(VStepperStep, {
     attrs: {
       "step": "3",
-      "complete": _vm.compileStep > 3,
+      "complete": _vm.compileStep > 3 && _vm.stepResult['3'].result,
       "rules": [function () {
         return _vm.stepResult['3'].result;
       }]
@@ -6671,7 +6694,7 @@ var ActionbarBuildvue_type_template_id_0c0313ec_render = function render() {
 };
 var staticRenderFns = [];
 
-// CONCATENATED MODULE: ./src/actionbar/ActionbarBuild.vue?vue&type=template&id=0c0313ec
+// CONCATENATED MODULE: ./src/actionbar/ActionbarBuild.vue?vue&type=template&id=1074c8ce
 
 // EXTERNAL MODULE: ./node_modules/core-js/modules/es6.regexp.replace.js
 var es6_regexp_replace = __webpack_require__("a481");
@@ -6711,16 +6734,32 @@ var boardName = "";
   mounted: function mounted() {},
   beforeDestroy: function beforeDestroy() {},
   methods: {
+    _translateCompileErrorThai: function _translateCompileErrorThai(errors) {
+      var raw = Array.isArray(errors) ? errors.filter(Boolean).map(function (e) {
+        return typeof e === "string" ? e : e && (e.stderr || e.message || e.error) ? e.stderr || e.message || e.error : String(e);
+      }).join("\n") : typeof errors === "string" ? errors : errors && (errors.stderr || errors.message || errors.error) ? errors.stderr || errors.message || errors.error : String(errors || "");
+      var full = raw.trim();
+      var generic = "\u0E04\u0E2D\u0E21\u0E44\u0E1E\u0E25\u0E4C\u0E44\u0E21\u0E48\u0E1C\u0E48\u0E32\u0E19: \u0E42\u0E04\u0E49\u0E14\u0E1C\u0E34\u0E14\u0E2B\u0E23\u0E37\u0E2D\u0E40\u0E02\u0E35\u0E22\u0E19\u0E42\u0E04\u0E49\u0E14\u0E44\u0E21\u0E48\u0E04\u0E23\u0E1A";
+      var noBoardMsg = "\u0E44\u0E21\u0E48\u0E1E\u0E1A\u0E1A\u0E2D\u0E23\u0E4C\u0E14: \u0E44\u0E21\u0E48\u0E44\u0E14\u0E49\u0E40\u0E2A\u0E35\u0E22\u0E1A\u0E2A\u0E32\u0E22\u0E2D\u0E31\u0E1B\u0E42\u0E2B\u0E25\u0E14";
+      if (!full) {
+        return generic;
+      }
+      if (/Failed to connect to Espressif device|No serial data received|could not open port|access is denied|permission denied|Cannot find COMPORT|FLASH firmware\.uf2|uf2conv\.py|serial\.serialutil|PortNotOpenError|No drive to deploy/i.test(full)) {
+        return noBoardMsg;
+      }
+      return generic;
+    },
     run: function run() {
       var _this = this;
       //find port and mac
+      var noBoardMsg = "\u0E44\u0E21\u0E48\u0E1E\u0E1A\u0E1A\u0E2D\u0E23\u0E4C\u0E14: \u0E44\u0E21\u0E48\u0E44\u0E14\u0E49\u0E40\u0E2A\u0E35\u0E22\u0E1A\u0E2A\u0E32\u0E22\u0E2D\u0E31\u0E1B\u0E42\u0E2B\u0E25\u0E14";
       G.$emit("compile-begin"); //<<<<< fire event
       console.log("---> step 1 <---");
       comport = G.board.package["arduino-avr-actionbar"].comport;
       baudrate = G.board.package["arduino-avr-actionbar"].baudrate;
       if (!comport) {
         console.log("------ process error ------");
-        this.stepResult["1"].msg = "Cannot find COMPORT : ".concat(comport);
+        this.stepResult["1"].msg = noBoardMsg;
         this.stepResult["1"].result = false;
         this.failed = true;
         return;
@@ -6774,18 +6813,23 @@ var boardName = "";
             console.error("errors:", errors);
             G.$emit("compile-error", errors); //<<<<< fire event
             if (_this.compileStep === 1) {
-              _this.stepResult["1"].msg = "Cannot find Arduino : " + err;
+              _this.stepResult["1"].msg = noBoardMsg;
               _this.stepResult["1"].result = false;
             } else if (_this.compileStep === 2) {
-              _this.stepResult["2"].msg = "".concat(errors.join("\n"));
+              _this.stepResult["2"].msg = _this._translateCompileErrorThai(errors);
               _this.stepResult["2"].result = false;
             } else if (_this.compileStep === 3) {
-              _this.stepResult["3"].msg = "Cannot upload program : " + err;
+              _this.stepResult["3"].msg = _this._translateCompileErrorThai([errors, err]);
               _this.stepResult["3"].result = false;
             }
           }).catch(function (e) {
-            _this.stepResult["1"].msg = "".concat(err);
-            _this.stepResult["1"].result = false;
+            if (_this.compileStep === 1) {
+              _this.stepResult["1"].msg = noBoardMsg;
+              _this.stepResult["1"].result = false;
+            } else {
+              _this.stepResult["1"].msg = "".concat(err);
+              _this.stepResult["1"].result = false;
+            }
             _this.failed = true;
           });
         });
@@ -6916,7 +6960,7 @@ function normalizeComponent(
 
 var component = normalizeComponent(
   actionbar_ActionbarBuildvue_type_script_lang_js,
-  ActionbarBuildvue_type_template_id_0c0313ec_render,
+  ActionbarBuildvue_type_template_id_1074c8ce_render,
   staticRenderFns,
   false,
   null,
@@ -6926,7 +6970,7 @@ var component = normalizeComponent(
 )
 
 /* harmony default export */ var ActionbarBuild = (component.exports);
-// CONCATENATED MODULE: ./node_modules/cache-loader/dist/cjs.js?{"cacheDirectory":"node_modules/.cache/vue-loader","cacheIdentifier":"5dd60c84-vue-loader-template"}!./node_modules/vuetify-loader/lib/loader.js??ref--4!./node_modules/cache-loader/dist/cjs.js??ref--12-0!./node_modules/babel-loader/lib!./node_modules/vue-loader/lib/loaders/templateLoader.js??ref--7!./node_modules/cache-loader/dist/cjs.js??ref--0-0!./node_modules/vue-loader/lib??vue-loader-options!./src/actionbar/ActionbarJustCompile.vue?vue&type=template&id=4c274607
+// CONCATENATED MODULE: ./node_modules/cache-loader/dist/cjs.js?{"cacheDirectory":"node_modules/.cache/vue-loader","cacheIdentifier":"ee00913c-vue-loader-template"}!./node_modules/vuetify-loader/lib/loader.js??ref--4!./node_modules/cache-loader/dist/cjs.js??ref--12-0!./node_modules/babel-loader/lib!./node_modules/vue-loader/lib/loaders/templateLoader.js??ref--7!./node_modules/cache-loader/dist/cjs.js??ref--0-0!./node_modules/vue-loader/lib??vue-loader-options!./src/actionbar/ActionbarJustCompile.vue?vue&type=template&id=667e5f1a
 
 
 
@@ -6945,7 +6989,7 @@ var component = normalizeComponent(
 
 
 
-var ActionbarJustCompilevue_type_template_id_4c274607_render = function render() {
+var ActionbarJustCompilevue_type_template_id_667e5f1a_render = function render() {
   var _vm = this,
     _c = _vm._self._c;
   return _c('div', [_c(VTooltip, {
@@ -7026,66 +7070,58 @@ var ActionbarJustCompilevue_type_template_id_4c274607_render = function render()
   }, [_c(VStepperStep, {
     attrs: {
       "step": "1",
-      "complete": _vm.compileStep > 1,
+      "complete": _vm.compileStep > 1 && _vm.stepResult['1'].result,
       "rules": [function () {
         return _vm.stepResult['1'].result;
       }]
     }
-  }, [_vm._v("\n              Finding board\n              "), _vm.compileStep > 1 ? _c('small', [_vm._v(_vm._s(_vm.stepResult['1'].msg))]) : _vm._e()]), _vm.compileStep >= 1 ? _c(VStepperContent, {
+  }, [_vm._v("\n              Finding board\n              "), _vm.compileStep > 1 ? _c('small', [_vm._v(_vm._s(_vm.stepResult["1"].msg))]) : _vm._e()]), _vm.compileStep >= 1 ? _c(VStepperContent, {
     attrs: {
       "step": "1"
     }
-  }, [_vm._v("\n              " + _vm._s(_vm.stepResult['1'].msg) + "\n            ")]) : _vm._e(), _c(VStepperStep, {
+  }, [_vm._v("\n              " + _vm._s(_vm.stepResult["1"].msg) + "\n            ")]) : _vm._e(), _c(VStepperStep, {
     attrs: {
       "step": "2",
-      "complete": _vm.compileStep >= 2,
+      "complete": _vm.compileStep >= 2 && _vm.stepResult['2'].result,
       "rules": [function () {
         return _vm.stepResult['2'].result;
       }]
     }
-  }, [_vm._v("\n              Compile the code\n              "), _vm.compileStep > 2 ? _c('small', [_vm._v(_vm._s(_vm.stepResult['2'].msg))]) : _vm._e()]), _vm.compileStep >= 2 ? _c(VStepperContent, {
+  }, [_vm._v("\n              Compile the code\n              "), _vm.compileStep > 2 ? _c('small', [_vm._v(_vm._s(_vm.stepResult["2"].msg))]) : _vm._e()]), _vm.compileStep >= 2 ? _c(VStepperContent, {
     attrs: {
       "step": "2"
     }
-  }, [_vm._v("\n              " + _vm._s(_vm.stepResult['2'].msg) + "\n            ")]) : _vm._e()], 1)], 1)], 1), _c(VCardActions, [_c(VSpacer), _c(VBtn, {
+  }, [_vm._v("\n              " + _vm._s(_vm.stepResult["2"].msg) + "\n            ")]) : _vm._e()], 1)], 1)], 1), _c(VCardActions, [_c(VSpacer), _c(VBtn, {
     attrs: {
       "color": "blue darken-1",
       "flat": "",
-      "disabled": _vm.compileStep <= 2 && !_vm.failed
+      "disabled": _vm.compileStep <= 2 && _vm.failed === false
     },
     on: {
       "click": _vm.run
     }
-  }, [_vm._v("\n          Recompile\n        ")]), _c(VBtn, {
+  }, [_vm._v("Recompile\n        ")]), _c(VBtn, {
     attrs: {
       "color": "blue darken-1",
       "flat": "",
-      "disabled": _vm.compileStep <= 2 && !_vm.failed
+      "disabled": _vm.compileStep <= 2 && _vm.failed === false
     },
     on: {
       "click": function click($event) {
         _vm.compileDialog = false;
       }
     }
-  }, [_vm._v("\n          Close\n        ")])], 1)], 1)], 1)], 1);
+  }, [_vm._v("Close\n        ")])], 1)], 1)], 1)], 1);
 };
-var ActionbarJustCompilevue_type_template_id_4c274607_staticRenderFns = [];
+var ActionbarJustCompilevue_type_template_id_667e5f1a_staticRenderFns = [];
 
-// CONCATENATED MODULE: ./src/actionbar/ActionbarJustCompile.vue?vue&type=template&id=4c274607
-
-// CONCATENATED MODULE: ./node_modules/@babel/runtime/helpers/esm/typeof.js
-function typeof_typeof(o) {
-  "@babel/helpers - typeof";
-
-  return typeof_typeof = "function" == typeof Symbol && "symbol" == typeof Symbol.iterator ? function (o) {
-    return typeof o;
-  } : function (o) {
-    return o && "function" == typeof Symbol && o.constructor === Symbol && o !== Symbol.prototype ? "symbol" : typeof o;
-  }, typeof_typeof(o);
-}
+// CONCATENATED MODULE: ./src/actionbar/ActionbarJustCompile.vue?vue&type=template&id=667e5f1a
 
 // EXTERNAL MODULE: ./node_modules/core-js/modules/es6.promise.js
 var es6_promise = __webpack_require__("551c");
+
+// EXTERNAL MODULE: ./node_modules/core-js/modules/es6.regexp.split.js
+var es6_regexp_split = __webpack_require__("28a5");
 
 // CONCATENATED MODULE: ./node_modules/cache-loader/dist/cjs.js??ref--12-0!./node_modules/thread-loader/dist/cjs.js!./node_modules/babel-loader/lib!./node_modules/cache-loader/dist/cjs.js??ref--0-0!./node_modules/vue-loader/lib??vue-loader-options!./src/actionbar/ActionbarJustCompile.vue?vue&type=script&lang=js
 
@@ -7104,51 +7140,85 @@ var ActionbarJustCompilevue_type_script_lang_js_boardName = "";
       compileDialog: false,
       failed: false,
       stepResult: {
-        "1": {
+        1: {
           result: true,
           msg: ""
         },
-        "2": {
+        2: {
           result: true,
           msg: ""
         },
-        "3": {
+        3: {
           result: true,
           msg: ""
         }
       }
     };
   },
+  mounted: function mounted() {},
+  beforeDestroy: function beforeDestroy() {},
   methods: {
     updateCompileStep: function updateCompileStep(step) {
       this.compileStep = step;
     },
+    _translateCompileErrorThai: function _translateCompileErrorThai(errors) {
+      var raw = Array.isArray(errors) ? errors.filter(Boolean).map(function (e) {
+        return typeof e === "string" ? e : e && (e.stderr || e.message || e.error) ? e.stderr || e.message || e.error : String(e);
+      }).join("\n") : typeof errors === "string" ? errors : errors && (errors.stderr || errors.message || errors.error) ? errors.stderr || errors.message || errors.error : String(errors || "");
+      var full = raw.trim();
+      var generic = "\u0E04\u0E2D\u0E21\u0E44\u0E1E\u0E25\u0E4C\u0E44\u0E21\u0E48\u0E1C\u0E48\u0E32\u0E19: \u0E42\u0E04\u0E49\u0E14\u0E1C\u0E34\u0E14\u0E2B\u0E23\u0E37\u0E2D\u0E40\u0E02\u0E35\u0E22\u0E19\u0E42\u0E04\u0E49\u0E14\u0E44\u0E21\u0E48\u0E04\u0E23\u0E1A";
+      var noBoardMsg = "\u0E44\u0E21\u0E48\u0E1E\u0E1A\u0E1A\u0E2D\u0E23\u0E4C\u0E14: \u0E44\u0E21\u0E48\u0E44\u0E14\u0E49\u0E40\u0E2A\u0E35\u0E22\u0E1A\u0E2A\u0E32\u0E22\u0E2D\u0E31\u0E1B\u0E42\u0E2B\u0E25\u0E14";
+      if (!full) {
+        return generic;
+      }
+      if (/Failed to connect to Espressif device|No serial data received|could not open port|access is denied|permission denied|Cannot find COMPORT|FLASH firmware\.uf2|uf2conv\.py|serial\.serialutil|PortNotOpenError|No drive to deploy/i.test(full)) {
+        return noBoardMsg;
+      }
+      return generic;
+    },
+    getRealComPort: function getRealComPort() {
+      var rawPort = ActionbarJustCompilevue_type_script_lang_js_G.board.package["arduino-avr-actionbar"].comport;
+      if (!rawPort || typeof rawPort !== "string") return "";
+      return rawPort.split(" ")[0];
+    },
     run: function run() {
       var _this = this;
-      ActionbarJustCompilevue_type_script_lang_js_G.$emit("compile-begin");
+      var noBoardMsg = "\u0E44\u0E21\u0E48\u0E1E\u0E1A\u0E1A\u0E2D\u0E23\u0E4C\u0E14: \u0E44\u0E21\u0E48\u0E44\u0E14\u0E49\u0E40\u0E2A\u0E35\u0E22\u0E1A\u0E2A\u0E32\u0E22\u0E2D\u0E31\u0E1B\u0E42\u0E2B\u0E25\u0E14";
+      ActionbarJustCompilevue_type_script_lang_js_G.$emit("compile-begin"); //<<<<< fire event
       this.updateCompileStep(1);
       this.stepResult["1"].result = true;
       this.stepResult["2"].result = true;
       this.stepResult["3"].result = true;
+      this.stepResult["1"].msg = "";
+      this.stepResult["2"].msg = "";
+      this.stepResult["3"].msg = "";
       this.failed = false;
-      this.stepResult["1"].msg = "Compiling..";
-      Promise.resolve({
-        mac: "ff:ff:ff:ff:ff:ff"
-      }).then(function (boardMac) {
+      console.log("---> step 1 <---");
+      this.stepResult["1"].msg = "Preparing compile ...";
+      var realComPort = this.getRealComPort();
+      var p = new Promise(function (resolve, reject) {
+        resolve({
+          mac: "ff:ff:ff:ff:ff:ff"
+        });
+      });
+      p.then(function (boardMac) {
         ActionbarJustCompilevue_type_script_lang_js_mac = boardMac.mac;
         ActionbarJustCompilevue_type_script_lang_js_boardName = ActionbarJustCompilevue_type_script_lang_js_mac.replace(/:/g, "-");
+        _this.stepResult["1"].msg = realComPort ? "Using ".concat(realComPort) : "No port selected (compile only)";
         _this.updateCompileStep(2);
+        console.log("---> step 2 <---");
         _this.stepResult["2"].msg = "Compile board ... ";
+        //------ just update it prevent unupdated data -------//
         ActionbarJustCompilevue_type_script_lang_js_G.editor.rawCode = ActionbarJustCompilevue_type_script_lang_js_G.editor.Blockly.JavaScript.workspaceToCode(ActionbarJustCompilevue_type_script_lang_js_G.editor.workspace);
         var xml = ActionbarJustCompilevue_type_script_lang_js_G.editor.Blockly.Xml.domToText(ActionbarJustCompilevue_type_script_lang_js_G.editor.Blockly.Xml.workspaceToDom(ActionbarJustCompilevue_type_script_lang_js_G.editor.Blockly.mainWorkspace));
         ActionbarJustCompilevue_type_script_lang_js_G.editor.blockCode = xml;
+        //----------------------------------------------------//
         var rawCode = ActionbarJustCompilevue_type_script_lang_js_G.editor.mode >= 3 ? ActionbarJustCompilevue_type_script_lang_js_G.editor.sourceCode : ActionbarJustCompilevue_type_script_lang_js_G.editor.rawCode;
-        var actionbar = ActionbarJustCompilevue_type_script_lang_js_G.board.package["arduino-avr-actionbar"] || {};
+        var isSourceCode = ActionbarJustCompilevue_type_script_lang_js_G.editor.mode >= 3;
         var config = {
           board_mac_addr: ActionbarJustCompilevue_type_script_lang_js_mac,
-          isSourceCode: ActionbarJustCompilevue_type_script_lang_js_G.editor.mode >= 3,
-          comport: typeof_typeof(actionbar.comport) === 'object' ? actionbar.comport.value : actionbar.comport,
-          baudrate: actionbar.baudrate
+          isSourceCode: isSourceCode,
+          comport: realComPort
         };
         return ActionbarJustCompilevue_type_script_lang_js_boardCompiler.compile(rawCode, ActionbarJustCompilevue_type_script_lang_js_boardName, config, function (status) {
           _this.updateCompileStep(2);
@@ -7159,21 +7229,40 @@ var ActionbarJustCompilevue_type_script_lang_js_boardName = "";
       }).then(function () {
         _this.updateCompileStep(3);
         _this.stepResult["2"].msg = "Compile done!";
-        ActionbarJustCompilevue_type_script_lang_js_G.$emit("compile-success");
+        console.log("---> step 3 <---");
+        ActionbarJustCompilevue_type_script_lang_js_G.$emit("compile-success"); //<<<<< fire event
       }).catch(function (err) {
+        console.log("------ process error ------");
         ActionbarJustCompilevue_type_script_lang_js_engine.util.compiler.parseError(err).then(function (errors) {
-          ActionbarJustCompilevue_type_script_lang_js_G.$emit("compile-error", errors);
+          console.error("errors:", errors);
+          ActionbarJustCompilevue_type_script_lang_js_G.$emit("compile-error", errors); //<<<<< fire event
           _this.failed = true;
-          var step = _this.compileStep;
-          _this.stepResult[step].msg = step === 3 ? "Cannot upload program : " + err : "".concat(errors.join("\n"));
-          _this.stepResult[step].result = false;
+          if (_this.compileStep == 1) {
+            _this.stepResult["1"].msg = noBoardMsg;
+            _this.stepResult["1"].result = false;
+          } else if (_this.compileStep == 2) {
+            _this.stepResult["2"].msg = _this._translateCompileErrorThai(errors);
+            _this.stepResult["2"].result = false;
+          } else if (_this.compileStep == 3) {
+            _this.stepResult["3"].msg = _this._translateCompileErrorThai([errors, err]);
+            _this.stepResult["3"].result = false;
+          }
+        }).catch(function (errors) {
+          console.log("errors", errors, err);
+          if (_this.compileStep == 1) {
+            _this.stepResult["1"].msg = noBoardMsg;
+            _this.stepResult["1"].result = false;
+          }
+          _this.failed = true;
         });
+        _this.failed = true;
       });
     }
   },
   watch: {
     compileDialog: function compileDialog(val) {
       if (val) {
+        //on opening
         this.run();
       }
     }
@@ -7191,8 +7280,8 @@ var ActionbarJustCompilevue_type_script_lang_js_boardName = "";
 
 var ActionbarJustCompile_component = normalizeComponent(
   actionbar_ActionbarJustCompilevue_type_script_lang_js,
-  ActionbarJustCompilevue_type_template_id_4c274607_render,
-  ActionbarJustCompilevue_type_template_id_4c274607_staticRenderFns,
+  ActionbarJustCompilevue_type_template_id_667e5f1a_render,
+  ActionbarJustCompilevue_type_template_id_667e5f1a_staticRenderFns,
   false,
   null,
   null,
@@ -11274,7 +11363,7 @@ var VAutocomplete_defaultMenuProps = VAutocomplete_extends({}, defaultMenuProps,
     }
 });
 //# sourceMappingURL=VCombobox.js.map
-// CONCATENATED MODULE: ./node_modules/cache-loader/dist/cjs.js?{"cacheDirectory":"node_modules/.cache/vue-loader","cacheIdentifier":"5dd60c84-vue-loader-template"}!./node_modules/vuetify-loader/lib/loader.js??ref--4!./node_modules/cache-loader/dist/cjs.js??ref--12-0!./node_modules/babel-loader/lib!./node_modules/vue-loader/lib/loaders/templateLoader.js??ref--7!./node_modules/cache-loader/dist/cjs.js??ref--0-0!./node_modules/vue-loader/lib??vue-loader-options!./src/actionbar/ActionbarSetting.vue?vue&type=template&id=3255e904
+// CONCATENATED MODULE: ./node_modules/cache-loader/dist/cjs.js?{"cacheDirectory":"node_modules/.cache/vue-loader","cacheIdentifier":"ee00913c-vue-loader-template"}!./node_modules/vuetify-loader/lib/loader.js??ref--4!./node_modules/cache-loader/dist/cjs.js??ref--12-0!./node_modules/babel-loader/lib!./node_modules/vue-loader/lib/loaders/templateLoader.js??ref--7!./node_modules/cache-loader/dist/cjs.js??ref--0-0!./node_modules/vue-loader/lib??vue-loader-options!./src/actionbar/ActionbarSetting.vue?vue&type=template&id=94d80a54
 
 
 
@@ -11291,7 +11380,7 @@ var VAutocomplete_defaultMenuProps = VAutocomplete_extends({}, defaultMenuProps,
 
 
 
-var ActionbarSettingvue_type_template_id_3255e904_render = function render() {
+var ActionbarSettingvue_type_template_id_94d80a54_render = function render() {
   var _vm = this,
     _c = _vm._self._c;
   return _c('div', [_c(VTooltip, {
@@ -11382,15 +11471,26 @@ var ActionbarSettingvue_type_template_id_3255e904_render = function render() {
     }
   }, [_vm._v("Close")])], 1)], 1)], 1)], 1);
 };
-var ActionbarSettingvue_type_template_id_3255e904_staticRenderFns = [];
+var ActionbarSettingvue_type_template_id_94d80a54_staticRenderFns = [];
 
-// CONCATENATED MODULE: ./src/actionbar/ActionbarSetting.vue?vue&type=template&id=3255e904
+// CONCATENATED MODULE: ./src/actionbar/ActionbarSetting.vue?vue&type=template&id=94d80a54
 
-// EXTERNAL MODULE: ./node_modules/core-js/modules/es6.regexp.split.js
-var es6_regexp_split = __webpack_require__("28a5");
+// CONCATENATED MODULE: ./node_modules/@babel/runtime/helpers/esm/typeof.js
+function typeof_typeof(o) {
+  "@babel/helpers - typeof";
+
+  return typeof_typeof = "function" == typeof Symbol && "symbol" == typeof Symbol.iterator ? function (o) {
+    return typeof o;
+  } : function (o) {
+    return o && "function" == typeof Symbol && o.constructor === Symbol && o !== Symbol.prototype ? "symbol" : typeof o;
+  }, typeof_typeof(o);
+}
 
 // EXTERNAL MODULE: ./node_modules/core-js/modules/es6.array.find.js
 var es6_array_find = __webpack_require__("7514");
+
+// EXTERNAL MODULE: ./node_modules/core-js/modules/es6.function.name.js
+var es6_function_name = __webpack_require__("7f7f");
 
 // EXTERNAL MODULE: ./node_modules/core-js/modules/es6.string.includes.js
 var es6_string_includes = __webpack_require__("2fdb");
@@ -11399,6 +11499,7 @@ var es6_string_includes = __webpack_require__("2fdb");
 var es7_array_includes = __webpack_require__("6762");
 
 // CONCATENATED MODULE: ./node_modules/cache-loader/dist/cjs.js??ref--12-0!./node_modules/thread-loader/dist/cjs.js!./node_modules/babel-loader/lib!./node_modules/cache-loader/dist/cjs.js??ref--0-0!./node_modules/vue-loader/lib??vue-loader-options!./src/actionbar/ActionbarSetting.vue?vue&type=script&lang=js
+
 
 
 
@@ -11429,32 +11530,50 @@ var SerialPort = ActionbarSettingvue_type_script_lang_js_engine.util.requireFunc
       SerialPort.list().then(function (ports) {
         if (ports.length > 0) {
           var excludePorts = ["/dev/tty.Bluetooth-Incoming-Port"];
-          _this.comports = ports.filter(function (p) {
+          var mappedPorts = ports.filter(function (p) {
             return !excludePorts.includes(p.comName);
           }).map(function (port) {
             var label = port.comName;
             var description = "".concat(port.pnpId || "", " ").concat(port.manufacturer || "", " ").concat(port.friendlyName || "").toUpperCase();
             var isCH340 = description.includes("CH340") || description.includes("USB-SERIAL") || description.includes("WCH") || description.includes("VID_1A86") || description.includes("CH9102") || description.includes("USB SERIAL") || description.includes("USB SERIAL DEVICE") || description.includes("VID_2E8A");
-            if (isCH340) label += " (CH340)";
+            var isLikelyUsb = !!port.pnpId || /USB|VID_|PID_|ACM|CDC|CH340|CP210|FTDI|SERIAL|ROBOT|RP2040/i.test(description);
+            if (isCH340) label += " (ROBOT)";
             return {
               value: port.comName,
-              text: label
+              text: label,
+              isRobot: isCH340,
+              isLikelyUsb: isLikelyUsb
             };
           });
-          var preferredPortObj = _this.comports.find(function (p) {
-            return p.text.includes("CH340");
-          }) || _this.comports[0];
-          _this.currentPort = preferredPortObj;
+          _this.comports = mappedPorts;
+          var boardName = String(_this.$global.board && _this.$global.board.board_info && _this.$global.board.board_info.name ? _this.$global.board.board_info.name : "").toLowerCase();
+          var bootAutoSelectBoards = ["puppybot", "puppybot6", "titanbot", "minipuppy"];
+          var shouldFallbackFirstPort = bootAutoSelectBoards.includes(boardName);
+          var preferredPortObj = mappedPorts.find(function (p) {
+            return p.isRobot;
+          }) || mappedPorts.find(function (p) {
+            return p.isLikelyUsb;
+          }) || (shouldFallbackFirstPort ? mappedPorts[0] : null) || null;
           _this.baudrate = 921600;
-          var realPort = preferredPortObj && preferredPortObj.value || preferredPortObj;
-          _this.$global.board.package["arduino-avr-actionbar"].comport = realPort;
-          _this.$global.board.package["arduino-avr-actionbar"].baudrate = 921600;
+          if (preferredPortObj) {
+            _this.currentPort = preferredPortObj;
+            var realPort = preferredPortObj && preferredPortObj.value || preferredPortObj;
+            _this.$global.board.package["arduino-avr-actionbar"].comport = realPort;
+            _this.$global.board.package["arduino-avr-actionbar"].baudrate = 921600;
+          } else {
+            _this.currentPort = null;
+            _this.$global.board.package["arduino-avr-actionbar"].comport = "";
+          }
         } else {
           _this.comports = [];
           _this.currentPort = null;
+          _this.$global.board.package["arduino-avr-actionbar"].comport = "";
         }
       }).catch(function (err) {
         console.log("Error on list port", err);
+        _this.comports = [];
+        _this.currentPort = null;
+        _this.$global.board.package["arduino-avr-actionbar"].comport = "";
       });
     }
   },
@@ -11488,8 +11607,8 @@ var SerialPort = ActionbarSettingvue_type_script_lang_js_engine.util.requireFunc
 
 var ActionbarSetting_component = normalizeComponent(
   actionbar_ActionbarSettingvue_type_script_lang_js,
-  ActionbarSettingvue_type_template_id_3255e904_render,
-  ActionbarSettingvue_type_template_id_3255e904_staticRenderFns,
+  ActionbarSettingvue_type_template_id_94d80a54_render,
+  ActionbarSettingvue_type_template_id_94d80a54_staticRenderFns,
   false,
   null,
   null,

@@ -1,0 +1,30 @@
+{
+    "chip":  "esp32c3",
+    "toolchain":  {
+                      "prefix":  "riscv32-esp-elf",
+                      "dir":  "{mother}/tools/riscv32-esp-elf"
+                  },
+    "sdk":  {
+                "root":  "{platform}/sdk/esp32c3"
+            },
+    "flags":  {
+                  "cppflags":  "{sdk}/flags/cpp_flags",
+                  "ldlibs":  "{sdk}/flags/ld_libs",
+                  "cflags":  "{sdk}/flags/c_flags",
+                  "ldflags":  "{sdk}/flags/ld_flags",
+                  "lds":  "{sdk}/flags/ld_scripts",
+                  "includes":  "{sdk}/flags/includes",
+                  "defines":  [
+                                  "{sdk}/flags/defines",
+                                  "-DMBEDTLS_CONFIG_FILE=\\\"mbedtls/esp_config.h\\\""
+                              ]
+              },
+    "flash":  {
+                  "size":  "4MB",
+                  "freq":  "80m",
+                  "boot_app0":  "{mother}/tools/partitions/boot_app0.bin",
+                  "partitions":  "{mother}/tools/partitions/default_md5.bin",
+                  "mode":  "dio",
+                  "chip":  "esp32c3"
+              }
+}

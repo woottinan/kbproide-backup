@@ -352,4 +352,42 @@ Blockly.Blocks['PuppyBot_stop_ch'] = {
     this.setTooltip("");
   }
 };
+
+//เพิ่มใหม่ 17/09/2025
+Blockly.Blocks['PuppyBot_drive_move'] = {
+  init: function() {
+    this.appendDummyInput()
+      .appendField("Drive")
+      .appendField(new Blockly.FieldDropdown([["2WD","2"],["4WD","4"],["6WD","6"]]), "drive")
+      .appendField("direction")
+      .appendField(new Blockly.FieldDropdown([
+        ["⬆ Forward","FWD"],
+        ["⬇ Backward","BWD"],
+        ["⬅ TurnLeft","TL"],
+        ["➡ TurnRight","TR"],
+        ["⟲ SpinLeft","SL"],
+        ["⟳ SpinRight","SR"]
+      ]), "dir");
+
+    this.appendValueInput("speed").setCheck("Number").appendField("speed");
+    this.appendDummyInput().appendField("%");
+    this.appendValueInput("delay_ms").setCheck("Number").appendField("delay (ms)");
+
+    this.appendDummyInput("stopRow")
+      .appendField(new Blockly.FieldCheckbox("FALSE"), "STOP")
+      .appendField("Stop after delay");
+
+    this.appendValueInput("stop_delay")
+      .setCheck("Number")
+      .appendField("stop delay (ms)");
+
+    this.setInputsInline(true);
+    this.setPreviousStatement(true, null);
+    this.setNextStatement(true, null);
+    this.setColour(180);
+    this.setTooltip("เลือกโหมด 2/4/6WD, ทิศทาง, ความเร็ว, เวลาหน่วง และ stop delay");
+  }
+};
+
+
 }

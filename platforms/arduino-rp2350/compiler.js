@@ -1,3 +1,4 @@
+// platforms/arduino-rp2350/compiler.js
 const util = require("util");
 const fs = require("fs");
 const path = require("path");
@@ -7,6 +8,7 @@ const engine = Vue.prototype.$engine;
 const { default: PQueue } = engine.util.requireFunc("p-queue");
 const GB = Vue.prototype.$global;
 const mkdirp = engine.util.requireFunc("mkdirp");
+let lastCompiledBoardName = null;
 
 //---- setup dir and config ----//
 const platformName = "arduino-rp2350";
@@ -20,9 +22,34 @@ const uf2conv_path = platform_path + "/tools/uf2conv.py";
 const picotool_path =
   platformDirectory + "/tools/pqt-picotool/4.1.0-1aec55e/picotool.exe";
 
+// ---------- logging helpers (with color & UI channel) ----------
+const supportsAnsi = () => process.stdout && process.stdout.isTTY;
+const colorize = (s, code) => (supportsAnsi() ? `\x1b[${code}m${s}\x1b[0m` : s);
+const c = {
+  red: (s) => colorize(s, 31),
+  yellow: (s) => colorize(s, 33),
+  green: (s) => colorize(s, 32),
+  cyan: (s) => colorize(s, 36),
+};
+
+function emitUILog(level, text) {
+  // ช่องทางเดิม
+  GB.$emit("compile-log", `[arduino-rp2350] : ${text}`);
+  // ช่องทางใหม่มี level ให้ UI จัดสีได้
+  GB.$emit("compile-log-html", { level, text });
+}
+
 const log = (msg) => {
   console.log(`[arduino-rp2350] : ${msg}`);
-  GB.$emit("compile-log", `[arduino-rp2350] : ${msg}`);
+  emitUILog("info", msg);
+};
+const logWarn = (msg) => {
+  console.log(c.yellow(`[arduino-rp2350] : ${msg}`));
+  emitUILog("warn", msg);
+};
+const logError = (msg) => {
+  console.log(c.red(`[arduino-rp2350] : ${msg}`));
+  emitUILog("error", msg);
 };
 
 const ospath = function (p) {
@@ -35,17 +62,171 @@ const ospath = function (p) {
 const getFileName = (file) => path.basename(file);
 const getName = (file) => getFileName(file).split(".")[0];
 
+// ---------- diagnostics helpers (ทำเส้นแดงใน editor) ----------
+function parseGccDiagnostics(raw) {
+  const lines = String(raw || "").split(/\r?\n/);
+  const out = [];
+  const rx1 =
+    /^(.+?):(\d+):(\d+):\s+(fatal error|error|warning|note):\s+(.+)$/i;
+  const rx2 = /^(.+?):(\d+):\s+(fatal error|error|warning|note):\s+(.+)$/i;
+  for (const ln of lines) {
+    let m = ln.match(rx1);
+    if (m) {
+      const [, file, l, c, sev, msg] = m;
+      out.push({
+        file,
+        line: Math.max(1, parseInt(l, 10)),
+        column: Math.max(1, parseInt(c, 10)),
+        endLine: Math.max(1, parseInt(l, 10)),
+        endColumn: Math.max(2, parseInt(c, 10) + 1),
+        message: msg.trim(),
+        severity: /warning/i.test(sev) ? "warning" : "error",
+      });
+      continue;
+    }
+    m = ln.match(rx2);
+    if (m) {
+      const [, file, l, sev, msg] = m;
+      out.push({
+        file,
+        line: Math.max(1, parseInt(l, 10)),
+        column: 1,
+        endLine: Math.max(1, parseInt(l, 10)),
+        endColumn: 2,
+        message: msg.trim(),
+        severity: /warning/i.test(sev) ? "warning" : "error",
+      });
+    }
+  }
+  return out;
+}
+
+function emitEditorDiagnostics(raw) {
+  const diags = parseGccDiagnostics(raw).filter((d) => d.severity === "error");
+  if (!diags.length) return;
+  GB.$emit("editor-diagnostics", {
+    origin: "arduino-rp2350",
+    diagnostics: diags,
+  });
+}
+
+function clearEditorDiagnostics() {
+  GB.$emit("editor-diagnostics", { origin: "arduino-rp2350", diagnostics: [] });
+}
+
+// --- Pretty error formatting (no huge JSON/cmd dump) ---
+const shortPath = (p) => (p ? String(p).split(/[\\/]/).pop() : "");
+function formatPrettyError({ message, stderr, stage, file }) {
+  const text = (stderr || message || "").replace(/\r/g, "");
+  // GCC/Clang form: path/file.cpp:line:col: error|warning: msg
+  const m = text.match(
+    /([A-Za-z]:[\\/].*?|\S*?)([^:\\/\n]*\.(?:c|cpp)):(\d+)(?::(\d+))?:\s*(error|warning):\s*([^\n]+)/i
+  );
+  let loc = "",
+    kind = "ERROR",
+    msg = "",
+    blockNote = "";
+  if (m) {
+    const fname = shortPath(m[2]);
+    const line = m[3],
+      col = m[4] || "";
+    kind = (m[5] || "error").toUpperCase();
+    msg = (m[6] || "").trim();
+    loc = `${fname}:${line}${col ? ":" + col : ""}`;
+
+    // ถ้าเป็น sketch.cpp ลองแมปไปยังบล็อกในโหมดบล็อก
+    if (
+      (stage === "compile" || stage === "link") &&
+      /sketch\.cpp$/i.test(fname)
+    ) {
+      const b = findBlockByLine(parseInt(line, 10));
+      if (b) blockNote = ` [BLOCK: ${b.label || b.id}]`;
+    }
+  }
+  const n = text.match(/note:.*previously declared.*?:(\d+)(?::(\d+))?/i);
+  const prev = n
+    ? ` (ประกาศไว้ก่อนที่บรรทัด ${n[1]}${n[2] ? ":" + n[2] : ""})`
+    : "";
+  const header =
+    (stage ? stage.toUpperCase() : "ERROR") + (loc ? ` @ ${loc}` : "");
+  if (msg) return `${header}${blockNote} — ${msg}${prev}`;
+
+  // fallback
+  const first = (text.split("\n").find((l) => l.trim()) || "").trim();
+  const f = shortPath(file);
+  return `${header}${blockNote}${f ? " " + f : ""} — ${
+    first || "ไม่ทราบสาเหตุ"
+  }`;
+}
+
+// ===== Block-index helpers (สำหรับโหมดบล็อก) =====
+let BLOCK_INDEX = null;
+/**
+ * ก่อนโค้ดของแต่ละบล็อกควรมีคอมเมนต์มาร์กเกอร์ เช่น:
+ *   // [KBIDE_BLOCK id="move_forward" label="Move Forward (speed:50)"]
+ */
+const BLOCK_MARKER_RE =
+  /^\s*\/\/\s*\[KBIDE_BLOCK\s+id="([^"]+)"(?:\s+label="([^"]*)")?\s*\]\s*$/;
+
+/** สแกน sourceCode คืน [{id,label,startLine,endLine}, ...] */
+function buildBlockIndexFromSource(sourceCode) {
+  const lines = sourceCode.replace(/\r/g, "").split("\n");
+  const marks = [];
+  for (let i = 0; i < lines.length; i++) {
+    const m = lines[i].match(BLOCK_MARKER_RE);
+    if (m)
+      marks.push({
+        id: m[1],
+        label: m[2] || "",
+        startLine: i + 1,
+        endLine: null,
+      });
+  }
+  for (let i = 0; i < marks.length; i++) {
+    marks[i].endLine =
+      i + 1 < marks.length ? marks[i + 1].startLine - 1 : lines.length;
+  }
+  return marks;
+}
+/** หา block ที่ครอบบรรทัด line (1-based) */
+function findBlockByLine(line) {
+  if (!BLOCK_INDEX || !BLOCK_INDEX.length) return null;
+  for (const b of BLOCK_INDEX) {
+    if (line >= b.startLine && line <= b.endLine) return b;
+  }
+  return null;
+}
+
+/** ให้ error ที่โยนออกไปมี stderr/stdout เสมอ + ส่ง diagnostics เข้า editor */
+function enrichAndThrow({ stage, file, execErr, prettyMessage, cb }) {
+  logError(prettyMessage);
+  if (execErr && (execErr.stderr || execErr.stdout || execErr.message)) {
+    emitEditorDiagnostics(execErr.stderr || execErr.stdout || execErr.message);
+  }
+  if (typeof cb === "function") cb(prettyMessage);
+  const ex = new Error(prettyMessage);
+  ex.error = prettyMessage;
+  ex.stderr = (execErr && (execErr.stderr != null ? execErr.stderr : "")) || "";
+  ex.stdout = (execErr && (execErr.stdout != null ? execErr.stdout : "")) || "";
+  ex.stage = stage;
+  ex.file = file;
+  throw ex;
+}
+
 //=====================================//
 async function compile(rawCode, boardName, config, cb) {
   log(`compiler.compile platformDir = ${platformDirectory}`);
 
-  const boardDirectory = `${engine.util.boardDir}/${GB.board.board_info.name}`;
+  const currentBoardName =
+    (GB.board && GB.board.board_info && GB.board.board_info.name) || "";
+  const boardDirectory = `${engine.util.boardDir}/${currentBoardName}`;
   const boardContext = JSON.parse(
     fs.readFileSync(boardDirectory + "/context.json", "utf8")
   );
   const build_dir = `${boardDirectory}/build`;
+  const boardChanged = lastCompiledBoardName !== currentBoardName;
 
-  if (!GB.not_first_compile) {
+  if (!GB.not_first_compile || boardChanged) {
     if (fs.existsSync(build_dir)) {
       // Clear build folder
       engine.util.rmdirf(build_dir);
@@ -53,6 +234,9 @@ async function compile(rawCode, boardName, config, cb) {
     mkdirp.sync(build_dir);
 
     GB.not_first_compile = true;
+    lastCompiledBoardName = currentBoardName;
+  } else if (!fs.existsSync(build_dir)) {
+    mkdirp.sync(build_dir);
   }
 
   const requiredDirs = [
@@ -72,10 +256,10 @@ async function compile(rawCode, boardName, config, cb) {
   let sourceCode = "";
   let codeContext = {};
   if (config.isSourceCode) {
-    // if code mode
+    // code mode
     sourceCode = rawCode;
 
-    // Searching all include to find matched used plugin file
+    // Search includes → collect plugin sources
     codeContext = {
       plugins_sources: [],
       plugins_includes_switch: [],
@@ -85,15 +269,13 @@ async function compile(rawCode, boardName, config, cb) {
     let m;
     while ((m = incsRex.exec(sourceCode))) {
       let incFile = m[1].trim();
-
-      // Lookup plugin exist inc file and not added to compiled files.
       let includedPlugin = pluginInfo.categories.find(
         (obj) =>
           obj.sourceFile.includes(incFile) &&
           !codeContext.plugins_includes_switch.includes(obj.sourceIncludeDir)
       );
       if (includedPlugin) {
-        log("Include Plugin to compiler => " + includedPlugin.category.name);
+        log(`Include Plugin to compiler => ${includedPlugin.category.name}`);
         codeContext.plugins_includes_switch.push(
           includedPlugin.sourceIncludeDir
         );
@@ -104,7 +286,7 @@ async function compile(rawCode, boardName, config, cb) {
       }
     }
   } else {
-    // if block mode, use codegen
+    // block mode → use codegen
     let codegen = null;
     if (fs.existsSync(`${boardDirectory}/codegen.js`)) {
       codegen = require(`${boardDirectory}/codegen.js`);
@@ -114,12 +296,24 @@ async function compile(rawCode, boardName, config, cb) {
     if (codegen) {
       const res = codegen.generate(rawCode);
       sourceCode = res.sourceCode;
-      codeContext = res.codeContext;
+      codeContext = res.codeContext || {};
     }
   }
 
   const sketch_path = `${build_dir}/sketch.cpp`;
   fs.writeFileSync(sketch_path, sourceCode, "utf8");
+
+  // สร้างดัชนีบล็อกจากซอร์ส (ถ้ามีมาร์กเกอร์)
+  try {
+    BLOCK_INDEX = buildBlockIndexFromSource(sourceCode);
+    if (BLOCK_INDEX && BLOCK_INDEX.length) {
+      log(`Indexed ${BLOCK_INDEX.length} code blocks for error mapping.`);
+    } else {
+      BLOCK_INDEX = null;
+    }
+  } catch {
+    BLOCK_INDEX = null;
+  }
 
   log(">>> Compile Files ...");
 
@@ -132,8 +326,8 @@ async function compile(rawCode, boardName, config, cb) {
   compiler.libraries = {};
   compiler.libraries.ldflags = "";
 
-  // compiler.warning_flags = "-Werror=return-type"; // เปิดเพื่อดู warning เป็น error
-  compiler.warning_flags = "-w"; // ปิด warning ทั้งหมด
+  // ปิด warning ทั้งหมดเพื่อกัน dialog รบกวน
+  compiler.warning_flags = "-w";
 
   let build = {};
 
@@ -163,7 +357,7 @@ async function compile(rawCode, boardName, config, cb) {
 
   build.extra_flags = "";
 
-  // board will overridden
+  // board override
   build.board = GB.board.board_info.name;
   build.arch = "RP2350";
   build.f_cpu = "150000000L";
@@ -193,7 +387,7 @@ async function compile(rawCode, boardName, config, cb) {
 
   compiler.defines = `-DPICO_RP2350 -DCFG_TUSB_MCU=OPT_MCU_RP2350 ${
     build.usbvid
-  } ${build.usbpid} ${build.usbpwr} ${build.usb_manufacturer} ${
+  } ${build.usbpwr} ${build.usb_manufacturer} ${
     build.usb_product
   } -DARDUINO_VARIANT="${
     build.variant || GB.board.board_info.name
@@ -264,7 +458,7 @@ async function compile(rawCode, boardName, config, cb) {
   compiler.size = {};
   compiler.size.cmd = "arm-none-eabi-size";
 
-  compiler.define = "-DARDUINO="; // TODO: why define it ? not use !
+  compiler.define = "-DARDUINO="; // not used
 
   compiler.readelf = {};
   compiler.readelf.cmd = "arm-none-eabi-readelf";
@@ -277,8 +471,6 @@ async function compile(rawCode, boardName, config, cb) {
   compiler.elf2hex.extra_flags = "";
 
   // Compile patterns
-  // ----------------
-
   let recipe = {};
 
   // Compile c files
@@ -303,30 +495,34 @@ async function compile(rawCode, boardName, config, cb) {
   // Create output (UF2 file)
   recipe.objcopy_uf2_pattern = `"${picotool_path}" uf2 convert "{elf_file}" "{uf2_file}" --family rp2350-arm-s --abs-block`;
 
-  const plugins_includes_dir = [];
-
   // Gen include dir
   let includes_dir = [];
-  includes_dir.push(`${platformDirectory}/sdk/cores/rp2350`); // platform sdk
-  includes_dir.push(`${platformDirectory}/lib/${build.chip}`); // platform lib includes
-  includes_dir.push(`${platformDirectory}/include`); // platform include dir
-  includes_dir.push(`${boardDirectory}/include`); // board include dir
-  includes_dir = includes_dir.concat(codeContext.plugins_includes_switch); // plugin includes
+  includes_dir.push(`${platformDirectory}/sdk/cores/rp2350`);
+  includes_dir.push(`${platformDirectory}/lib/${build.chip}`);
+  includes_dir.push(`${platformDirectory}/include`);
+  includes_dir.push(`${boardDirectory}/include`);
+  includes_dir = includes_dir.concat(codeContext.plugins_includes_switch || []);
 
   // Gen sources dir
   let sources_cores_dir = [];
-  sources_cores_dir.push(`${platformDirectory}/sdk/cores/rp2350`); // platform sdk
-  sources_cores_dir.push(`${platformDirectory}/include`); // platform include dir
-  sources_cores_dir.push(`${boardDirectory}/include`); // board include dir
+  sources_cores_dir.push(`${platformDirectory}/sdk/cores/rp2350`);
+  sources_cores_dir.push(`${platformDirectory}/include`);
+  sources_cores_dir.push(`${boardDirectory}/include`);
 
   // Build source files
   const buildSourceFile = async (source_dir, source_file) => {
-    log("Compiling => " + source_file);
+    log(`Compiling => ${source_file}`);
 
     const file_name = getFileName(source_file);
-    const object_file = source_file.replace(source_dir, build_dir) + ".o";
 
+    // object_file path (แปลงไป build_dir)
+    let relPath = path.relative(source_dir, source_file);
+    relPath = relPath.replace(/\.\.[/\\]/g, "_"); // กันหลุดนอก
+    const object_file = path.normalize(path.join(build_dir, relPath + ".o"));
+
+    // 👇 ประกาศ cmd ตรงนี้
     let cmd = "";
+
     if (source_file.endsWith(".c")) {
       cmd = recipe.c_o_pattern;
     } else if (source_file.endsWith(".cpp")) {
@@ -334,13 +530,15 @@ async function compile(rawCode, boardName, config, cb) {
     } else if (source_file.endsWith(".s") || source_file.endsWith(".S")) {
       cmd = recipe.S_o_pattern;
     }
+
     cmd = cmd.replace(
       "{includes}",
       includes_dir.map((dir) => `-I"${dir}"`).join(" ")
     );
-    cmd = cmd.replace("{source_file}", source_file);
-    cmd = cmd.replace("{object_file}", object_file);
-    cmd = ospath(cmd).replace(/\s\s+/g, " ");
+    cmd = cmd
+      .replace("{source_file}", `"${ospath(source_file)}"`)
+      .replace("{object_file}", `"${ospath(object_file)}"`);
+    cmd = cmd.replace(/\s\s+/g, " ");
 
     // make dir if needs
     const dir = path.dirname(object_file);
@@ -348,15 +546,31 @@ async function compile(rawCode, boardName, config, cb) {
       fs.mkdirSync(dir, { recursive: true });
     }
 
-    const { stderr } = await execPromise(cmd, { cwd: boardDirectory });
-    if (!stderr) {
-      log(`Compiled ... ${source_file} OK.`);
-      cb(`compiling... ${file_name} ok.`);
-    } else {
-      log(`Compiled... ${source_file} OK. (with warnings)`);
-      cb({
+    try {
+      const { stdout, stderr } = await execPromise(cmd, {
+        cwd: boardDirectory,
+        maxBuffer: 10 * 1024 * 1024,
+      });
+      if (stderr) {
+        logWarn(`Compiled... ${source_file} OK. (with warnings)`);
+        if (typeof cb === "function") cb({ file: file_name, warning: stderr });
+      } else {
+        log(`Compiled ... ${source_file} OK.`);
+        if (typeof cb === "function") cb(`compiling... ${file_name} ok.`);
+      }
+    } catch (e) {
+      const pretty = formatPrettyError({
+        message: e && e.message,
+        stderr: e && e.stderr,
+        stage: "compile",
         file: file_name,
-        error: stderr,
+      });
+      enrichAndThrow({
+        stage: "compile",
+        file: file_name,
+        execErr: e,
+        prettyMessage: pretty,
+        cb,
       });
     }
 
@@ -364,24 +578,42 @@ async function compile(rawCode, boardName, config, cb) {
   };
 
   const archiveFile = async (object_file, archive_file) => {
-    log("Archives => " + object_file);
+    log(`Archives => ${object_file}`);
 
     const file_name = getFileName(object_file);
 
     let cmd = recipe.ar_pattern;
-    cmd = cmd.replace("{archive_file}", archive_file);
-    cmd = cmd.replace("{object_file}", object_file);
-    cmd = ospath(cmd).replace(/\s\s+/g, " ");
+    cmd = cmd
+      .replace("{archive_file}", `"${ospath(archive_file)}"`)
+      .replace("{object_file}", `"${ospath(object_file)}"`);
 
-    const { stderr } = await execPromise(cmd, { cwd: boardDirectory });
-    if (!stderr) {
-      log(`Archives ... ${object_file} OK.`);
-      cb(`archives... ${file_name} ok.`);
-    } else {
-      log(`Archives... ${file_name} OK. (with warnings)`);
-      cb({
+    cmd = cmd.replace(/\s\s+/g, " ");
+
+    try {
+      const { stderr } = await execPromise(cmd, {
+        cwd: boardDirectory,
+        maxBuffer: 10 * 1024 * 1024,
+      });
+      if (stderr) {
+        logWarn(`Archives... ${file_name} OK. (with warnings)`);
+        if (typeof cb === "function") cb({ file: file_name, warning: stderr });
+      } else {
+        log(`Archives ... ${object_file} OK.`);
+        if (typeof cb === "function") cb(`archives... ${file_name} ok.`);
+      }
+    } catch (e) {
+      const pretty = formatPrettyError({
+        message: e && e.message,
+        stderr: e && e.stderr,
+        stage: "archive",
         file: file_name,
-        error: null,
+      });
+      enrichAndThrow({
+        stage: "archive",
+        file: file_name,
+        execErr: e,
+        prettyMessage: pretty,
+        cb,
       });
     }
 
@@ -391,7 +623,6 @@ async function compile(rawCode, boardName, config, cb) {
   // Build core file & Archives
   const archive_core_file = `${build_dir}/core.a`;
   if (!fs.existsSync(archive_core_file)) {
-    // Find cores file
     const cores_object_files = [];
     for (const source_dir of sources_cores_dir) {
       const source_files = engine.util
@@ -402,13 +633,11 @@ async function compile(rawCode, boardName, config, cb) {
             f.endsWith(".c") ||
             f.endsWith(".s") ||
             f.endsWith(".S")
-        ); // find .c, .cpp, .s, .S
+        );
       for (const source_file of source_files) {
         cores_object_files.push(await buildSourceFile(source_dir, source_file));
       }
     }
-
-    // caching cores file via archives .o to core.a
     for (const object_file of cores_object_files) {
       await archiveFile(object_file, archive_core_file);
     }
@@ -416,7 +645,7 @@ async function compile(rawCode, boardName, config, cb) {
 
   // Build plugin
   const plugin_object_files = [];
-  for (const source_file of codeContext.plugins_sources) {
+  for (const source_file of codeContext.plugins_sources || []) {
     const source_dir = path.dirname(source_file);
     plugin_object_files.push(await buildSourceFile(source_dir, source_file));
   }
@@ -430,12 +659,9 @@ async function compile(rawCode, boardName, config, cb) {
     const file_name = getFileName(elf_file);
 
     log(`>>> Linking... ${elf_file}`);
-    cb(`linking... ${file_name}`);
+    if (typeof cb === "function") cb(`linking... ${file_name}`);
 
-    const object_files = [
-      `${sketch_path}.o`, // sketch file
-      ...plugin_object_files, // plugin
-    ]
+    const object_files = [`${sketch_path}.o`, ...plugin_object_files]
       .map((f) => `"${path.normalize(f)}"`)
       .join(" ");
 
@@ -444,60 +670,117 @@ async function compile(rawCode, boardName, config, cb) {
       recipe.linking_prelink2_pattern,
       recipe.c_combine_pattern,
     ]) {
-      let cmd = recipe_pattern;
-      cmd = cmd.replace("{object_files}", object_files);
-      cmd = cmd.replace("{archive_file}", archive_core_file);
-      cmd = cmd.replace("{elf_file}", elf_file);
-      cmd = ospath(cmd).replace(/\s\s+/g, " ");
+      let cmd = recipe_pattern
+        .replace("{object_files}", object_files)
+        .replace("{archive_file}", `"${ospath(archive_core_file)}"`)
+        .replace("{elf_file}", `"${ospath(elf_file)}"`);
+      cmd = cmd.replace(/\s\s+/g, " ");
 
-      const { stderr } = await execPromise(cmd, { cwd: boardDirectory });
-      if (stderr) {
-        throw stderr;
+      try {
+        const { stderr } = await execPromise(cmd, {
+          cwd: boardDirectory,
+          maxBuffer: 10 * 1024 * 1024,
+        });
+        if (stderr) {
+          if (typeof cb === "function")
+            cb({ file: file_name, warning: stderr });
+          logWarn(`Link stage warning:\n${stderr}`);
+        }
+      } catch (e) {
+        const pretty = formatPrettyError({
+          message: e && e.message,
+          stderr: e && e.stderr,
+          stage: "link",
+          file: file_name,
+        });
+        enrichAndThrow({
+          stage: "link",
+          file: file_name,
+          execErr: e,
+          prettyMessage: pretty,
+          cb,
+        });
       }
     }
     log(`Linking ... ${elf_file} OK.`);
-    cb(`linking... ${file_name} ok.`);
+    if (typeof cb === "function") cb(`linking... ${file_name} ok.`);
   }
 
   // Create .uf2 file
   const uf2_file = `${build_dir}/firmware.uf2`;
   {
     log(`>>> Create .uf2 file ... ${uf2_file}`);
-    cb(`create UF2 file ...`);
+    if (typeof cb === "function") cb(`create UF2 file ...`);
 
     const elf_file = `${build_dir}/firmware.elf`;
 
-    // แปลง ELF เป็น UF2 ด้วย picotool ใช้ family rp2350-arm-s และ abs-block
-    let cmd = `${ospath(
-      picotool_path
-    )} uf2 convert ${elf_file} ${uf2_file} --family rp2350-arm-s --abs-block`;
-    const { stderr } = await execPromise(cmd, { cwd: boardDirectory });
-    if (stderr) {
-      throw stderr;
+    let cmd = `"${ospath(picotool_path)}" uf2 convert "${ospath(
+      elf_file
+    )}" "${ospath(uf2_file)}" --family rp2350-arm-s --abs-block`;
+
+    try {
+      const { stderr } = await execPromise(cmd, {
+        cwd: boardDirectory,
+        maxBuffer: 10 * 1024 * 1024,
+      });
+      if (stderr) {
+        if (typeof cb === "function")
+          cb({ file: "firmware.uf2", warning: stderr });
+        logWarn(`UF2 convert warning:\n${stderr}`);
+      }
+      // เสร็จครบ เคลียร์เส้นแดง
+      clearEditorDiagnostics();
+    } catch (e) {
+      const pretty = formatPrettyError({
+        message: e && e.message,
+        stderr: e && e.stderr,
+        stage: "uf2",
+        file: "firmware.uf2",
+      });
+      enrichAndThrow({
+        stage: "uf2",
+        file: "firmware.uf2",
+        execErr: e,
+        prettyMessage: pretty,
+        cb,
+      });
     }
 
     log(`Create ... ${uf2_file} OK.`);
-    cb(`create UF2 file ok.`);
+    if (typeof cb === "function") cb(`create UF2 file ok.`);
   }
 }
 
 async function flash(port, baudrate = 921600) {
   const uf2_file = `${engine.util.boardDir}/${GB.board.board_info.name}/build/firmware.uf2`;
 
-  let cmd = `"${python3_path}" "${uf2conv_path}" --serial "${port}" --family RP2040 --deploy "${uf2_file}"`;
+  let cmd = `"${ospath(python3_path)}" "${ospath(
+    uf2conv_path
+  )}" --serial "${port}" --family RP2040 --deploy "${ospath(uf2_file)}"`;
 
   log(`Flashing via serial port ${port} ... ${getFileName(uf2_file)}`);
 
   try {
-    const { stdout, stderr } = await execPromise(ospath(cmd));
+    const { stdout, stderr } = await execPromise(cmd, {
+      maxBuffer: 10 * 1024 * 1024,
+    });
     if (stdout) log(`Flashing stdout: ${stdout}`);
-    if (stderr) log(`Flashing stderr: ${stderr}`);
+    if (stderr) logWarn(`Flashing stderr: ${stderr}`);
     log("Flashing complete.");
-  } catch (error) {
-    log(`Flashing error: ${error.message}`);
-    if (error.stdout) log(`Error stdout: ${error.stdout}`);
-    if (error.stderr) log(`Error stderr: ${error.stderr}`);
-    throw error;
+  } catch (e) {
+    const pretty = formatPrettyError({
+      message: e && e.message,
+      stderr: e && e.stderr,
+      stage: "flash",
+      file: getFileName(uf2_file),
+    });
+    enrichAndThrow({
+      stage: "flash",
+      file: getFileName(uf2_file),
+      execErr: e,
+      prettyMessage: pretty,
+      cb: null,
+    });
   }
 }
 

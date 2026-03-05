@@ -1,0 +1,16 @@
+{
+  "name" : "KB-HX711WEIGHT",
+  "title": "KB-HX711WEIGHT",
+  "category" : "Sensors",
+  "keywords": "load cell, weight, weight sensor",
+  "description": "An library to interface the Avia Semiconductor HX711 24-Bit Analog-to-Digital Converter (ADC) for Weight Scales.",
+  "homepage": "https://github.com/bogde/HX711/",
+  "license": "MIT",
+  "git": "https://github.com/cmmc-kbide/HX711/",
+  "author": "bogde | block by Comdet",
+  "url": "https://github.com/bogde/HX711/",
+  "version": "0.7.2",
+  "board" : "",
+  "platform": ["arduino-avr","arduino-esp32"],
+  "image" : "/static/display.jpg"
+}

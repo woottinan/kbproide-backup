@@ -10,7 +10,7 @@ module.exports = {
   download_url:
     "https://woottinan.github.io/kbide-board-repo/boards/PuppyBot6/PuppyBot6.zip",
   image: "/static/cover.jpg",
-  version: "2.7.0",
+  version: "3.4.8",
   fqbn: "rp2040:rp2040:puppybot6",
   corePath: "arduino-rp2350",
 };

@@ -1,0 +1,42 @@
+{
+  "chip": "esp32c3",
+  "cflags": [
+    "-DARDUINO=10819",
+    "-DARDUINO_ARCH_ESP32",
+    "-DESP32C3",
+    "-DESP_PLATFORM",
+    "-DCONFIG_IDF_TARGET_ESP32C3",
+    "-DARDUINO_USB_MODE=1",
+    "-DARDUINO_USB_CDC_ON_BOOT=1",
+    "-DCONFIG_ARDUHAL_USB_CDC_ON_BOOT=1",
+    "-DCONFIG_PARTITION_TABLE_MD5=1",
+    "-DCONFIG_ESP_COREDUMP_ENABLE=0",
+    "-DMBEDTLS_CONFIG_FILE=\\\"mbedtls/esp_config.h\\\"",
+    "-include",
+    "{platform}/include/mbedtls_preinclude.h",
+    "-I\"{board}/include\"",
+    "-I\"{board}/include/Invn\"",
+    "-I\"{board}/include/Invn/Devices\"",
+    "-I\"{board}/include/Invn/Devices/Drivers\"",
+    "-I\"{board}/include/Invn/Devices/Drivers/Icm20948\""
+  ],
+  "cpp_options": [
+    "-include",
+    "{platform}/include/mbedtls_preinclude.h",
+    "-include",
+    "Arduino.h"
+  ],
+  "libflags": [],
+  "flash": {
+    "mode": "dio",
+    "freq": "80m",
+    "size": "4MB",
+    "map": {
+      "0x0": "{platform}/sdk/esp32c3/bin/bootloader_dio_80m.bin",
+      "0xe000": "{mother}/tools/partitions/boot_app0.bin",
+      "0x8000": "{mother}/tools/partitions/default_md5.bin",
+      "0x10000": "{app}/{board}.bin"
+    }
+  }
+}
+

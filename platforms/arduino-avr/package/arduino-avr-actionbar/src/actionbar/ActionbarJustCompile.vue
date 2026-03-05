@@ -42,7 +42,7 @@
                                 {{stepResult["1"].msg}}
                             </v-stepper-content>
 
-                            <v-stepper-step step="2" :complete="compileStep >= 2"
+                            <v-stepper-step step="2" :complete="compileStep >= 2 && stepResult['2'].result"
                                             :rules="[()=>{ return stepResult['2'].result }]">
                                 Compile the code
                                 <small v-if="compileStep > 2">{{stepResult["2"].msg}}</small>
@@ -82,6 +82,7 @@
         compileStep: 1,
         compileDialog: false,
         failed: false,
+        runToken: 0,
         stepResult: {
           "1": {
             result: true,
@@ -107,24 +108,58 @@
 
     },
     methods: {
-      updateCompileStep(step) {
-        this.compileStep = step;
-      },
-      run() { //find port and mac
-        G.$emit("compile-begin"); //<<<<< fire event
-        this.updateCompileStep(1);
+      _resetStepState() {
+        this.compileStep = 1;
+        this.failed = false;
         this.stepResult["1"].result = true;
         this.stepResult["2"].result = true;
         this.stepResult["3"].result = true;
-        this.failed = false;
+        this.stepResult["1"].msg = "";
+        this.stepResult["2"].msg = "";
+        this.stepResult["3"].msg = "";
+      },
+      updateCompileStep(step) {
+        this.compileStep = step;
+      },
+      _translateCompileErrorThai(errors) {
+        const raw = Array.isArray(errors)
+          ? errors
+              .filter(Boolean)
+              .map((e) =>
+                typeof e === "string"
+                  ? e
+                  : e && (e.stderr || e.message || e.error)
+                  ? e.stderr || e.message || e.error
+                  : String(e)
+              )
+              .join("\n")
+          : typeof errors === "string"
+          ? errors
+          : errors && (errors.stderr || errors.message || errors.error)
+          ? errors.stderr || errors.message || errors.error
+          : String(errors || "");
+        const full = raw.trim();
+        const generic = "\u0e04\u0e2d\u0e21\u0e44\u0e1e\u0e25\u0e4c\u0e44\u0e21\u0e48\u0e1c\u0e48\u0e32\u0e19: \u0e42\u0e04\u0e49\u0e14\u0e1c\u0e34\u0e14\u0e2b\u0e23\u0e37\u0e2d\u0e40\u0e02\u0e35\u0e22\u0e19\u0e42\u0e04\u0e49\u0e14\u0e44\u0e21\u0e48\u0e04\u0e23\u0e1a";
+        if (!full) {
+          return generic;
+        }
+        // Just compile flow should always report compile-oriented feedback.
+        return generic;
+      },
+      run() { //find port and mac
+        const token = ++this.runToken;
+        G.$emit("compile-begin"); //<<<<< fire event
+        this._resetStepState();
         console.log("---> step 1 <---");
-        this.stepResult["1"].msg = `Compiling..`;
+        this.stepResult["1"].msg = `Finding board ...`;
         const p = new Promise((resolve, reject) => {
           resolve({mac: "ff:ff:ff:ff:ff"});
         });
         p.then(boardMac => {
+          if (token !== this.runToken) return;
           mac = boardMac.mac;
           boardName = mac.replace(/:/g, "-");
+          this.stepResult["1"].msg = "check";
           this.updateCompileStep(2);
           console.log("---> step 2 <---");
           this.stepResult["2"].msg = "Compile board ... ";
@@ -141,34 +176,52 @@
           };
           //console.log(`calling boardCompiler.. from ActionbarJustCompile.`);
           return boardCompiler.compile(rawCode, boardName, config, (status) => {
+            if (token !== this.runToken) return;
             this.updateCompileStep(2);
-            if (!this.failed) {
-              this.stepResult["2"].msg = status;
-            }
+            // Keep detailed progress in console, not in dialog text.
+            console.log(`[compile] ${status}`);
           });
         }).then(() => {
+          if (token !== this.runToken) return;
           this.updateCompileStep(3);
           this.stepResult["2"].msg = "Compile done!";
           console.log("---> step 3 <---");
           G.$emit("compile-success"); //<<<<< fire event
         }).catch(err => {
+          if (token !== this.runToken) return;
           console.log("------ process error ------");
           engine.util.compiler.parseError(err).then(errors => {
+            if (token !== this.runToken) return;
             console.error(`errors:`, errors);
             G.$emit("compile-error",errors); //<<<<< fire event
             this.failed = true;
             if (this.compileStep == 1) {
-              this.stepResult["1"].msg = "";
-              this.stepResult["1"].result = false;
+              this.updateCompileStep(2);
+              this.stepResult["2"].msg = this._translateCompileErrorThai(
+                errors
+              );
+              this.stepResult["2"].result = false;
             } else if (this.compileStep == 2) {
-              this.stepResult["2"].msg = `${errors.join("\n")}`;
+              this.stepResult["2"].msg = this._translateCompileErrorThai(
+                errors
+              );
               this.stepResult["2"].result = false;
             } else if (this.compileStep == 3) {
-              this.stepResult["3"].msg = "Cannot upload program : " + err;
+              this.stepResult["3"].msg = this._translateCompileErrorThai([
+                errors,
+                err,
+              ]);
               this.stepResult["3"].result = false;
             }
           }).catch(errors => {
+            if (token !== this.runToken) return;
             console.log("errors", errors, err);
+            if (this.compileStep == 1) {
+              this.updateCompileStep(2);
+              this.stepResult["2"].msg =
+                "\u0e04\u0e2d\u0e21\u0e44\u0e1e\u0e25\u0e4c\u0e44\u0e21\u0e48\u0e1c\u0e48\u0e32\u0e19: \u0e42\u0e04\u0e49\u0e14\u0e1c\u0e34\u0e14\u0e2b\u0e23\u0e37\u0e2d\u0e40\u0e02\u0e35\u0e22\u0e19\u0e42\u0e04\u0e49\u0e14\u0e44\u0e21\u0e48\u0e04\u0e23\u0e1a";
+              this.stepResult["2"].result = false;
+            }
             this.failed = true;
           });
           this.failed = true;
@@ -179,6 +232,8 @@
       "compileDialog": function(val) {
         if (val) {//on opening
           this.run();
+        } else {
+          this.runToken++;
         }
       },
     },

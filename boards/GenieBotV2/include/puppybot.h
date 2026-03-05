@@ -283,8 +283,8 @@ void wait_SW1() {
         drawString(0,0,"Calibrate");
         display.display();
         delay(500);
-        motor(1,20);
-        motor(2,20);
+        motor(1,15);
+        motor(2,15);
         setCalibrate(300);
         ao();
         display.clearDisplay();
@@ -308,8 +308,8 @@ void wait_SW1() {
             drawString(28,40,String(PID_Min[8]));
             display.display();
         delay(2000);
-        motor(1,-20);
-        motor(2,-20);
+        motor(1,-15);
+        motor(2,-15);
         setCalibrate(300);
         ao();
         display.clearDisplay();
@@ -720,15 +720,15 @@ void setSensitive_F(int _SensorSensitive)
     _Sensitive_F = _SensorSensitive;
 }
 void PID_set_Min(int S0,int S1,int S2,int S3,int S4,int S5,int S6,int S7){
-  PID_Min[0] = S0;PID_Min[1] = S1;PID_Min[2] = S2;PID_Min[3] = S3;
+  PID_Min[1] = S1;PID_Min[2] = S2;PID_Min[3] = S3;
   PID_Min[4] = S4;PID_Min[5] = S5;PID_Min[6] = S6;PID_Min[7] = S7;
 }
 void PID_set_Max(int S0,int S1,int S2,int S3,int S4,int S5,int S6,int S7){
-  PID_Max[0] = S0;PID_Max[1] = S1;PID_Max[2] = S2;PID_Max[3] = S3;
+  PID_Max[1] = S1;PID_Max[2] = S2;PID_Max[3] = S3;
   PID_Max[4] = S4;PID_Max[5] = S5;PID_Max[6] = S6;PID_Max[7] = S7;
 }
 void PID_set_Pin(int S0,int S1,int S2,int S3,int S4,int S5,int S6,int S7){
-  PID_SetupPin[0] = S0;PID_SetupPin[1] = S1;PID_SetupPin[2] = S2;PID_SetupPin[3] = S3;
+  PID_SetupPin[1] = S1;PID_SetupPin[2] = S2;PID_SetupPin[3] = S3;
   PID_SetupPin[4] = S4;PID_SetupPin[5] = S5;PID_SetupPin[6] = S6;PID_SetupPin[7] = S7;
 }
 void setCalibrate(int round){
@@ -839,50 +839,70 @@ int readline()
   int onLine = 0;
   long avg = 0;
   long sum = 0;
-  for (uint8_t i = 0; i < PID_NumPin ; i++) 
+
+  bool centerDetected = false;
+
+  for (uint8_t i = 0; i < PID_NumPin; i++) 
   {
     long value;
-    if(Front_color == 0){
+    if (Front_color == 0) {
       value = map(ADC(PID_SetupPin[i]), PID_Min[i], PID_Max[i], 100, 0);
-    }
-    else {
+    } else {
       value = map(ADC(PID_SetupPin[i]), PID_Min[i], PID_Max[i], 0, 100);
     }
-    
-    value = constrain(value,0,100);      
-    if (value > 100 - _Sensitive_F) { 
+
+    value = constrain(value, 0, 100);      
+
+    if (value > 30) {  
       onLine = 1;
     }
-    if (value > 5){
-      avg += (long)value * (i * 100)+ 50;
+
+    if (i == 3 && value > 50) {
+      centerDetected = true;   // เซ็นเซอร์กลางเจอเส้น
+    }
+
+    if (value > 5) {
+      avg += (long)value * (i * 100);
       sum += value;
     }
   }
-  if (onLine == 0)
-  {
-    if (_lastPosition < ((PID_NumPin-1) * 100)/2){
-      return 0;
-    }
-    else{
-      return ((PID_NumPin-1) * 100);
+
+  if (onLine == 0) {
+    if (_lastPosition < 350) {
+      return 0; 
+    } else {
+      return 600; 
     }
   }
+
+  // // ✅ ถ้าเซ็นเซอร์กลางเจอเส้น ➜ บังคับตำแหน่งตรงกลาง
+  // if (centerDetected) {
+  //   _lastPosition = ((PID_NumPin - 1) * 100) / 2;
+  //   return _lastPosition;
+  // }
+
+  if (sum == 0) return _lastPosition; 
+
   _lastPosition = avg / sum;
   return _lastPosition;
 }
-void Run_PID(int RUN_PID_speed,float RUN_PID_KP,float RUN_PID_KD){
+
+void Run_PID(int RUN_PID_speed, float RUN_PID_KP, float RUN_PID_KD) {
   
   int present_position = readline();
   int setpoint = ((PID_NumPin - 1) * 100) / 2;
-  errors = present_position - setpoint;
-  integral = integral + errors ;
-  derivative = (errors - previous_error) ;
-  output = RUN_PID_KP * errors  + RUN_PID_KD * derivative;
-    
-  int m1Speed = RUN_PID_speed + output ;
+  int errors = present_position - setpoint;
+  static int previous_error = 0;
+  int derivative = errors - previous_error;
+  int output = RUN_PID_KP * errors + RUN_PID_KD * derivative;
+  output = constrain(output, -100, 100);
+  int m1Speed = RUN_PID_speed + output;
   int m2Speed = RUN_PID_speed - output;
-  motor(1,m1Speed);
-  motor(2,m2Speed);
+  m1Speed = constrain(m1Speed, -80, 80);
+  m2Speed = constrain(m2Speed, -80, 80);
+  motor(1, m1Speed);
+  motor(2, m2Speed);
+
   delay(1);
   previous_error = errors;
 }
@@ -913,15 +933,15 @@ void setSensitive_B(int _SensorSensitive)
     _Sensitive_B = _SensorSensitive;
 }
 void PID_set_Min_B(int S0,int S1,int S2,int S3,int S4,int S5,int S6,int S7){
-  PID_Min_B[0] = S0;PID_Min_B[1] = S1;PID_Min_B[2] = S2;PID_Min_B[3] = S3;
+  PID_Min_B[1] = S1;PID_Min_B[2] = S2;PID_Min_B[3] = S3;
   PID_Min_B[4] = S4;PID_Min_B[5] = S5;PID_Min_B[6] = S6;PID_Min_B[7] = S7;
 }
 void PID_set_Max_B(int S0,int S1,int S2,int S3,int S4,int S5,int S6,int S7){
-  PID_Max_B[0] = S0;PID_Max_B[1] = S1;PID_Max_B[2] = S2;PID_Max_B[3] = S3;
+  PID_Max_B[1] = S1;PID_Max_B[2] = S2;PID_Max_B[3] = S3;
   PID_Max_B[4] = S4;PID_Max_B[5] = S5;PID_Max_B[6] = S6;PID_Max_B[7] = S7;
 }
 void PID_set_Pin_B(int S0,int S1,int S2,int S3,int S4,int S5,int S6,int S7){
-  PID_SetupPin_B[0] = S0;PID_SetupPin_B[1] = S1;PID_SetupPin_B[2] = S2;PID_SetupPin_B[3] = S3;
+  PID_SetupPin_B[1] = S1;PID_SetupPin_B[2] = S2;PID_SetupPin_B[3] = S3;
   PID_SetupPin_B[4] = S4;PID_SetupPin_B[5] = S5;PID_SetupPin_B[6] = S6;PID_SetupPin_B[7] = S7;
 }
 void setCalibrate_B(int round){

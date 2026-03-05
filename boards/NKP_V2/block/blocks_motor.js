@@ -339,6 +339,21 @@ Blockly.Blocks['NKP_motor_stop'] = {
     this.setTooltip("");
   }
 };
+
+Blockly.Blocks['NKP_motor_stop_delay'] = {
+  init: function() {
+    this.appendValueInput("delay")
+      .setCheck("Number")
+      .appendField("Stop Moving delay");
+    this.appendDummyInput()
+      .appendField("ms");
+    this.setInputsInline(true);
+    this.setPreviousStatement(true, null);
+    this.setNextStatement(true, null);
+    this.setColour(330);
+    this.setTooltip("");
+  }
+};
 Blockly.Blocks['NKP_motor_stop_ch'] = {
   init: function() {
     this.appendDummyInput()

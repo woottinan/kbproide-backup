@@ -10,5 +10,5 @@ module.exports = {
   download_url:
     "https://woottinan.github.io/kbide-board-repo/boards/ESPRobotV2/ESPRobotV2.zip",
   image: "/static/ESPRobotV2.png",
-  version: "1.0",
+  version: "1.0.0",
 };

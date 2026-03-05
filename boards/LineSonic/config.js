@@ -2,7 +2,7 @@ module.exports = {
   name: "LineSonic",
   platform: "arduino-avr",
   title: "LineSonic",
-  description: "บอร์ดควบคุมหุ่นยนต์พลัง RP2040",
+  description: "บอร์ดควบคุมหุ่นยนต์พลัง NANO ROBOT",
   author: "PrinceBot",
   website: "https://princebot.net",
   email: "print081@gmail.com",
@@ -10,5 +10,5 @@ module.exports = {
   download_url:
     "https://woottinan.github.io/kbide-board-repo/boards/LineSonic/LineSonic.zip",
   image: "/static/cover.jpg",
-  version: "1.0.0",
+  version: "1.1.0",
 };

@@ -56,6 +56,10 @@ Blockly.JavaScript['IMU_begin'] = function(block) {
   var code = '#SETUP initIMU();\nupdateIMU_fine_offset_Yaw(200); #END\n';
   return code;
 };
+Blockly.JavaScript['IMU_resetTo180'] = function (block) {
+  var code = 'status_resetYaw180=1;\n';
+  return code;
+};
 Blockly.JavaScript['IMU_update'] = function(block) {  
   var code = 'mpu6050.update();\n';
   return code;

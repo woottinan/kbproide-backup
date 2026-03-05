@@ -157,7 +157,7 @@ Blockly.JavaScript['move_PID_Encoder'] = function(block) {
   var value_s1 = Blockly.JavaScript.valueToCode(block, 'S1', Blockly.JavaScript.ORDER_ATOMIC) || '0';
 
 
-  var code = 'Run_PID_until_encoder('+value_s0+',0.5,1,'+value_s1+',0);mst();';
+  var code = 'Run_PID_until_encoder('+value_s0+',0.25,0.5,'+value_s1+',0); mst();';
   return code;
 };
 Blockly.JavaScript['move_turn_by_angle'] = function(block) {
@@ -166,10 +166,10 @@ Blockly.JavaScript['move_turn_by_angle'] = function(block) {
 
   var code = '';
   if(dropdown_angle == "90" || dropdown_angle == "-90"){
-    code += 'turnByAngle_fix('+dropdown_dir+''+dropdown_angle+');ao();delay(100);';
+    code += 'turnByAngle_fix('+dropdown_dir+''+dropdown_angle+');';
   }
   else{
-    code += 'turnByAngle('+dropdown_dir+''+dropdown_angle+');delay(10);';
+    code += 'turnByAngle('+dropdown_dir+''+dropdown_angle+');';
   }
 
   
@@ -186,7 +186,7 @@ Blockly.JavaScript['move_PID_until_checkSum'] = function(block) {
   var value_s0 = Blockly.JavaScript.valueToCode(block, 'S0', Blockly.JavaScript.ORDER_ATOMIC) || '0';
   var value_s1 = Blockly.JavaScript.valueToCode(block, 'S1', Blockly.JavaScript.ORDER_ATOMIC) || '0';
 
-  var code = 'Run_PID_until_frontSensor('+value_s0+',0.2,1,'+value_s1+',0); mst();';
+  var code = 'Run_PID_until_frontSensor('+value_s0+',0.25,0.5,'+value_s1+',0); mst();';
   return code;
 };
 
@@ -202,5 +202,33 @@ Blockly.JavaScript['move_check_back'] = function(block) {
   var code = 'move_check_back('+value_s0+'); mst();';
   return code;
 };
+
+
+//เพิ่มใหม่ 9/10/2025
+// === Added generator: Advanced PID follow-by-encoder (2WD) ===
+Blockly.JavaScript['move_PID_Encoder_Advanced'] = function(block) {
+  var speed = Blockly.JavaScript.valueToCode(block, 'SPEED', Blockly.JavaScript.ORDER_ATOMIC) || '0';
+  var kp = Blockly.JavaScript.valueToCode(block, 'KP', Blockly.JavaScript.ORDER_ATOMIC) || '0.0';
+  var kd = Blockly.JavaScript.valueToCode(block, 'KD', Blockly.JavaScript.ORDER_ATOMIC) || '0.0';
+  var pulse = Blockly.JavaScript.valueToCode(block, 'PULSE', Blockly.JavaScript.ORDER_ATOMIC) || '0';
+  var doStop = (block.getFieldValue('DO_STOP') === 'TRUE');
+  var stopDelay = Blockly.JavaScript.valueToCode(block, 'STOP_DELAY', Blockly.JavaScript.ORDER_ATOMIC) || '0';
+
+  // ใช้ฟังก์ชันเดิมที่มีอยู่ในเฟิร์มแวร์:
+  // Run_PID_until_encoder(speed, KP, KD, target_encoder, function_read)
+  // ตั้ง function_read = 0 ให้พฤติกรรมอ่านเส้นเหมือนบล็อก PID เดิม
+  var code = '';
+  code += 'Run_PID_until_encoder(' + speed + ',' + kp + ',' + kd + ',' + pulse + ',0);\n';
+  if (doStop) {
+    code += 'ao(); delay(' + stopDelay + ');';
+  }
+  return code;
+};
+
+
+
+
+
+
 
 }

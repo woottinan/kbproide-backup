@@ -18,6 +18,8 @@ float  errors = 0, output = 0, integral = 0, derivative = 0, previous_error = 0;
 uint8_t FrontLineColor = 0;
 uint8_t BackLineColor = 0;
 
+int Mode_sensor_PID = 0;
+
 
 
 
@@ -65,6 +67,9 @@ void motor(int pin, int speed_Motor) {
     }
   }
 }
+void Set_Mode_Sensor(int mode_sensor){
+  Mode_sensor_PID = mode_sensor;
+}
 
 int ADC_read(int analog_CH) {
   int val = 0;
@@ -81,12 +86,46 @@ int ADC_read(int analog_CH) {
   }
   return val;
 }
-void ReadADCAll(){
-  for(int i = 0;i<8;i++){
-    Serial.print("  ADC"+String(i)+"=");
-    Serial.print(ADC_read(i));
+int ADC_read_16(int analog_CH) {
+  int val = 0;
+  if (analog_CH < 16 ) {
+    pinMode(A0, OUTPUT);
+    pinMode(A1, OUTPUT);
+    pinMode(A2, OUTPUT);
+    pinMode(A3, OUTPUT);
+    // int controlPin[] = {4,7,8,11};  
+                                 // 0         1         2         3         4         5         6         7         8         9         10        11        12        13        14        15
+    // int muxChannel[16][4] = {{1,1,1,0},{0,1,1,0},{1,0,1,0},{0,0,1,0},{1,1,0,0},{0,1,0,0},{1,0,0,0},{0,0,0,0},{1,1,1,1},{0,1,1,1},{1,0,1,1},{0,0,1,1},{1,1,0,1},{0,1,0,1},{1,0,0,1},{0,0,0,1}};
+    // int muxChannel[16][4] = {{0,0,0,0},{1,0,0,0},{0,1,0,0},{1,1,0,0},{0,0,1,0},{1,0,1,0},{0,1,1,0},{1,1,1,0},{0,0,0,1},{1,0,0,1},{0,1,0,1},{1,1,0,1},{0,0,1,1},{1,0,1,1},{0,1,1,1},{1,1,1,1}};
+
+    int muxChannel[16][4] = {{0,0,0,0},{1,0,0,0},{0,1,0,0},{1,1,0,0},{0,0,1,0},{1,0,1,0},{0,1,1,0},{1,1,1,0},{0,0,0,1},{1,0,0,1},{0,1,0,1},{1,1,0,1},{0,0,1,1},{1,0,1,1},{0,1,1,1},{1,1,1,1}};
+    digitalWrite(A0, muxChannel[analog_CH][0]);
+    digitalWrite(A1, muxChannel[analog_CH][1]);
+    digitalWrite(A2, muxChannel[analog_CH][2]);
+    digitalWrite(A3, muxChannel[analog_CH][3]);
+    delay(1);
+    val = analogRead(A6);
   }
-  Serial.println("");
+  return val;
+}
+void ReadADCAll(int mode_sensor){
+
+  if(mode_sensor == 0){
+    for(int i = 0;i<8;i++){
+      Serial.print("  ADC"+String(i)+"=");
+      Serial.print(ADC_read(i));
+    }
+    Serial.println("");
+  }
+  else{
+    for(int i = 0;i<16;i++){
+      Serial.print("  ADC"+String(i)+"=");
+      Serial.print(ADC_read_16(i));
+    }
+    Serial.println("");
+  
+  }
+  
 }
 
 void ao(){
@@ -142,11 +181,20 @@ int readSensorMaxValue(uint8_t _Pin) {
 }
 int ReadLightSensor(uint8_t line_color,int analog_CH) {
   int value = 0;
+  if(Mode_sensor_PID == 0){
+    if(line_color == 0)value= map(ADC_read(_sensorPins[analog_CH]), _min_sensor_values[analog_CH], _max_sensor_values[analog_CH], 100, 0);
+    else if (line_color == 1) value= map(ADC_read(_sensorPins[analog_CH]), _min_sensor_values[analog_CH], _max_sensor_values[analog_CH], 0, 100);
+    if(value < 0)value = 0;
+    else if(value >100)value = 100;
+  }
+  else{
+    if(line_color == 0)value= map(ADC_read_16(_sensorPins[analog_CH]), _min_sensor_values[analog_CH], _max_sensor_values[analog_CH], 100, 0);
+    else if (line_color == 1) value= map(ADC_read_16(_sensorPins[analog_CH]), _min_sensor_values[analog_CH], _max_sensor_values[analog_CH], 0, 100);
+    if(value < 0)value = 0;
+    else if(value >100)value = 100;
+  }
+  
 
-  if(line_color == 0)value= map(ADC_read(_sensorPins[analog_CH]), _min_sensor_values[analog_CH], _max_sensor_values[analog_CH], 100, 0);
-  else if (line_color == 1) value= map(ADC_read(_sensorPins[analog_CH]), _min_sensor_values[analog_CH], _max_sensor_values[analog_CH], 0, 100);
-  if(value < 0)value = 0;
-  else if(value >100)value = 100;
   return value;
 }
 
@@ -160,16 +208,33 @@ void setCalibrate(int cal_round) {
 
     for (uint8_t i = 0; i < _NumofSensor; i++)
     {
-      if (ADC_read(_sensorPins[i]) > _max_sensor_values[i] ) {
-        _max_sensor_values[i]  = ADC_read(_sensorPins[i]);
-        if (_max_sensor_values[i] > 1023 )_max_sensor_values[i] = 1023;
+      if(Mode_sensor_PID == 0){
+        if (ADC_read(_sensorPins[i]) > _max_sensor_values[i] ) {
+          _max_sensor_values[i]  = ADC_read(_sensorPins[i]);
+          if (_max_sensor_values[i] > 1023 )_max_sensor_values[i] = 1023;
+        }
       }
+      else{
+        if (ADC_read_16(_sensorPins[i]) > _max_sensor_values[i] ) {
+          _max_sensor_values[i]  = ADC_read_16(_sensorPins[i]);
+          if (_max_sensor_values[i] > 1023 )_max_sensor_values[i] = 1023;
+        }
+      }
+      
     }
     for (uint8_t i = 0; i < _NumofSensor; i++)
     {
-      if (ADC_read(_sensorPins[i]) < _min_sensor_values[i] ) {
-        _min_sensor_values[i] = ADC_read(_sensorPins[i]);
-        if (_min_sensor_values[i] < 0) _min_sensor_values[i] = 0;
+      if(Mode_sensor_PID == 0){
+        if (ADC_read(_sensorPins[i]) < _min_sensor_values[i] ) {
+          _min_sensor_values[i] = ADC_read(_sensorPins[i]);
+          if (_min_sensor_values[i] < 0) _min_sensor_values[i] = 0;
+        }
+      }
+      else{
+        if (ADC_read_16(_sensorPins[i]) < _min_sensor_values[i] ) {
+          _min_sensor_values[i] = ADC_read_16(_sensorPins[i]);
+          if (_min_sensor_values[i] < 0) _min_sensor_values[i] = 0;
+        }
       }
     }
     delay(1);
@@ -177,37 +242,95 @@ void setCalibrate(int cal_round) {
   
 }
 
+// int readline(uint8_t line_color)
+// {
+//   bool onLine = false;
+//   long avg = 0;
+//   long sum = 0;
+//   for (uint8_t i = 0; i < _NumofSensor; i++)
+//   {
+//     long value = ReadLightSensor(line_color,i);
+//     if (value > _Sensitive) {
+//       onLine = true;
+//     }
+//     if (value > 5)
+//     {
+//       avg += (long)value * (i * 100);
+//       sum += value;
+//     }
+//   }
+//   if (!onLine)
+//   {
+//     if (_lastPosition < (_NumofSensor - 1) * 100 / 2)
+//     {
+//       return 0;
+//     }
+//     else
+//     {
+//       return (_NumofSensor - 1) * 100;
+//     }
+//   }
+//   _lastPosition = avg / sum;
+//   return _lastPosition;
+// }
 int readline(uint8_t line_color)
 {
+  // โหมดกลับเข้าเส้นอีกครั้ง
+  static bool reacquire = false;
+  // ฝั่งที่หลุด: 0 = ซ้าย, 1 = ขวา
+  static uint8_t reacquireDir = 0;
+
   bool onLine = false;
+  bool leftHit = false, rightHit = false;
   long avg = 0;
   long sum = 0;
-  for (uint8_t i = 0; i < _NumofSensor; i++)
-  {
-    long value = ReadLightSensor(line_color,i);
-    if (value > _Sensitive) {
-      onLine = true;
-    }
-    if (value > 5)
-    {
+
+  const int maxPos = (_NumofSensor - 1) * 100;
+  const int mid    = maxPos / 2;
+
+  for (uint8_t i = 0; i < _NumofSensor; i++) {
+    long value = ReadLightSensor(line_color, i);
+
+    if (i == 0 && value > _Sensitive)                leftHit  = true;
+    if (i == _NumofSensor - 1 && value > _Sensitive) rightHit = true;
+
+    if (value > _Sensitive) onLine = true;
+
+    if (value > 5) {  // กัน noise
       avg += (long)value * (i * 100);
       sum += value;
     }
   }
-  if (!onLine)
-  {
-    if (_lastPosition < (_NumofSensor - 1) * 100 / 2)
-    {
-      return 0;
+
+  // 1) ถ้าหลุดเส้น → เข้าสู่โหมด reacquire และ “จำฝั่งที่หลุด”
+  if (!onLine) {
+    reacquire = true;
+    // เลือกทิศทางตามตำแหน่งล่าสุดที่เห็นเส้น
+    reacquireDir = (_lastPosition < mid) ? 0 : 1; // 0=ซ้าย, 1=ขวา
+    // บังคับเลี้ยวค้างไปทางฝั่งนั้น เพื่อกวาดหาเส้น
+    return (reacquireDir == 0) ? 0 : maxPos;
+  }
+
+  // 2) อยู่บนเส้น แต่ถ้ายังอยู่ในโหมด reacquire ให้ "รอเฉพาะริมฝั่งที่หลุด" กลับมาก่อน
+  if (reacquire) {
+    bool edgeBack = (reacquireDir == 0) ? leftHit : rightHit;  // ต้องเป็นฝั่งเดียวกับที่หลุด
+    if (!edgeBack) {
+      // ยังไม่แตะที่ริมฝั่งนั้น → ยังบังคับเลี้ยวไปทางเดิมต่อ
+      return (reacquireDir == 0) ? 0 : maxPos;
     }
-    else
-    {
-      return (_NumofSensor - 1) * 100;
-    }
+    // ริมฝั่งที่หลุดแตะเส้นแล้ว → ออกจากโหมด
+    reacquire = false;
+  }
+
+  // 3) คำนวณตำแหน่งตามปกติ
+  if (sum == 0) {
+    // กันหารศูนย์ (ไม่น่าจะเกิดเพราะ onLine==true แล้ว)
+    return _lastPosition;
   }
   _lastPosition = avg / sum;
   return _lastPosition;
 }
+
 
 
 

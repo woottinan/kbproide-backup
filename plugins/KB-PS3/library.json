@@ -1,0 +1,16 @@
+{
+  "name" : "KB-PS3",
+  "title": "KB-PS3 (PS3 Controller for ESP32)",
+  "keywords": "esp32, ps3, gamepad, bluetooth, controller",
+  "description": "ESP32 Classic Bluetooth PS3 controller support with KBIDE blocks.",
+  "git": "https://github.com/PrinceBot-Ratthanin/KB-PS3/",
+  "author": "Block by PrinceBot",
+  "email": "Print081@gmail.com",
+  "url": "https://github.com/PrinceBot-Ratthanin/KB-PS3/",
+  "version": "1.0.0",
+  "board" : "",
+  "platform": ["arduino-esp32"],
+  "license": "MIT",
+  "image" : "/static/display.jpg",
+  "homepage": "https://github.com/PrinceBot-Ratthanin/PS3-KBIDE/"
+}
