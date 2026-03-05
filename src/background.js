@@ -196,6 +196,15 @@ ipcMain.on("package-menu-sync", (event, packages) => {
   }
 });
 
+ipcMain.on("app-get-version", (event) => {
+  try {
+    event.returnValue = app.getVersion();
+  } catch (err) {
+    console.error("[app] get version failed:", err);
+    event.returnValue = "0.0.0";
+  }
+});
+
 // // 🚀 App Lifecycle
 process.on("unhandledRejection", (reason, promise) => {
   console.warn("⚠️ [Handled] Unhandled Rejection:", reason.message);

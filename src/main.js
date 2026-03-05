@@ -1,5 +1,5 @@
 //=== magic !!!
-import 'v8-compile-cache';
+import "v8-compile-cache";
 //=============
 
 import Vue from "vue";
@@ -10,7 +10,7 @@ import store from "./store";
 import "./registerServiceWorker";
 import "roboto-fontface/css/roboto/roboto-fontface.css";
 import "font-awesome/css/font-awesome.css";
-import 'material-design-icons-iconfont/dist/material-design-icons.css'
+import "material-design-icons-iconfont/dist/material-design-icons.css";
 
 import cm from "@/engine/ComponentManager";
 import bm from "@/engine/BoardManager";
@@ -24,24 +24,25 @@ import Analytics from "electron-google-analytics";
 
 import SmoothScrollbar from "vue-smooth-scrollbar";
 Vue.use(SmoothScrollbar);
-import SafeScrollbar from '@/engine/views/widgets/list/SmoothScrollbar.vue';
-Vue.component('smooth-scrollbar', SafeScrollbar);
+import SafeScrollbar from "@/engine/views/widgets/list/SmoothScrollbar.vue";
+Vue.component("smooth-scrollbar", SafeScrollbar);
 
 //const fs = require("fs");
 const { promises: fs } = require("fs");
-const checkFileExists = async path => !!(await fs.stat(path).catch(e => false));
+const checkFileExists = async (path) =>
+  !!(await fs.stat(path).catch((e) => false));
 
 //========= directus ==========
-const DirectusSDK = require('@directus/sdk-js');
+const DirectusSDK = require("@directus/sdk-js");
 const directus_client = DirectusSDK({
-  url : "https://manage.kbide.org/",
-  project : "_",
-  storage: window.localStorage
+  url: "https://manage.kbide.org/",
+  project: "_",
+  storage: window.localStorage,
 });
 const directus_dev_client = DirectusSDK({
-  url : "https://manage.kbide.org/",
-  project : "_",
-  token : "FB7AECD641C6981EC81498704BCECFAE"
+  url: "https://manage.kbide.org/",
+  project: "_",
+  token: "FB7AECD641C6981EC81498704BCECFAE",
 });
 Vue.prototype.$db_dev = directus_dev_client;
 Vue.prototype.$db2 = directus_client;
@@ -56,35 +57,38 @@ import VueTour from "vue-tour";
 Vue.use(VueTour);
 
 // ===== Boot Dark Mode ก่อนสร้างแอป =====
-const savedDark = localStorage.getItem('editorDark');
-const __BOOT_EDITOR_DARK__ = savedDark === 'true';
-document.body.classList.toggle('kbide-dark-page', __BOOT_EDITOR_DARK__);
-document.body.classList.toggle('kbide-dark-toolbar', __BOOT_EDITOR_DARK__);
+const savedDark = localStorage.getItem("editorDark");
+const __BOOT_EDITOR_DARK__ = savedDark === "true";
+document.body.classList.toggle("kbide-dark-page", __BOOT_EDITOR_DARK__);
+document.body.classList.toggle("kbide-dark-toolbar", __BOOT_EDITOR_DARK__);
 
 //---- load data to global variable ----//
 let componentAllData = {
   data: {},
-  persistence: {}
+  persistence: {},
 };
 let watcher = {};
 let watcherHandler = {};
-let addWatcher = function(name, ghandler, deep) {
+let addWatcher = function (name, ghandler, deep) {
   if (global.config && global.config.persistence === "false") {
     console.log("persistence disabled");
     return;
   }
-  if (!(name in watcherHandler)) { // new handler
+  if (!(name in watcherHandler)) {
+    // new handler
     watcherHandler[name] = [];
   }
   watcherHandler[name].push(ghandler);
   watcher[name] = {
-    handler: function(val) {
-      watcherHandler[name].forEach(h => { h(val); });
+    handler: function (val) {
+      watcherHandler[name].forEach((h) => {
+        h(val);
+      });
     },
-    deep: deep
+    deep: deep,
   };
 };
-let parseConfig = function() {
+let parseConfig = function () {
   let params = global.location.hash && global.location.hash.split("?");
   let res = {};
   if (params && params.length === 2) {
@@ -97,22 +101,28 @@ let parseConfig = function() {
   }
   return res;
 };
-const appVersion = require("electron").remote.app.getVersion();
+let appVersion = "0.0.0";
+try {
+  const { ipcRenderer } = require("electron");
+  appVersion = ipcRenderer.sendSync("app-get-version") || appVersion;
+} catch (err) {
+  console.warn("[main] failed to load app version via IPC:", err.message);
+}
 
-(async() => {
+(async () => {
   //---------------- first run -----------//
-  if(!await checkFileExists(util.baseDir + "/INSTALLED")){
+  if (!(await checkFileExists(util.baseDir + "/INSTALLED"))) {
     await fs.writeFile(util.baseDir + "/INSTALLED", appVersion);
     localStorage.clear();
     // ค่าพื้นฐานหลังติดตั้งใหม่: ปิดดาร์กและลบคลาส
-    document.body.classList.remove('kbide-dark-page','kbide-dark-toolbar');
+    document.body.classList.remove("kbide-dark-page", "kbide-dark-toolbar");
   }
   //--------------------------------------//
   global.config = parseConfig();
 
   //========= component  manager =========//
   let comps = cm.listComponent();
-  Object.keys(comps).forEach(function(key) {
+  Object.keys(comps).forEach(function (key) {
     if ("config" in comps[key]) {
       let cmConfigData = util.loadCofigComponents(comps[key].config, key);
       componentAllData.data[key] = cmConfigData.data;
@@ -129,7 +139,7 @@ const appVersion = require("electron").remote.app.getVersion();
   let boards = await bm.listBoard();
   let boardInfo = await bm.loadBoardManagerConfig();
   let boardInfoComponent = util.loadCofigComponents(boardInfo, "board");
-  if(!boardInfoComponent.data.dir){
+  if (!boardInfoComponent.data.dir) {
     boardInfoComponent.data.board_info.dir = `${util.boardDir}/${boardInfoComponent.data.board_info.name}`;
   }
   // assign data to $global
@@ -140,20 +150,25 @@ const appVersion = require("electron").remote.app.getVersion();
 
   // assign package to board
   componentAllData.data["board"]["package"] = {};
-  Object.keys(boardPackage).forEach(packageName => {
+  Object.keys(boardPackage).forEach((packageName) => {
     componentAllData.data.board.package[packageName] = {};
     let boardPackageData = util.loadCofigComponents(
       boardPackage[packageName].config,
       "board.package." + packageName
     );
     componentAllData.data.board.package[packageName] = boardPackageData.data;
-    componentAllData.persistence["board.package." + packageName] = boardPackageData.persistence;
+    componentAllData.persistence["board.package." + packageName] =
+      boardPackageData.persistence;
   });
 
-  addWatcher("board.board", function(val) {
-    console.log("board changed to : " + val);
-    localStorage["board.board"] = JSON.stringify(val);
-  }, false);
+  addWatcher(
+    "board.board",
+    function (val) {
+      console.log("board changed to : " + val);
+      localStorage["board.board"] = JSON.stringify(val);
+    },
+    false
+  );
   //=====================================//
 
   //============= ui manager ============//
@@ -163,25 +178,33 @@ const appVersion = require("electron").remote.app.getVersion();
   //=====================================//
 
   // ===== watcher: บันทึก editorDark ลง localStorage และ sync คลาส body =====
-  addWatcher("setting.editorDark", function(val){
-    localStorage.setItem("editorDark", String(!!val));
-    document.body.classList.toggle('kbide-dark-page', !!val);
-    document.body.classList.toggle('kbide-dark-toolbar', !!val);
-  }, false);
+  addWatcher(
+    "setting.editorDark",
+    function (val) {
+      localStorage.setItem("editorDark", String(!!val));
+      document.body.classList.toggle("kbide-dark-page", !!val);
+      document.body.classList.toggle("kbide-dark-toolbar", !!val);
+    },
+    false
+  );
 
   //---- persistence data watcher ----//
-  Object.keys(componentAllData.persistence).forEach(function(key) {
-    componentAllData.persistence[key].forEach(function(pkey) {
-      addWatcher(key + "." + pkey, function(val) {
-        localStorage[key + "." + pkey] = JSON.stringify(val);
-      }, true);
+  Object.keys(componentAllData.persistence).forEach(function (key) {
+    componentAllData.persistence[key].forEach(function (pkey) {
+      addWatcher(
+        key + "." + pkey,
+        function (val) {
+          localStorage[key + "." + pkey] = JSON.stringify(val);
+        },
+        true
+      );
     });
   });
 
   //---- setup $global ----//
   Vue.prototype.$global = new Vue({
     data: componentAllData.data,
-    watch: watcher
+    watch: watcher,
   });
 
   //=========== load form config ==============//
@@ -189,17 +212,22 @@ const appVersion = require("electron").remote.app.getVersion();
     global.config.mode = parseInt(global.config.mode);
     Vue.prototype.$global.editor.mode = global.config.mode;
   }
-  if (global.config.file && await checkFileExists(global.config.file)) {
+  if (global.config.file && (await checkFileExists(global.config.file))) {
     let targetFile = global.config.file;
     if (targetFile.endsWith(".bly")) {
       let contentFile = await fs.readFile(targetFile, "utf8");
-      Vue.prototype.$global.editor.blockCode = util.b64DecodeUnicode(contentFile);
+      Vue.prototype.$global.editor.blockCode =
+        util.b64DecodeUnicode(contentFile);
     } else if (global.config.file.endsWith(".ino")) {
-      Vue.prototype.$global.editor.sourceCode = await fs.readFile(targetFile, "utf8");
+      Vue.prototype.$global.editor.sourceCode = await fs.readFile(
+        targetFile,
+        "utf8"
+      );
     }
   }
   if (global.config.persistence === "false") {
-    document.title += " << Example Mode :: this mode will not save persistence data >>";
+    document.title +=
+      " << Example Mode :: this mode will not save persistence data >>";
   }
 
   //---- setup $engine ----//
@@ -210,22 +238,25 @@ const appVersion = require("electron").remote.app.getVersion();
     boardManager: bm,
     platformManager: pfm,
     uiManager: ui,
-    pluginManager: pm
+    pluginManager: pm,
   };
-  Vue.prototype.$engine = new Vue({ data: ()=> engineData });
+  Vue.prototype.$engine = new Vue({ data: () => engineData });
 
   //=======================================================//
   new Vue({
     router,
     store,
-    render: h => h(App)
+    render: (h) => h(App),
   }).$mount("#app");
   //=======================================================//
 
   // ย้ำสัญญาณให้หน้าที่ฟังอีเวนต์ (เช่น Editor) หลัง mount แล้ว
   if (Vue.prototype.$global && Vue.prototype.$global.$emit) {
-    Vue.prototype.$global.$emit('editor-set-dark', Vue.prototype.$global.setting.editorDark);
+    Vue.prototype.$global.$emit(
+      "editor-set-dark",
+      Vue.prototype.$global.setting.editorDark
+    );
   }
-})().catch(err=>{
+})().catch((err) => {
   console.error(err);
 });
