@@ -68,13 +68,12 @@
 </template>
 
 <script>
-import { remote } from "electron";
+const electron = require("electron");
 import util from "@/engine/utils";
 import TreeMenu from "@/engine/views/widgets/list/TreeMenu";
 import TreeMenu2 from "@/engine/views/widgets/list/TreeMenu2";
 let mother = null;
 const { promises: fs } = require("fs");
-const path = require("path");
 export default {
   name: "example-dialog",
   components: {
@@ -147,26 +146,19 @@ export default {
       return await this.createMenu(boardExampleDir, "examples");
     },
     openExample(type, file) {
-      let win = new remote.BrowserWindow({
-        width: 800,
-        height: 600,
-        icon: path.join(__static, "icon.png"),
-        webPreferences: {
-          //TODO check here!
-          webSecurity: false,
-        },
-      });
-      win.on("close", function () {
-        win = null;
-      });
-      //"http://localhost:8080/#/editor?persistance=false&mode=1&file=file
       let mode = type === "block" ? "1" : "3";
-      win.loadURL(
-        `${
-          document.location.href.split("?")[0]
-        }?persistence=false&mode=${mode}&file=${file}`
-      );
-      win.show();
+      const targetUrl = `${
+        document.location.href.split("?")[0]
+      }?persistence=false&mode=${mode}&file=${file}`;
+      if (electron && electron.ipcRenderer) {
+        electron.ipcRenderer.send("open-example-window", {
+          url: targetUrl,
+          width: 800,
+          height: 600,
+        });
+      } else {
+        window.open(targetUrl, "_blank");
+      }
       //--tracking--//
       //this.$track.event("examples", "open",
       //                  {evLabel: exampleInfo + "_code", evValue: 1, clientID: this.$track.clientID}).

@@ -210,6 +210,27 @@ ipcMain.on("open-file-dialog", async (event, payload = {}) => {
   }
 });
 
+ipcMain.on("open-example-window", (event, payload = {}) => {
+  try {
+    const targetWindow = getTargetWindow(event.sender);
+    const childWin = new BrowserWindow({
+      width: payload.width || 800,
+      height: payload.height || 600,
+      icon: path.join(__static, "icon.png"),
+      webPreferences: {
+        webSecurity: false,
+      },
+      parent: targetWindow || undefined,
+    });
+    if (payload.url) {
+      childWin.loadURL(String(payload.url));
+    }
+    childWin.show();
+  } catch (err) {
+    console.error("[window] open-example-window failed:", err);
+  }
+});
+
 ipcMain.on("save-file-dialog", async (event, payload = {}) => {
   const requestId =
     payload && payload.requestId ? String(payload.requestId) : "default";
@@ -256,6 +277,15 @@ ipcMain.on("app-get-path", (event, name) => {
     event.returnValue = app.getPath(name || "userData");
   } catch (err) {
     console.error("[app] get path failed:", err);
+    event.returnValue = "";
+  }
+});
+
+ipcMain.on("app-get-app-path", (event) => {
+  try {
+    event.returnValue = app.getAppPath();
+  } catch (err) {
+    console.error("[app] get app path failed:", err);
     event.returnValue = "";
   }
 });
