@@ -17,7 +17,6 @@
 <script>
 import util from "@/engine/utils";
 const electron = require("electron");
-const { dialog } = require("electron").remote;
 const fs = require("fs");
 const path = require("path");
 
@@ -46,6 +45,26 @@ export default {
       }
       return [];
     },
+    _openDialogViaIpc(options) {
+      return new Promise((resolve) => {
+        if (!electron || !electron.ipcRenderer) {
+          resolve([]);
+          return;
+        }
+        const requestId = `${Date.now()}-${Math.random()
+          .toString(16)
+          .slice(2)}`;
+        const responseChannel = `open-file-dialog-response:${requestId}`;
+        const timer = setTimeout(() => {
+          resolve([]);
+        }, 15000);
+        electron.ipcRenderer.once(responseChannel, (_event, result) => {
+          clearTimeout(timer);
+          resolve(this._normalizeDialogPaths(result));
+        });
+        electron.ipcRenderer.send("open-file-dialog", { requestId, options });
+      });
+    },
     openFilePopUp: async function () {
       const mode = this.$global.editor.mode;
 
@@ -65,10 +84,7 @@ export default {
           title: "Open Blockly File",
           filters: [{ name: "Blockly file", extensions: ["bly", "txt"] }],
         };
-        const blyResult = await Promise.resolve(
-          dialog.showOpenDialog(null, blyOption)
-        );
-        const filePaths = this._normalizeDialogPaths(blyResult);
+        const filePaths = await this._openDialogViaIpc(blyOption);
         if (filePaths.length) {
           const file = filePaths[0];
           try {
@@ -118,10 +134,7 @@ export default {
         ],
         properties: ["openFile", "multiSelections"],
       };
-      const codeResult = await Promise.resolve(
-        dialog.showOpenDialog(null, codeOption)
-      );
-      const filePaths = this._normalizeDialogPaths(codeResult);
+      const filePaths = await this._openDialogViaIpc(codeOption);
       if (!filePaths.length) return;
 
       const payloads = filePaths.map((fp) => ({

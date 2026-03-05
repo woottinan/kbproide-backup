@@ -188,6 +188,28 @@ ipcMain.on("open-zip-dialog", async (event) => {
   }
 });
 
+ipcMain.on("open-file-dialog", async (event, payload = {}) => {
+  const requestId =
+    payload && payload.requestId ? String(payload.requestId) : "default";
+  const responseChannel = `open-file-dialog-response:${requestId}`;
+  const options = (payload && payload.options) || {};
+
+  try {
+    const targetWindow = getTargetWindow(event.sender);
+    const result = await dialog.showOpenDialog(targetWindow, options);
+    const filePaths =
+      result && Array.isArray(result.filePaths)
+        ? result.filePaths
+        : Array.isArray(result)
+        ? result
+        : [];
+    event.sender.send(responseChannel, filePaths);
+  } catch (err) {
+    console.error("[dialog] open-file-dialog failed:", err);
+    event.sender.send(responseChannel, []);
+  }
+});
+
 ipcMain.on("package-menu-sync", (event, packages) => {
   try {
     syncPackageMenu(event.sender, packages);
