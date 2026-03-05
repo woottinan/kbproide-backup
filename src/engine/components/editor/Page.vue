@@ -586,10 +586,19 @@ const initBlockly = function (boardInfo) {
     if (element.includes("config.js")) return;
     try {
       let name = path.basename(element);
+      // Ignore editor backup/duplicate files such as "xxx - Copy.js".
+      if (/\s-\sCopy\.js$/i.test(name)) return;
       if (name.startsWith("block") && name.endsWith("js")) {
+        const generatorFile = name.replace("block", "generator");
+        const generatorPath = `${path.dirname(element)}/${generatorFile}`;
+        if (!util.fs.existsSync(generatorPath)) {
+          console.warn(
+            `[blockly] skip block without generator: ${name} -> ${generatorFile}`
+          );
+          return;
+        }
         util.requireFunc(element)(Blockly);
-        let generatorFile = name.replace("block", "generator");
-        util.requireFunc(`${path.dirname(element)}/${generatorFile}`)(Blockly);
+        util.requireFunc(generatorPath)(Blockly);
       }
     } catch (error) {
       console.log("load blockly error");
