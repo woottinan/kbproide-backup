@@ -210,6 +210,30 @@ ipcMain.on("open-file-dialog", async (event, payload = {}) => {
   }
 });
 
+ipcMain.on("save-file-dialog", async (event, payload = {}) => {
+  const requestId =
+    payload && payload.requestId ? String(payload.requestId) : "default";
+  const responseChannel = `save-file-dialog-response:${requestId}`;
+  const options = (payload && payload.options) || {};
+
+  try {
+    const targetWindow = getTargetWindow(event.sender);
+    const result = await dialog.showSaveDialog(targetWindow, options);
+    const filePath =
+      result && typeof result === "object"
+        ? result.canceled
+          ? null
+          : result.filePath || null
+        : typeof result === "string"
+        ? result || null
+        : null;
+    event.sender.send(responseChannel, filePath);
+  } catch (err) {
+    console.error("[dialog] save-file-dialog failed:", err);
+    event.sender.send(responseChannel, null);
+  }
+});
+
 ipcMain.on("package-menu-sync", (event, packages) => {
   try {
     syncPackageMenu(event.sender, packages);

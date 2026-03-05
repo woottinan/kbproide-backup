@@ -54,48 +54,34 @@ export default {
       } catch (_) {}
     },
 
-    // ===== Electron 4 compatible Save Dialog =====
-    async _showSaveDialogCompat(options) {
-      // 1) Electron 4: ใช้ remote.dialog (callback style)
-      try {
-        const rd = electron.remote && electron.remote.dialog;
-        if (rd && typeof rd.showSaveDialog === "function") {
-          const win =
-            electron.remote &&
-            electron.remote.getCurrentWindow &&
-            electron.remote.getCurrentWindow();
-          return await new Promise((resolve) => {
-            try {
-              rd.showSaveDialog(win, options, (filePath) => {
-                resolve(filePath || null);
-              });
-            } catch (e) {
-              resolve(null);
-            }
-          });
+    _showSaveDialogViaIpc(options) {
+      return new Promise((resolve) => {
+        const ipc = electron && electron.ipcRenderer;
+        if (!ipc || typeof ipc.send !== "function") {
+          resolve(null);
+          return;
         }
-      } catch (_) {}
-
-      // 2) Fallback: IPC send/once (ต้องมี handler ฝั่ง main – ดูด้านล่าง)
-      const ipc = electron.ipcRenderer;
-      if (ipc && typeof ipc.send === "function") {
-        const reqId =
-          "save-" + Date.now() + "-" + Math.random().toString(36).slice(2);
-        const replyCh = `kbide:show-save-dialog:result:${reqId}`;
-        return await new Promise((resolve) => {
-          ipc.once(replyCh, (_e, res) => {
-            if (!res) return resolve(null);
-            if (typeof res === "string") return resolve(res || null);
-            if (typeof res === "object")
-              return resolve(res.canceled ? null : res.filePath || null);
-            resolve(null);
-          });
-          ipc.send("kbide:show-save-dialog", { options, reqId });
+        const requestId = `${Date.now()}-${Math.random()
+          .toString(16)
+          .slice(2)}`;
+        const responseChannel = `save-file-dialog-response:${requestId}`;
+        const timer = setTimeout(() => {
+          resolve(null);
+        }, 15000);
+        ipc.once(responseChannel, (_e, result) => {
+          clearTimeout(timer);
+          if (typeof result === "string") return resolve(result || null);
+          if (result && typeof result === "object") {
+            return resolve(result.canceled ? null : result.filePath || null);
+          }
+          resolve(null);
         });
-      }
-
-      // 3) ไม่มีทางเลือก
-      return null;
+        ipc.send("save-file-dialog", { requestId, options });
+      });
+    },
+    // ===== Save Dialog via main process =====
+    async _showSaveDialogCompat(options) {
+      return this._showSaveDialogViaIpc(options);
     },
 
     async onSaveClick() {
