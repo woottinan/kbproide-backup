@@ -1,7 +1,16 @@
 "use strict";
 console.log("🧪 background.js loaded");
 
-import { app, protocol, BrowserWindow, ipcMain, dialog } from "electron";
+import {
+  app,
+  protocol,
+  BrowserWindow,
+  ipcMain,
+  dialog,
+  Menu,
+  MenuItem,
+  globalShortcut,
+} from "electron";
 import {
   createProtocol,
   installVueDevtools,
@@ -15,26 +24,126 @@ protocol.registerStandardSchemes(["app"], { secure: true });
 
 let win;
 
+function getTargetWindow(senderWebContents) {
+  return (
+    BrowserWindow.fromWebContents(senderWebContents) ||
+    BrowserWindow.getFocusedWindow() ||
+    BrowserWindow.getAllWindows()[0] ||
+    null
+  );
+}
+
+function emitPackageMenuEvent(senderWebContents, eventName) {
+  if (!eventName) return;
+  const targetWindow = getTargetWindow(senderWebContents);
+  if (targetWindow && targetWindow.webContents) {
+    targetWindow.webContents.send("package-menu-event", eventName);
+  }
+}
+
+function syncPackageMenu(senderWebContents, packages) {
+  const menu = Menu.getApplicationMenu();
+  if (!menu || !packages || typeof packages !== "object") return;
+
+  for (const packageKey in packages) {
+    const pack = packages[packageKey];
+    if (!pack || !pack.config || !pack.config.menu) continue;
+
+    const packMenu = pack.config.menu;
+    for (const itemKey in packMenu) {
+      const packMenuItem = packMenu[itemKey];
+      if (!packMenuItem || !packMenuItem.main || !packMenuItem.label) continue;
+
+      let targetMenu = menu.items.find(
+        (item) => item.label === packMenuItem.main
+      );
+      if (targetMenu == null) {
+        const mainMenu = new MenuItem({
+          label: packMenuItem.main,
+          submenu: [],
+        });
+        if (Number.isInteger(packMenuItem.main_index)) {
+          menu.insert(packMenuItem.main_index, mainMenu);
+        } else {
+          menu.append(mainMenu);
+        }
+        Menu.setApplicationMenu(menu);
+        targetMenu = menu.items.find(
+          (item) => item.label === packMenuItem.main
+        );
+      }
+
+      if (!targetMenu || !targetMenu.submenu) continue;
+
+      const accelerator = packMenuItem.accelerator;
+      if (accelerator) {
+        try {
+          globalShortcut.unregister(accelerator);
+          globalShortcut.register(accelerator, () => {
+            emitPackageMenuEvent(senderWebContents, packMenuItem.event_emit);
+          });
+        } catch (err) {
+          console.warn(
+            "[menu] register shortcut failed:",
+            accelerator,
+            err.message
+          );
+        }
+      }
+
+      const menuItem = new MenuItem({
+        label: packMenuItem.label,
+        accelerator: accelerator,
+        type: packMenuItem.type || "normal",
+        enabled:
+          typeof packMenuItem.enabled === "boolean"
+            ? packMenuItem.enabled
+            : true,
+        click: () =>
+          emitPackageMenuEvent(senderWebContents, packMenuItem.event_emit),
+      });
+
+      const existed = targetMenu.submenu.items.find(
+        (item) => item.label === packMenuItem.label
+      );
+      if (existed) {
+        const oldSubmenu = targetMenu.submenu.items.slice(0);
+        const newSubmenu = oldSubmenu.filter(
+          (item) => item.label !== packMenuItem.label
+        );
+        newSubmenu.push(menuItem);
+        targetMenu.submenu.clear();
+        targetMenu.submenu.items = [];
+        for (let i = 0; i < newSubmenu.length; i++) {
+          targetMenu.submenu.append(newSubmenu[i]);
+        }
+      } else {
+        targetMenu.submenu.append(menuItem);
+      }
+    }
+  }
+
+  Menu.setApplicationMenu(menu);
+}
+
 function createWindow() {
   console.log("🪟 createWindow เรียกแล้ว");
 
-win = new BrowserWindow({
-  show: false, // ซ่อนตอนแรก เพื่อไม่ให้แสดงก่อน maximize
-  icon: path.join(__static, "icon.png"),
-  webPreferences: {
-    webSecurity: false,
-    allowRunningInsecureContent: true,
-    nodeIntegration: true,
-    contextIsolation: false,
-  },
-});
+  win = new BrowserWindow({
+    show: false, // ซ่อนตอนแรก เพื่อไม่ให้แสดงก่อน maximize
+    icon: path.join(__static, "icon.png"),
+    webPreferences: {
+      webSecurity: false,
+      allowRunningInsecureContent: true,
+      nodeIntegration: true,
+      contextIsolation: false,
+    },
+  });
 
-win.once("ready-to-show", () => {
-  win.maximize();  // ✅ ขยายหน้าต่างให้เต็มพื้นที่จอ (มี title bar, taskbar)
-  win.show();
-});
-
-
+  win.once("ready-to-show", () => {
+    win.maximize(); // ✅ ขยายหน้าต่างให้เต็มพื้นที่จอ (มี title bar, taskbar)
+    win.show();
+  });
 
   win.once("ready-to-show", () => {
     console.log("✅ ready-to-show → แสดงหน้าต่าง");
@@ -76,6 +185,14 @@ ipcMain.on("open-zip-dialog", async (event) => {
   } catch (err) {
     console.error("❌ Error opening dialog:", err);
     event.sender.send("open-zip-dialog-response", []);
+  }
+});
+
+ipcMain.on("package-menu-sync", (event, packages) => {
+  try {
+    syncPackageMenu(event.sender, packages);
+  } catch (err) {
+    console.error("[menu] package-menu-sync failed:", err);
   }
 });
 
@@ -123,6 +240,10 @@ app.on("window-all-closed", () => {
   if (process.platform !== "darwin") {
     app.quit();
   }
+});
+
+app.on("will-quit", () => {
+  globalShortcut.unregisterAll();
 });
 
 app.on("activate", () => {

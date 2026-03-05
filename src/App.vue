@@ -365,7 +365,6 @@ import AppEvents from "./event";
 import util from "@/engine/utils";
 import TourSteps from "./tour";
 const electron = require("electron");
-const { Menu, MenuItem, globalShortcut } = require("electron").remote;
 //========= updating =========//
 import AppUpdater from "@/engine/updater/AppUpdater";
 
@@ -428,13 +427,13 @@ export default {
 
     // โฟลเดอร์ชอร์ตคัต
     electron.ipcRenderer.on("file-board-folder", () => {
-      electron.shell.openItem(util.boardDir);
+      electron.shell.openPath(util.boardDir);
     });
     electron.ipcRenderer.on("file-platform-folder", () => {
-      electron.shell.openItem(util.platformDir);
+      electron.shell.openPath(util.platformDir);
     });
     electron.ipcRenderer.on("file-plugin-folder", () => {
-      electron.shell.openItem(util.pluginDir);
+      electron.shell.openPath(util.pluginDir);
     });
 
     // เปิดทัวร์จากเมนู Help
@@ -442,6 +441,11 @@ export default {
       this.$global.setting.firstUse = true;
       this.showAgain = true;
       window.getApp.firstUseDialog = true;
+    });
+    electron.ipcRenderer.on("package-menu-event", (_, eventName) => {
+      if (eventName) {
+        Vue.prototype.$global.$emit(eventName);
+      }
     });
 
     // analytics
@@ -507,73 +511,10 @@ export default {
       }
     },
 
-    /* ---------- สร้างเมนูจาก package ---------- */
+    /* ---------- build package menu in main process ---------- */
     async buildPackageMenu(packages) {
-      if (Menu === undefined) return;
-      const menu = Menu.getApplicationMenu();
-
-      for (const package_key in packages) {
-        const pack = packages[package_key];
-        if (pack.config && pack.config.menu) {
-          const pack_menu = pack.config.menu;
-
-          for (const pack_menu_item_key in pack_menu) {
-            const pack_menu_item = pack_menu[pack_menu_item_key];
-
-            // หา main menu
-            let target_menu = menu.items.find(
-              (item) => item.label === pack_menu_item.main
-            );
-            if (target_menu == null) {
-              const main_menu = new MenuItem({
-                label: pack_menu_item.main,
-                submenu: [],
-              });
-              if (pack_menu_item.main_index) {
-                menu.insert(pack_menu_item.main_index, main_menu);
-              } else {
-                menu.append(main_menu);
-              }
-              Menu.setApplicationMenu(menu);
-              target_menu = menu.items.find(
-                (item) => item.label === pack_menu_item.main
-              );
-            }
-
-            if (target_menu) {
-              pack_menu_item.click = () =>
-                Vue.prototype.$global.$emit(pack_menu_item.event_emit);
-
-              // ช็อตคัต
-              globalShortcut.unregister(pack_menu_item.accelerator);
-              globalShortcut.register(pack_menu_item.accelerator, () => {
-                Vue.prototype.$global.$emit(pack_menu_item.event_emit);
-              });
-
-              const item = new MenuItem(pack_menu_item);
-
-              const existed = target_menu.submenu.items.find(
-                (i) => i.label === pack_menu_item.label
-              );
-              if (existed) {
-                // แทนที่ของเดิม
-                const old_submenu = target_menu.submenu.items.slice(0);
-                const new_submenu = old_submenu.filter(
-                  (i) => i.label !== pack_menu_item.label
-                );
-                new_submenu.push(item);
-                target_menu.submenu.clear();
-                target_menu.submenu.items = [];
-                for (let i = 0; i < new_submenu.length; i++) {
-                  target_menu.submenu.append(new_submenu[i]);
-                }
-              } else {
-                target_menu.submenu.append(item);
-              }
-            }
-          }
-        }
-      }
+      if (!electron || !electron.ipcRenderer) return;
+      electron.ipcRenderer.send("package-menu-sync", packages || {});
     },
 
     /* ---------- โหลด package (JS/CSS) ---------- */
@@ -608,7 +549,9 @@ export default {
             const script = document.createElement("script");
             script.setAttribute(
               "src",
-              `${targetLinkFile}${targetLinkFile.includes("?") ? "&" : "?"}${cacheBust}`
+              `${targetLinkFile}${
+                targetLinkFile.includes("?") ? "&" : "?"
+              }${cacheBust}`
             );
             script.setAttribute("data-kbide-package", packageName);
             script.setAttribute("data-kbide-scope", scope);
@@ -633,7 +576,9 @@ export default {
             css.setAttribute("type", "text/css");
             css.setAttribute(
               "href",
-              `${targetLinkCssFile}${targetLinkCssFile.includes("?") ? "&" : "?"}${cacheBust}`
+              `${targetLinkCssFile}${
+                targetLinkCssFile.includes("?") ? "&" : "?"
+              }${cacheBust}`
             );
             css.setAttribute("data-kbide-package", packageName);
             css.setAttribute("data-kbide-scope", scope);
