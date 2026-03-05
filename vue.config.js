@@ -53,6 +53,14 @@ module.exports = {
       chainWebpackMainProcess: config => {
         // Chain webpack config for electron main process only
         console.log("chaingWebpackMainProcess");
+        config.merge({
+          externals: {
+            serialport: "commonjs2 serialport",
+            "@serialport/parser-readline":
+              "commonjs2 @serialport/parser-readline",
+            "@serialport/bindings-cpp": "commonjs2 @serialport/bindings-cpp",
+          },
+        });
       },
       chainWebpackRendererProcess: config => {
         // Chain webpack config for electron renderer process only

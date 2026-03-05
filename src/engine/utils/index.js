@@ -5,6 +5,7 @@ const path = require("path");
 const fs = require("fs");
 const rootDir = __dirname; // require('electron-root-path').rootPath;
 const os = require("os");
+const electron = require("electron");
 
 import unzip from "./unzip";
 import compiler from "./compiler";
@@ -48,8 +49,369 @@ var humanFileSize = function (bytes, si = true) {
   return bytes.toFixed(1) + " " + units[u];
 };
 
-const requireFunc =
+const nativeRequire =
   typeof __webpack_require__ === "function" ? __non_webpack_require__ : require;
+
+const isRendererProcess = Boolean(
+  (electron && electron.ipcRenderer) ||
+    (typeof window !== "undefined" && typeof document !== "undefined")
+);
+
+let serialportRendererShim = null;
+let serialportReadlineShim = null;
+
+function createSerialportReadlineShim() {
+  const EventEmitter = nativeRequire("events").EventEmitter;
+  return class ReadlineParser extends EventEmitter {
+    constructor(options = {}) {
+      super();
+      this.delimiter =
+        options && typeof options.delimiter === "string"
+          ? options.delimiter
+          : "\n";
+      this._buffer = "";
+    }
+
+    _pushChunk(chunk) {
+      const text =
+        typeof chunk === "string"
+          ? chunk
+          : Buffer.isBuffer(chunk)
+          ? chunk.toString("utf8")
+          : String(chunk || "");
+      this._buffer += text;
+
+      let index = this._buffer.indexOf(this.delimiter);
+      while (index !== -1) {
+        const line = this._buffer.slice(0, index);
+        this._buffer = this._buffer.slice(index + this.delimiter.length);
+        this.emit("data", line);
+        index = this._buffer.indexOf(this.delimiter);
+      }
+    }
+  };
+}
+
+function createSerialportRendererShim() {
+  const ipcRenderer = electron && electron.ipcRenderer;
+  const EventEmitter = nativeRequire("events").EventEmitter;
+  const createRequestId = () =>
+    `${Date.now()}_${Math.random()
+      .toString(36)
+      .slice(2, 8)}`;
+
+  const requestMain = (
+    channel,
+    responseChannel,
+    payload = {},
+    timeoutMs = 10000
+  ) =>
+    new Promise((resolve, reject) => {
+      if (!ipcRenderer) {
+        reject(new Error("ipc_renderer_unavailable"));
+        return;
+      }
+
+      const onResponse = (_event, responsePayload = {}) => {
+        clearTimeout(timer);
+        ipcRenderer.removeListener(responseChannel, onResponse);
+        if (responsePayload && responsePayload.ok) {
+          resolve(responsePayload);
+        } else {
+          reject(
+            new Error(
+              (responsePayload && responsePayload.error) ||
+                `${channel}_request_failed`
+            )
+          );
+        }
+      };
+
+      const timer = setTimeout(() => {
+        ipcRenderer.removeListener(responseChannel, onResponse);
+        reject(new Error(`${channel}_timeout`));
+      }, timeoutMs);
+
+      ipcRenderer.on(responseChannel, onResponse);
+      ipcRenderer.send(channel, payload);
+    });
+
+  const list = (cb) => {
+    const requestId = createRequestId();
+    const run = new Promise((resolve, reject) => {
+      const responseChannel = `serialport-list-response:${requestId}`;
+      requestMain(
+        "serialport-list",
+        responseChannel,
+        { requestId },
+        10000
+      )
+        .then((payload = {}) =>
+          resolve(Array.isArray(payload.ports) ? payload.ports : [])
+        )
+        .catch(reject);
+    });
+
+    if (typeof cb === "function") {
+      run.then((ports) => cb(null, ports)).catch((err) => cb(err));
+    }
+    return run;
+  };
+
+  class SerialPortShim extends EventEmitter {
+    constructor(pathOrOptions, maybeOptions) {
+      super();
+      const path =
+        typeof pathOrOptions === "string"
+          ? pathOrOptions
+          : pathOrOptions &&
+            (pathOrOptions.path ||
+              pathOrOptions.comName ||
+              pathOrOptions.portname);
+      const options =
+        typeof pathOrOptions === "string" ? maybeOptions || {} : pathOrOptions || {};
+
+      this.path = path || "";
+      this.settings = options || {};
+      this.isOpen = false;
+      this._parser = null;
+      this._sessionId = createRequestId();
+      this._ipcAttached = false;
+
+      this._onData = (_event, payload = {}) => {
+        const chunk =
+          payload && payload.data !== undefined ? payload.data : payload;
+        if (this._parser && typeof this._parser._pushChunk === "function") {
+          this._parser._pushChunk(chunk);
+        } else if (this._parser && typeof this._parser.emit === "function") {
+          this._parser.emit("data", chunk);
+        }
+        this.emit("data", chunk);
+      };
+
+      this._onStatus = (_event, payload = {}) => {
+        const eventName = payload && payload.event ? payload.event : "";
+        if (eventName === "close") {
+          this.isOpen = false;
+          this.emit("close");
+        } else if (eventName === "error") {
+          this._emitError(
+            new Error(
+              (payload && payload.error) || "serialport_bridge_status_error"
+            )
+          );
+        }
+      };
+
+      const autoOpen = this.settings.autoOpen !== false;
+      if (autoOpen) {
+        this.open(() => {});
+      }
+    }
+
+    _emitError(err) {
+      if (typeof this.listenerCount === "function" && this.listenerCount("error") > 0) {
+        this.emit("error", err);
+      } else {
+        console.error("[serialport-bridge]", err && err.message ? err.message : err);
+      }
+    }
+
+    _attachIpc() {
+      if (!ipcRenderer || this._ipcAttached) return;
+      ipcRenderer.on(`serialport-data:${this._sessionId}`, this._onData);
+      ipcRenderer.on(`serialport-status:${this._sessionId}`, this._onStatus);
+      this._ipcAttached = true;
+    }
+
+    _detachIpc() {
+      if (!ipcRenderer || !this._ipcAttached) return;
+      ipcRenderer.removeListener(`serialport-data:${this._sessionId}`, this._onData);
+      ipcRenderer.removeListener(
+        `serialport-status:${this._sessionId}`,
+        this._onStatus
+      );
+      this._ipcAttached = false;
+    }
+
+    open(cb) {
+      this._attachIpc();
+      const requestId = createRequestId();
+      const responseChannel = `serialport-open-response:${requestId}`;
+      const run = requestMain(
+        "serialport-open",
+        responseChannel,
+        {
+          requestId,
+          sessionId: this._sessionId,
+          portname: this.path,
+          baudRate: this.settings.baudRate || 115200,
+        },
+        10000
+      )
+        .then(() => {
+          this.isOpen = true;
+          this.emit("open");
+          return true;
+        })
+        .catch((err) => {
+          this._emitError(err);
+          throw err;
+        });
+
+      if (typeof cb === "function") {
+        run.then(() => cb(null)).catch((err) => cb(err));
+      }
+      return this;
+    }
+
+    close(cb) {
+      const requestId = createRequestId();
+      const responseChannel = `serialport-close-response:${requestId}`;
+      const run = requestMain(
+        "serialport-close",
+        responseChannel,
+        {
+          requestId,
+          sessionId: this._sessionId,
+        },
+        6000
+      )
+        .then(() => {
+          this.isOpen = false;
+          this._detachIpc();
+          this.emit("close");
+          return true;
+        })
+        .catch((err) => {
+          this._emitError(err);
+          throw err;
+        });
+
+      if (typeof cb === "function") {
+        run.then(() => cb(null)).catch((err) => cb(err));
+      }
+      return this;
+    }
+
+    write(data, cb) {
+      const requestId = createRequestId();
+      const responseChannel = `serialport-write-response:${requestId}`;
+      const run = requestMain(
+        "serialport-write",
+        responseChannel,
+        {
+          requestId,
+          sessionId: this._sessionId,
+          data: data === undefined ? "" : String(data),
+        },
+        6000
+      );
+
+      if (typeof cb === "function") {
+        run.then(() => cb(null)).catch((err) => cb(err));
+      }
+      return this;
+    }
+
+    pause() {
+      const requestId = createRequestId();
+      const responseChannel = `serialport-control-response:${requestId}`;
+      requestMain(
+        "serialport-control",
+        responseChannel,
+        {
+          requestId,
+          sessionId: this._sessionId,
+          action: "pause",
+        },
+        6000
+      ).catch((err) => this._emitError(err));
+      return this;
+    }
+
+    resume() {
+      const requestId = createRequestId();
+      const responseChannel = `serialport-control-response:${requestId}`;
+      requestMain(
+        "serialport-control",
+        responseChannel,
+        {
+          requestId,
+          sessionId: this._sessionId,
+          action: "resume",
+        },
+        6000
+      ).catch((err) => this._emitError(err));
+      return this;
+    }
+
+    pipe(parser) {
+      this._parser = parser;
+      return parser;
+    }
+  }
+  SerialPortShim.list = list;
+  SerialPortShim.SerialPort = SerialPortShim;
+  return SerialPortShim;
+}
+
+const requireFunc = function (moduleName) {
+  if (moduleName === "@serialport/parser-readline" && isRendererProcess) {
+    if (!serialportReadlineShim) {
+      serialportReadlineShim = createSerialportReadlineShim();
+    }
+    return serialportReadlineShim;
+  }
+
+  if (moduleName === "serialport") {
+    if (isRendererProcess) {
+      if (!serialportRendererShim) {
+        serialportRendererShim = createSerialportRendererShim();
+      }
+      return serialportRendererShim;
+    }
+    try {
+      return nativeRequire(moduleName);
+    } catch (err) {
+      const message = err && err.message ? String(err.message) : "";
+      if (/non-context-aware native module/i.test(message)) {
+        if (!serialportRendererShim) {
+          serialportRendererShim = createSerialportRendererShim();
+        }
+        return serialportRendererShim;
+      }
+      throw err;
+    }
+  }
+  return nativeRequire(moduleName);
+};
+
+if (isRendererProcess) {
+  try {
+    const Module = nativeRequire("module");
+    if (Module && Module.prototype && !Module.__kbideSerialportGuardInstalled) {
+      const originalRequire = Module.prototype.require;
+      Module.prototype.require = function patchedRequire(moduleName) {
+        if (moduleName === "serialport") {
+          return requireFunc("serialport");
+        }
+        if (moduleName === "@serialport/parser-readline") {
+          return requireFunc("@serialport/parser-readline");
+        }
+        return originalRequire.apply(this, arguments);
+      };
+      Module.__kbideSerialportGuardInstalled = true;
+    }
+  } catch (err) {
+    console.warn("[serialport-guard] failed to patch renderer require:", err);
+  }
+}
+
+requireFunc.cache = nativeRequire.cache;
+requireFunc.resolve = nativeRequire.resolve;
+requireFunc.main = nativeRequire.main;
+requireFunc.extensions = nativeRequire.extensions;
 const clearCacheRequire = function () {
   Object.keys(requireFunc.cache).forEach(function (key) {
     delete requireFunc.cache[key];

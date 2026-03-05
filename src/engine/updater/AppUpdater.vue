@@ -63,11 +63,43 @@
 
 <script>
 const fs = require("fs");
+const electron = require("electron");
 import util from "@/engine/utils";
 import Updater from "@/engine/updater/DownloadAndExtract";
 
-const EAU = require("electron-asar-hot-updater");
-const electron = require("electron");
+function createUpdaterFallback() {
+  return {
+    __available: false,
+    init() {},
+    process(_data, cb) {
+      if (typeof cb === "function") cb("updater_unavailable");
+    },
+    progress() {},
+    registerUnzipCallback() {},
+    download(_extractPath, cb) {
+      if (typeof cb === "function") cb("updater_unavailable");
+    },
+    update: {},
+  };
+}
+
+let EAU = createUpdaterFallback();
+if (process && process.type === "browser") {
+  try {
+    EAU = require("electron-asar-hot-updater");
+    EAU.__available = true;
+  } catch (err) {
+    console.warn(
+      "[updater] electron-asar-hot-updater unavailable:",
+      err.message
+    );
+  }
+}
+if (!EAU.__available) {
+  console.warn(
+    "[updater] app auto-update is disabled in renderer for this Electron build"
+  );
+}
 const requests = require("request-promise");
 
 let mother = null;
@@ -176,6 +208,14 @@ export default {
                 mother.updateDialog = true;
                 return resolve(true);
               } else if (data.type.includes("app")) {
+                if (!EAU.__available) {
+                  if (showNotification) {
+                    mother.$dialog.notify.info(
+                      "App auto-update is disabled in this build"
+                    );
+                  }
+                  return resolve(false);
+                }
                 EAU.process(data, function (error, last, body) {
                   if (!error) {
                     if (
@@ -225,6 +265,36 @@ export default {
     updateApp() {
       mother.updateStatus = "UPDATING";
       mother.updateText = "Downloading ... ";
+
+      const updateTypes = Array.isArray(mother.update.type)
+        ? mother.update.type
+        : [];
+      const isPlatformOnly =
+        updateTypes.length === 1 && updateTypes[0] === "platform";
+
+      if (isPlatformOnly) {
+        Updater.progress(mother.progress);
+        let currentPlatformDir = `${util.platformDir}`;
+        Updater.process(currentPlatformDir)
+          .then(() => {
+            console.log("Update platform success");
+            mother.updateText = "Reloading in 2 seconds ...";
+            setTimeout(() => {
+              document.location.reload();
+            }, 2000);
+          })
+          .catch((err) => {
+            console.log("update platform error : " + err);
+            mother.errorAndReset(err);
+          });
+        return;
+      }
+
+      if (!EAU.__available) {
+        mother.errorAndReset("App updater is disabled in this build");
+        return;
+      }
+
       //======== app update ========//
       let extractPath = util.baseDir;
       EAU.progress(mother.progress);
