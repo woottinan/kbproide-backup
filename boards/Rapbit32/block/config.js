@@ -3,6 +3,7 @@ module.exports = {
     base_blocks : [ // use "blocks : [ " in normally situation but this need to override base block from esp-idf platforms
         {
             name : 'Motor',
+            index : 1,
             color : '230',
             icon: `file:///${dirIcon}/static/Rapbit32.png`,
             blocks : [
@@ -179,6 +180,7 @@ module.exports = {
         },
         {
             name : 'Display',
+            index : 2,
             color : '230',
             icon: "/static/icons/icons8_picture_96px_1.png",
             blocks : [
@@ -382,6 +384,7 @@ module.exports = {
         },
         {
             name : 'Sensor',
+            index : 3,
             color : '200',
             icon : '/static/icons/icons8_thermometer_96px.png',
             blocks : [
@@ -463,6 +466,7 @@ module.exports = {
 
         {
             name : 'GPIO',
+            index : 4,
             color : '230',
             icon : '/static/icons/icons8_electronics_96px.png',
             blocks : [
@@ -561,6 +565,7 @@ module.exports = {
         },        
         {
             name : 'Time',
+            index : 5,
             color : '230',
             icon : '/static/icons/icons8_Story_Time_96px.png',
             blocks : [
@@ -589,12 +594,14 @@ module.exports = {
         
         {
             name : 'Variables',
+            index : 6,
             color : '230',
             icon : '/static/icons/icons8_variable_96px.png',
             custom : 'VARIABLE'
         },
         {
             name : 'Math',
+            index : 7,
             color : '230',
             icon : '/static/icons/calculator.png',
             blocks : [
@@ -689,6 +696,7 @@ module.exports = {
         },
         {
             name : 'Logic',
+            index : 8,
             color : '230',
             icon : '/static/icons/icons8_serial_tasks_96px.png',
             blocks : [
@@ -704,6 +712,7 @@ module.exports = {
         },
         {
             name : 'Loops',
+            index : 9,
             color : '230',
             icon : '/static/icons/icons8_repeat_96px.png',
             blocks : [
@@ -734,12 +743,14 @@ module.exports = {
         },
         {
             name : 'Advanced',
+            index : 10,
             color : '195',
             icon : '/static/icons/icons8_hacker_128px.png',
             blocks : [
                 {
                     type : 'category',
                     name : 'Functions',
+                    index : 1,
                     icon : '/static/icons/icons8_module_96px.png',
                     custom : 'PROCEDURE'
                 },
@@ -775,6 +786,7 @@ module.exports = {
                 {
                     type : 'category',
                     name : 'Text',
+                    index : 2,
                     icon : '/static/icons/icons8_text_color_96px.png',
                     blocks : [
                         'basic_string',                        
@@ -867,6 +879,7 @@ module.exports = {
                 {
                     type : 'category',
                     name : 'WiFi',
+                    index : 3,
                     icon : '/static/icons/icons8_wifi_router_96px.png',
                     blocks : [
                         'wifi_connect',    
@@ -917,6 +930,7 @@ module.exports = {
                 {
                     type : 'category',
                     name : 'Bluetooth',
+                    index : 4,
                     icon : '/static/icons/icons8_bluetooth_2_96px.png',
                     blocks : [
                         'bt_start',
@@ -938,6 +952,7 @@ module.exports = {
                 {
                     type : 'category',
                     name : 'Serial',
+                    index : 5,
                     icon : '/static/icons/SVG/13.svg',
                     blocks : [
                         'serial_usb_init',

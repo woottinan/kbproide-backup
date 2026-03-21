@@ -17,10 +17,11 @@
       max-height="81%"
       scrollable
       persistent
+      content-class="kbide-board-dialog"
     >
       <v-card>
         <v-card-title>
-          <span class="headline"
+          <span class="headline board-dialog-title"
             >Current board : {{ this.$global.board.board_info.title }}</span
           >
           <v-spacer class="hidden-xs-only"></v-spacer>
@@ -109,7 +110,7 @@
                                   fab
                                   small
                                   dark
-                                  class="btn-success board-action-btn"
+                                  class="btn-success board-action-btn update-action-btn"
                                   @click.stop="updateBoard(data)"
                                 >
                                   <v-icon>fa-retweet</v-icon>
@@ -119,7 +120,7 @@
                                   fab
                                   small
                                   dark
-                                  class="red board-action-btn"
+                                  class="red board-action-btn trash-remove-btn"
                                   @click.stop="removeBoard(data)"
                                   :disabled="
                                     (data.status !== 'READY' &&
@@ -315,7 +316,7 @@
                             small
                             dark
                             style="bottom: 25px; right: 5px"
-                            class="primary"
+                            class="primary download-fab-btn"
                             :disabled="data.status !== 'READY'"
                             @click="installOnlineBoard(data)"
                           >
@@ -415,7 +416,7 @@
             </div>
           </v-card-text>
         </smooth-scrollbar>
-        <v-card-actions>
+        <v-card-actions class="board-dialog-actions">
           <v-spacer></v-spacer>
           <v-btn
             v-if="$global.setting.devMode == true"
@@ -927,6 +928,118 @@ export default {
 <style lang="stylus">
 @import "../../../theme/component-design.styl"
 
+.kbide-board-dialog .v-card {
+    background: #ffffff !important;
+    border: 1px solid rgba(126, 168, 220, 0.34);
+    border-radius: 12px !important;
+    box-shadow:
+      0 14px 34px rgba(0, 0, 0, 0.35),
+      inset 0 1px 0 rgba(255, 255, 255, 0.08) !important;
+    color: #1f2937 !important;
+}
+
+.kbide-board-dialog .v-card__title,
+.kbide-board-dialog .v-card__text,
+.kbide-board-dialog .v-card__actions {
+    background: transparent !important;
+}
+
+.kbide-board-dialog .board-dialog-title {
+    color: #162d54 !important;
+    font-weight: 700;
+    letter-spacing: 0.2px;
+}
+
+.kbide-board-dialog .v-divider {
+    border-color: rgba(153, 188, 230, 0.28) !important;
+}
+
+.kbide-board-dialog .search-board .v-label {
+    color: #6b7280 !important;
+}
+
+.kbide-board-dialog .search-board .v-input__slot {
+    background: #f2f6fc !important;
+    border: 1px solid rgba(167, 196, 236, 0.6) !important;
+    border-radius: 10px !important;
+    min-height: 40px !important;
+    padding: 0 10px !important;
+}
+
+.kbide-board-dialog .search-board .v-input__slot::before,
+.kbide-board-dialog .search-board .v-input__slot::after {
+    display: none !important;
+}
+
+.kbide-board-dialog .search-board:hover .v-input__slot {
+    background: #f7faff !important;
+    border-color: rgba(190, 215, 245, 0.85) !important;
+}
+
+.kbide-board-dialog .search-board.v-input--is-focused .v-input__slot {
+    background: #ffffff !important;
+    border-color: #9dc9ff !important;
+    box-shadow: 0 0 0 2px rgba(123, 177, 245, 0.28) !important;
+}
+
+.kbide-board-dialog .search-board .v-input__prepend-outer .v-icon,
+.kbide-board-dialog .search-board .v-input__append-outer .v-icon {
+    color: #4b628a !important;
+    opacity: 1 !important;
+}
+
+.kbide-board-dialog .board-dialog-actions {
+    padding: 10px 12px 12px !important;
+}
+
+.kbide-board-dialog .board-dialog-actions .v-btn {
+    min-width: 122px !important;
+    height: 34px !important;
+    border-radius: 8px !important;
+    background: #0c2246 !important;
+    border: 1px solid #234170 !important;
+    box-shadow:
+      0 1px 0 rgba(255, 255, 255, 0.16) inset,
+      0 3px 10px rgba(8, 27, 58, 0.28);
+    color: #ffffff !important;
+    font-weight: 800 !important;
+    letter-spacing: 0.4px !important;
+    text-shadow: 0 1px 1px rgba(0, 0, 0, 0.35) !important;
+    opacity: 1 !important;
+}
+
+.kbide-board-dialog .board-dialog-actions .v-btn:hover {
+    background: #15315f !important;
+    border-color: #2e548d !important;
+}
+
+.kbide-board-dialog .board-dialog-actions .v-btn:focus {
+    box-shadow:
+      0 0 0 2px rgba(109, 168, 245, 0.44),
+      0 1px 0 rgba(255, 255, 255, 0.12) inset,
+      0 3px 10px rgba(8, 27, 58, 0.28) !important;
+}
+
+.kbide-board-dialog .board-dialog-actions .v-btn.btn-success:not(.v-btn--disabled) {
+    background: #16a34a !important;
+    border-color: #198f44 !important;
+}
+
+.kbide-board-dialog .board-dialog-actions .v-btn.btn-success:not(.v-btn--disabled):hover {
+    background: #1ab354 !important;
+    border-color: #1b9f4e !important;
+}
+
+.kbide-board-dialog .board-dialog-actions .v-btn.btn-gray-400,
+.kbide-board-dialog .board-dialog-actions .v-btn.v-btn--disabled {
+    background: #c7d0dd !important;
+    border-color: #b8c2cf !important;
+    color: #7a8799 !important;
+    box-shadow: none !important;
+    text-shadow: none !important;
+    opacity: 1 !important;
+}
+
 .text-info-status {
     position: absolute;
     font-size: 12px;
@@ -956,11 +1069,29 @@ export default {
     display: flex;
     align-items: center;
     gap: 8px;
+    border-radius: 10px 10px 0 0;
+}
+
+.board-card-header.bg-gray-400 {
+    background: linear-gradient(180deg, #eaf3ff 0%, #dce9fb 100%) !important;
+    border-bottom: 1px solid rgba(118, 150, 198, 0.38);
+}
+
+.board-card-header.bg-success {
+    background: linear-gradient(180deg, #1d3a6e 0%, #162d54 100%) !important;
+    border-bottom: 1px solid rgba(107, 155, 225, 0.45);
 }
 
 .board-card-title {
     flex: 1;
     min-width: 0;
+    color: #162d54;
+    font-weight: 700;
+    letter-spacing: 0.15px;
+}
+
+.board-card-header.bg-success .board-card-title {
+    color: #ffffff;
 }
 
 .board-card-actions {
@@ -993,6 +1124,10 @@ export default {
     min-width: 24px;
 }
 
+.board-action-buttons .board-action-btn.update-action-btn {
+    transform: translateX(3px);
+}
+
 .board-action-buttons .board-action-btn + .board-action-btn {
     margin-left: 12px;
 }
@@ -1003,6 +1138,81 @@ export default {
 
 .board-action-buttons .board-action-btn .v-icon {
     font-size: 14px;
+}
+
+.board-action-buttons .board-action-btn.trash-remove-btn .v-btn__content {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 100%;
+    height: 100%;
+}
+
+.board-action-buttons .board-action-btn.trash-remove-btn .v-icon {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 16px;
+    height: 16px;
+    font-size: 14px;
+    line-height: 1;
+    margin: 0;
+    vertical-align: middle;
+}
+
+.board-action-buttons .board-action-btn.trash-remove-btn .v-icon::before {
+    display: block;
+    line-height: 1;
+    margin: 0;
+    position: static;
+    transform: translateY(0);
+}
+
+.board-action-buttons .board-action-btn.update-action-btn .v-btn__content {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 100%;
+    height: 100%;
+}
+
+.board-action-buttons .board-action-btn.update-action-btn .v-icon {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 16px;
+    height: 16px;
+    font-size: 14px;
+    line-height: 1;
+    margin: 0;
+    vertical-align: middle;
+}
+
+.board-action-buttons .board-action-btn.update-action-btn .v-icon::before {
+    display: block;
+    line-height: 1;
+    margin: 0;
+    position: static;
+    transform: translateY(0);
+}
+
+.kbide-board-dialog .download-fab-btn .v-btn__content {
+    display: flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+    padding: 0 !important;
+}
+
+.kbide-board-dialog .download-fab-btn .v-icon {
+    display: inline-flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+    margin: 0 !important;
+    line-height: 1 !important;
+}
+
+.kbide-board-dialog .download-fab-btn .v-icon::before {
+    transform: translateY(1px) !important;
 }
 
 .board-desc-text-more {

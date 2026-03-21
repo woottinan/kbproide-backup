@@ -52,4 +52,3 @@
     </v-container>
   </div>
 </template>
-

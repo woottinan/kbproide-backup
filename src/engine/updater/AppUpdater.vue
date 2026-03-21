@@ -63,44 +63,9 @@
 
 <script>
 const fs = require("fs");
-const electron = require("electron");
+const { ipcRenderer } = require("electron");
 import util from "@/engine/utils";
 import Updater from "@/engine/updater/DownloadAndExtract";
-
-function createUpdaterFallback() {
-  return {
-    __available: false,
-    init() {},
-    process(_data, cb) {
-      if (typeof cb === "function") cb("updater_unavailable");
-    },
-    progress() {},
-    registerUnzipCallback() {},
-    download(_extractPath, cb) {
-      if (typeof cb === "function") cb("updater_unavailable");
-    },
-    update: {},
-  };
-}
-
-let EAU = createUpdaterFallback();
-if (process && process.type === "browser") {
-  try {
-    EAU = require("electron-asar-hot-updater");
-    EAU.__available = true;
-  } catch (err) {
-    console.warn(
-      "[updater] electron-asar-hot-updater unavailable:",
-      err.message
-    );
-  }
-}
-if (!EAU.__available) {
-  console.warn(
-    "[updater] app auto-update is disabled in renderer for this Electron build"
-  );
-}
-const requests = require("request-promise");
 
 let mother = null;
 export default {
@@ -117,29 +82,52 @@ export default {
       updateStatus: "IDLE",
       updateValue: 0,
       updateText: "",
+      appDownloadStarted: false,
     };
   },
   created() {
     mother = this;
     this.checkUpdate();
-    electron.ipcRenderer.on("help-update", () => {
+    this._onHelpUpdate = () => {
       mother.$dialog.notify.info("Checking new update");
       mother.checkUpdate(true, true);
-    });
+    };
+    this._onUpdateState = (payload) => mother.onMainUpdaterState(payload || {});
+    this._onUpdateProgress = (payload) =>
+      mother.onMainUpdaterProgress(payload || {});
+    this._onUpdateError = (payload) => mother.onMainUpdaterError(payload || {});
+
+    ipcRenderer.on("help-update", this._onHelpUpdate);
+    ipcRenderer.on("update:state", this._onUpdateState);
+    ipcRenderer.on("update:progress", this._onUpdateProgress);
+    ipcRenderer.on("update:error", this._onUpdateError);
   },
   mounted() {},
-  destroyed() {},
+  destroyed() {
+    if (this._onHelpUpdate) {
+      ipcRenderer.removeListener("help-update", this._onHelpUpdate);
+    }
+    if (this._onUpdateState) {
+      ipcRenderer.removeListener("update:state", this._onUpdateState);
+    }
+    if (this._onUpdateProgress) {
+      ipcRenderer.removeListener("update:progress", this._onUpdateProgress);
+    }
+    if (this._onUpdateError) {
+      ipcRenderer.removeListener("update:error", this._onUpdateError);
+    }
+  },
   methods: {
     isOnline() {
       return window.navigator.onLine;
     },
     checkUpdate(showNotification = false, forceShowUpdate = false) {
-      return new Promise((resolve, reject) => {
+      return new Promise((resolve) => {
         let query = {
           limit: 1,
           sort: "-release_date",
         };
-        Vue.prototype.$db2
+        mother.$db2
           .getItems("version", query)
           .then((res) => {
             if (
@@ -169,10 +157,6 @@ export default {
               console.log("checking new update ==>");
               console.log(data);
 
-              EAU.init({
-                server: false, // Where to check. true: server side, false: client side, default: true.
-                debug: false, // Default: false.
-              });
               if (data.type.length === 1 && data.type[0] === "platform") {
                 //single platform update, let check
                 let havePlatform = fs.readdirSync(util.platformDir);
@@ -200,45 +184,55 @@ export default {
                   }
                   return resolve(false); // no
                 }
-                EAU.update = {
-                  last: data.version,
-                  info: data,
-                  source: data.zip,
-                };
                 mother.updateDialog = true;
                 return resolve(true);
               } else if (data.type.includes("app")) {
-                if (!EAU.__available) {
-                  if (showNotification) {
-                    mother.$dialog.notify.info(
-                      "App auto-update is disabled in this build"
-                    );
-                  }
+                if (
+                  mother.$global.setting.ignoreUpdateVersionID === data.id &&
+                  forceShowUpdate === false
+                ) {
+                  console.log("User ignored update popup");
                   return resolve(false);
                 }
-                EAU.process(data, function (error, last, body) {
-                  if (!error) {
-                    if (
-                      mother.$global.setting.ignoreUpdateVersionID === last &&
-                      forceShowUpdate === false
-                    ) {
-                      console.log("User ignored update popup");
+
+                ipcRenderer
+                  .invoke("update:check")
+                  .then((resp) => {
+                    if (!resp || !resp.ok) {
+                      if (showNotification) {
+                        if (resp && resp.error === "not_packaged") {
+                          mother.$dialog.notify.info(
+                            "App auto-update works in packaged build only"
+                          );
+                        } else {
+                          mother.$dialog.notify.error(
+                            "check app update error : " +
+                              ((resp && resp.error) || "updater_unavailable")
+                          );
+                        }
+                      }
                       return resolve(false);
                     }
+
+                    if (!resp.available) {
+                      if (showNotification) {
+                        mother.$dialog.notify.info("This is newest version");
+                      }
+                      return resolve(false);
+                    }
+
                     mother.updateDialog = true;
                     return resolve(true);
-                  } else if (error === "no_update_available") {
+                  })
+                  .catch((err) => {
                     if (showNotification) {
-                      mother.$dialog.notify.info("This is newest version");
+                      mother.$dialog.notify.error(
+                        "check app update error : " +
+                          (err && err.message ? err.message : String(err))
+                      );
                     }
                     return resolve(false);
-                  } else {
-                    mother.$dialog.notify.error(
-                      "check version error : " + error
-                    );
-                    return resolve(false);
-                  }
-                });
+                  });
               }
             }
           })
@@ -290,64 +284,24 @@ export default {
         return;
       }
 
-      if (!EAU.__available) {
-        mother.errorAndReset("App updater is disabled in this build");
-        return;
-      }
-
-      //======== app update ========//
-      let extractPath = util.baseDir;
-      EAU.progress(mother.progress);
-      EAU.registerUnzipCallback(mother.onUnzip);
-      EAU.download(extractPath, function (error) {
-        mother.updateValue = 100;
-        if (error) {
-          console.log("update app error : " + error);
-          mother.errorAndReset(error);
-          return false;
-        }
-        if (fs.existsSync(util.baseDir + "/migrate.js")) {
-          mother.updateText = "Migrating to new version ...";
-          let mgFile = util.baseDir + "/migrate.js";
-          let mg = util.requireFunc(mgFile);
-          if ("migrate" in mg) {
-            mg.migrate();
+      //======== app update (main process via electron-updater) ========//
+      mother.appDownloadStarted = true;
+      mother.updateValue = 0;
+      mother.updateText = "Preparing download ...";
+      ipcRenderer
+        .invoke("update:download")
+        .then((resp) => {
+          if (!resp || !resp.ok) {
+            mother.appDownloadStarted = false;
+            mother.errorAndReset(
+              (resp && resp.error) || "app_update_download_failed"
+            );
           }
-        } else {
-          console.log("not found migrate file.");
-        }
-        console.log("Update success");
-        if (mother.update.type.includes("app")) {
-          // app need to be restarted
-          mother.updateText = "Restarting ...";
-          setTimeout(() => {
-            electron.ipcRenderer.send("update-restart");
-          }, 2000);
-        } else {
-          // others type just reload
-          let timeout = 6;
-          let reloader = function () {
-            timeout--;
-            mother.updateText = "Reloading in " + timeout + " second(s) ...";
-            if (timeout < 0) {
-              document.location.reload();
-            } else {
-              setTimeout(() => reloader(timeout), 1000);
-            }
-          };
-          reloader(timeout);
-        }
-        //--tracking--//
-        mother.$track
-          .event("update", "success", {
-            evLabel: "app_" + mother.update.version,
-            evValue: 1,
-            clientID: mother.$track.clientID,
-          })
-          .catch((err) => {
-            console.log(err);
-          });
-      });
+        })
+        .catch((err) => {
+          mother.appDownloadStarted = false;
+          mother.errorAndReset(err && err.message ? err.message : String(err));
+        });
       /*
         } else if (mother.update.type === "platform") {
           Updater.progress(mother.progress);
@@ -379,6 +333,52 @@ export default {
         }
         */
     },
+    onMainUpdaterState(payload) {
+      const state = payload && payload.state ? String(payload.state) : "";
+      if (!state) return;
+
+      if (state === "downloaded") {
+        if (!mother.appDownloadStarted) return;
+        mother.updateValue = 100;
+        mother.updateText = "Restarting ...";
+        ipcRenderer.invoke("update:install").catch((err) => {
+          mother.appDownloadStarted = false;
+          mother.errorAndReset(err && err.message ? err.message : String(err));
+        });
+        return;
+      }
+
+      if (state === "not-available" && mother.appDownloadStarted) {
+        mother.appDownloadStarted = false;
+        mother.errorAndReset("No update available");
+      }
+    },
+    onMainUpdaterProgress(payload) {
+      if (!mother.appDownloadStarted) return;
+      const percent = Number(payload && payload.percent);
+      if (!Number.isNaN(percent)) {
+        mother.updateValue = Math.max(0, Math.min(100, Math.round(percent)));
+      }
+      const transferred = Number(payload && payload.transferred) || 0;
+      const total = Number(payload && payload.total) || 0;
+      const bytesPerSecond = Number(payload && payload.bytesPerSecond) || 0;
+      if (total > 0) {
+        mother.updateText = `Downloading ${util.humanFileSize(
+          transferred
+        )} of ${util.humanFileSize(total)}, speed : ${util.humanFileSize(
+          bytesPerSecond
+        )}/s`;
+      } else {
+        mother.updateText = `Downloading ${util.humanFileSize(
+          transferred
+        )}, speed : ${util.humanFileSize(bytesPerSecond)}/s`;
+      }
+    },
+    onMainUpdaterError(payload) {
+      if (!mother.appDownloadStarted) return;
+      mother.appDownloadStarted = false;
+      mother.errorAndReset((payload && payload.error) || "app_updater_error");
+    },
     progress(state) {
       if (state.size.total) {
         mother.updateValue = Math.round(state.percent * 100);
@@ -393,11 +393,12 @@ export default {
         )} , speed : ${util.humanFileSize(state.speed)}/s`;
       }
     },
-    onUnzip(file) {
+    onUnzip() {
       mother.updateText = "Unzip ... Please wait";
       mother.updateValue = -1;
     },
     errorAndReset(error) {
+      mother.appDownloadStarted = false;
       mother.updateStatus = "ERROR";
       mother.updateText = error;
       setTimeout(() => {

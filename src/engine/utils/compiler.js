@@ -5,7 +5,12 @@ export default {
         if (!value) return "";
         if (typeof value === "string") return value;
         if (value && typeof value === "object") {
-          const chunks = [value.stderr, value.stdout, value.message, value.error]
+          const chunks = [
+            value.stderr,
+            value.stdout,
+            value.message,
+            value.error,
+          ]
             .filter(Boolean)
             .map(String);
           if (chunks.length) return chunks.join("\n");
@@ -19,14 +24,21 @@ export default {
         return;
       }
 
-      const lines = rawText.split("\n").map((v) => v.trim()).filter(Boolean);
+      const lines = rawText
+        .split("\n")
+        .map((v) => v.trim())
+        .filter(Boolean);
       const fromUserApp = lines
         .filter((v) => v.includes("user_app.cpp"))
-        .map((v) => (v.includes("user_app.cpp:") ? v.split("user_app.cpp:")[1] : v));
+        .map((v) =>
+          v.includes("user_app.cpp:") ? v.split("user_app.cpp:")[1] : v
+        );
 
       const fromSketch = lines
         .filter((v) => v.includes("sketch.cpp"))
-        .map((v) => (v.includes("sketch.cpp:") ? v.split("sketch.cpp:")[1] : v));
+        .map((v) =>
+          v.includes("sketch.cpp:") ? v.split("sketch.cpp:")[1] : v
+        );
 
       let errors = [];
       if (fromUserApp.length) {

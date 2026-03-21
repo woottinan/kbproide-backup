@@ -3,43 +3,52 @@ module.exports = function(Blockly) {
   "use strict";
 
   console.log("[webcam] module loaded");
+  const ENABLE_WEBCAM_IMAGE_FIELD = true;
+  const WEBCAM_DEFAULT_DATAURL =
+    "data:image/png;base64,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";
+  const WEBCAM_PLACEHOLDER = WEBCAM_DEFAULT_DATAURL;
 
   // ---------- Block definition ----------
   Blockly.Blocks["webcam_capture_to_file"] = {
     init: function () {
       this.appendDummyInput().appendField("capture image from Webcam");
-      this.appendDummyInput().appendField(new Blockly.FieldImage(
-        // ไอคอน base64 ปลอดภัย (อย่าใช้ "..." เดี๋ยวภาพดำ)
-        "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAQAAAC1+jfqAAAAJElEQVQoz2P8z8Dwn4EIwDiqYQYjCwMjEw0QpFQh5E4Ck0QAAAjmYk0Kz3GjwAAAABJRU5ErkJggg==",
-        32, 32, "open",
-        function () { // ต้องเป็น function เพื่อให้ this = FieldImage
-          const field = this;            // FieldImage
-          const blk   = this.sourceBlock_; // Block
-          openWebcamModalSafe({ title:"Webcam Capture", maxW:160, maxH:128 }, function (res) {
-            if (!res) return;
-            const dataURL = res.dataURL, width = res.width, height = res.height;
+      if (ENABLE_WEBCAM_IMAGE_FIELD) {
+        this.appendDummyInput().appendField(new Blockly.FieldImage(
+          WEBCAM_PLACEHOLDER,
+          24, 24, "open",
+          function () { // ต้องเป็น function เพื่อให้ this = FieldImage
+            const field = this;            // FieldImage
+            const blk   = this.sourceBlock_; // Block
+            openWebcamModalSafe({ title:"Webcam Capture", maxW:160, maxH:128 }, function (res) {
+              if (!res) return;
+              const dataURL = res.dataURL, width = res.width, height = res.height;
 
-            // อัปเดตรูปในบล็อค
-            field.setValue(dataURL); field.init();
-            // อัปเดตข้อความขนาด
-            if (blk && blk.inputList && blk.inputList[2] && blk.inputList[2].fieldRow[0]) {
-              blk.inputList[2].fieldRow[0].setValue("image size " + width + " x " + height);
-              blk.inputList[2].fieldRow[0].init();
-            }
-            // เก็บสำหรับ generator
-            blk.dataURL     = dataURL;
-            blk.imageWidth  = width;
-            blk.imageHeight = height;
-          });
-        },
-        true
-      ));
+              // อัปเดตรูปในบล็อค
+              // Keep static icon in block UI; image payload stays in blk.dataURL.
+              field.setValue(WEBCAM_PLACEHOLDER);
+              field.init();
+              // อัปเดตข้อความขนาด
+              if (blk && blk.inputList && blk.inputList[2] && blk.inputList[2].fieldRow[0]) {
+                blk.inputList[2].fieldRow[0].setValue("image size " + width + " x " + height);
+                blk.inputList[2].fieldRow[0].init();
+              }
+              // เก็บสำหรับ generator
+              blk.dataURL     = dataURL;
+              blk.imageWidth  = width;
+              blk.imageHeight = height;
+            });
+          },
+          true
+        ));
+      } else {
+        this.appendDummyInput().appendField("(webcam picker temporarily disabled)");
+      }
       this.appendDummyInput().appendField("image size 160 x 128");
       this.setOutput(true, "std::vector<uint16_t>");
       this.setColour(230);
       this.setTooltip("Open webcam preview, capture, and update the block preview.");
       // storage เผื่อใช้ต่อ
-      this.dataURL = ""; this.imageWidth = 0; this.imageHeight = 0; this.data = "";
+      this.dataURL = WEBCAM_DEFAULT_DATAURL; this.imageWidth = 0; this.imageHeight = 0; this.data = "";
     }
   };
 

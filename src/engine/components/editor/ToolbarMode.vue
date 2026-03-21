@@ -12,7 +12,12 @@
       <span>Programming Mode</span>
     </v-tooltip>
 
-    <v-dialog v-model="modeDialog" max-width="800px" persistent>
+    <v-dialog
+      v-model="modeDialog"
+      max-width="800px"
+      persistent
+      content-class="mode-select-dialog"
+    >
       <v-card>
         <v-card-title>
           <span class="headline">Select programming mode</span>
@@ -34,9 +39,10 @@
                     <template v-slot="{ hover }">
                       <v-card
                         light
-                        :class="`elevation-${
-                          hover ? 12 : selectingMode == mode.mode ? 8 : 2
-                        }`"
+                        :class="[
+                          'mode-option-card',
+                          `elevation-${hover ? 12 : selectingMode == mode.mode ? 8 : 2}`
+                        ]"
                         @click.native="selectingMode = mode.mode"
                         height="200"
                       >
@@ -66,7 +72,7 @@
                             <v-avatar color="primary" :size="mode.icon.size">
                               <img :src="mode.icon.src" :alt="mode.name" />
                             </v-avatar>
-                            <div class="flex text-sm-center">
+                            <div class="mode-option-text text-sm-center">
                               <div class="subheading">{{ mode.name }}</div>
                               <span class="caption">{{ mode.desc }}</span>
                             </div>
@@ -89,6 +95,7 @@
               (selectingMode !== 4 && selectingMode === $global.editor.mode) ||
               (selectingMode === 4 && isOpeningSim)
             "
+            class="mode-action-btn"
             :class="{
               'btn-success':
                 selectingMode !== $global.editor.mode || selectingMode === 4,
@@ -108,7 +115,11 @@
                 : "Change Editor"
             }}
           </v-btn>
-          <v-btn class="btn-danger" flat @click.native="modeDialog = false">
+          <v-btn
+            class="mode-action-btn mode-close-btn"
+            flat
+            @click.native="modeDialog = false"
+          >
             Close
           </v-btn>
         </v-card-actions>
@@ -155,7 +166,7 @@ export default {
         // Simulator launcher (mode 4)
         {
           name: "Simulator",
-          desc: "Mini Robot Simulator (PID + Track Builder)",
+          desc: "Mini Robot Simulator",
           icon: { src: "/static/icons/display.png", size: "96" },
           mode: 4,
         },
@@ -393,5 +404,134 @@ export default {
 
 .fade-enter, .fade-leave-to {
   opacity: 0;
+}
+
+.mode-option-card {
+  border-radius: 12px !important;
+  overflow: hidden !important;
+  display: flex !important;
+  flex-direction: column !important;
+}
+
+.mode-option-card .v-card__text {
+  flex: 1 1 auto;
+  padding-top: 12px !important;
+  padding-bottom: 18px !important;
+}
+
+.mode-option-card .layout.ma-0.align-center.column {
+  height: 100%;
+  justify-content: flex-start;
+  gap: 4px;
+}
+
+.mode-option-card .mode-option-text {
+  width: 100%;
+  flex: 0 0 auto !important;
+  margin-top: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-start;
+}
+
+.mode-option-card .subheading {
+  line-height: 1.22;
+  min-height: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  margin: 0 0 4px 0;
+}
+
+.mode-option-card .caption {
+  line-height: 1.2;
+  min-height: 0;
+  display: block;
+  text-align: center;
+  margin: 0;
+}
+
+.sneaker .bg-success {
+  border-top-left-radius: 12px;
+  border-top-right-radius: 12px;
+}
+
+/deep/ .mode-select-dialog .v-card {
+  background: #ffffff !important;
+  border: 1px solid rgba(126, 168, 220, 0.34);
+  border-radius: 12px !important;
+  box-shadow:
+    0 14px 34px rgba(0, 0, 0, 0.35),
+    inset 0 1px 0 rgba(255, 255, 255, 0.08) !important;
+  color: #1f2937 !important;
+}
+
+/deep/ .mode-select-dialog .v-card__title,
+/deep/ .mode-select-dialog .v-card__text,
+/deep/ .mode-select-dialog .v-card__actions {
+  background: transparent !important;
+}
+
+/deep/ .mode-select-dialog .headline {
+  color: #162d54 !important;
+  font-weight: 700;
+  letter-spacing: 0.2px;
+}
+
+/deep/ .mode-select-dialog .v-divider {
+  border-color: rgba(153, 188, 230, 0.28) !important;
+}
+
+/deep/ .mode-select-dialog .v-card__actions {
+  padding: 10px 12px 12px !important;
+}
+
+/deep/ .mode-select-dialog .v-card__actions .mode-action-btn {
+  min-width: 122px !important;
+  height: 34px !important;
+  border-radius: 8px !important;
+  background: #0c2246 !important;
+  border: 1px solid #234170 !important;
+  box-shadow:
+    0 1px 0 rgba(255, 255, 255, 0.16) inset,
+    0 3px 10px rgba(8, 27, 58, 0.28);
+  color: #ffffff !important;
+  font-weight: 800 !important;
+  letter-spacing: 0.4px !important;
+  text-shadow: 0 1px 1px rgba(0, 0, 0, 0.35) !important;
+  opacity: 1 !important;
+}
+
+/deep/ .mode-select-dialog .v-card__actions .mode-action-btn:hover {
+  background: #15315f !important;
+  border-color: #2e548d !important;
+}
+
+/deep/ .mode-select-dialog .v-card__actions .mode-action-btn:focus {
+  box-shadow:
+    0 0 0 2px rgba(109, 168, 245, 0.44),
+    0 1px 0 rgba(255, 255, 255, 0.12) inset,
+    0 3px 10px rgba(8, 27, 58, 0.28) !important;
+}
+
+/deep/ .mode-select-dialog .v-card__actions .mode-action-btn.v-btn--disabled {
+  background: #c7d0dd !important;
+  border-color: #b8c2cf !important;
+  color: #7a8799 !important;
+  box-shadow: none !important;
+  text-shadow: none !important;
+  opacity: 1 !important;
+}
+
+/deep/ .mode-select-dialog .v-card__actions .mode-action-btn:not(.mode-close-btn):not(.v-btn--disabled) {
+  background: #16a34a !important;
+  border-color: #198f44 !important;
+}
+
+/deep/ .mode-select-dialog .v-card__actions .mode-action-btn:not(.mode-close-btn):not(.v-btn--disabled):hover {
+  background: #1ab354 !important;
+  border-color: #1b9f4e !important;
 }
 </style>

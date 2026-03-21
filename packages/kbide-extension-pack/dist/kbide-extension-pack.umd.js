@@ -460,6 +460,17 @@ module.exports = { correct: FLAGS_GETTER_IS_CORRECT };
 
 /***/ }),
 
+/***/ "11fb":
+/***/ (function(module, __webpack_exports__, __webpack_require__) {
+
+"use strict";
+/* harmony import */ var _node_modules_mini_css_extract_plugin_dist_loader_js_ref_7_oneOf_1_0_node_modules_css_loader_dist_cjs_js_ref_7_oneOf_1_1_node_modules_vue_loader_lib_loaders_stylePostLoader_js_node_modules_postcss_loader_src_index_js_ref_7_oneOf_1_2_node_modules_cache_loader_dist_cjs_js_ref_1_0_node_modules_vue_loader_lib_index_js_vue_loader_options_SerialMonitor_vue_vue_type_style_index_0_id_5f170220_prod_scoped_true_lang_css__WEBPACK_IMPORTED_MODULE_0__ = __webpack_require__("f1e1");
+/* harmony import */ var _node_modules_mini_css_extract_plugin_dist_loader_js_ref_7_oneOf_1_0_node_modules_css_loader_dist_cjs_js_ref_7_oneOf_1_1_node_modules_vue_loader_lib_loaders_stylePostLoader_js_node_modules_postcss_loader_src_index_js_ref_7_oneOf_1_2_node_modules_cache_loader_dist_cjs_js_ref_1_0_node_modules_vue_loader_lib_index_js_vue_loader_options_SerialMonitor_vue_vue_type_style_index_0_id_5f170220_prod_scoped_true_lang_css__WEBPACK_IMPORTED_MODULE_0___default = /*#__PURE__*/__webpack_require__.n(_node_modules_mini_css_extract_plugin_dist_loader_js_ref_7_oneOf_1_0_node_modules_css_loader_dist_cjs_js_ref_7_oneOf_1_1_node_modules_vue_loader_lib_loaders_stylePostLoader_js_node_modules_postcss_loader_src_index_js_ref_7_oneOf_1_2_node_modules_cache_loader_dist_cjs_js_ref_1_0_node_modules_vue_loader_lib_index_js_vue_loader_options_SerialMonitor_vue_vue_type_style_index_0_id_5f170220_prod_scoped_true_lang_css__WEBPACK_IMPORTED_MODULE_0__);
+/* unused harmony reexport * */
+
+
+/***/ }),
+
 /***/ "1212":
 /***/ (function(module, exports, __webpack_require__) {
 
@@ -2132,13 +2143,6 @@ module.exports = {
 /***/ }),
 
 /***/ "4fa4":
-/***/ (function(module, exports, __webpack_require__) {
-
-// extracted by mini-css-extract-plugin
-
-/***/ }),
-
-/***/ "506b":
 /***/ (function(module, exports, __webpack_require__) {
 
 // extracted by mini-css-extract-plugin
@@ -3913,17 +3917,6 @@ __webpack_require__("b4f8");
 __webpack_require__("c513");
 __webpack_require__("e9c4");
 __webpack_require__("5a47");
-
-
-/***/ }),
-
-/***/ "a52a":
-/***/ (function(module, __webpack_exports__, __webpack_require__) {
-
-"use strict";
-/* harmony import */ var _node_modules_mini_css_extract_plugin_dist_loader_js_ref_7_oneOf_1_0_node_modules_css_loader_dist_cjs_js_ref_7_oneOf_1_1_node_modules_vue_loader_lib_loaders_stylePostLoader_js_node_modules_postcss_loader_src_index_js_ref_7_oneOf_1_2_node_modules_cache_loader_dist_cjs_js_ref_1_0_node_modules_vue_loader_lib_index_js_vue_loader_options_SerialMonitor_vue_vue_type_style_index_0_id_7741f049_prod_scoped_true_lang_css__WEBPACK_IMPORTED_MODULE_0__ = __webpack_require__("506b");
-/* harmony import */ var _node_modules_mini_css_extract_plugin_dist_loader_js_ref_7_oneOf_1_0_node_modules_css_loader_dist_cjs_js_ref_7_oneOf_1_1_node_modules_vue_loader_lib_loaders_stylePostLoader_js_node_modules_postcss_loader_src_index_js_ref_7_oneOf_1_2_node_modules_cache_loader_dist_cjs_js_ref_1_0_node_modules_vue_loader_lib_index_js_vue_loader_options_SerialMonitor_vue_vue_type_style_index_0_id_7741f049_prod_scoped_true_lang_css__WEBPACK_IMPORTED_MODULE_0___default = /*#__PURE__*/__webpack_require__.n(_node_modules_mini_css_extract_plugin_dist_loader_js_ref_7_oneOf_1_0_node_modules_css_loader_dist_cjs_js_ref_7_oneOf_1_1_node_modules_vue_loader_lib_loaders_stylePostLoader_js_node_modules_postcss_loader_src_index_js_ref_7_oneOf_1_2_node_modules_cache_loader_dist_cjs_js_ref_1_0_node_modules_vue_loader_lib_index_js_vue_loader_options_SerialMonitor_vue_vue_type_style_index_0_id_7741f049_prod_scoped_true_lang_css__WEBPACK_IMPORTED_MODULE_0__);
-/* unused harmony reexport * */
 
 
 /***/ }),
@@ -8145,6 +8138,13 @@ module.exports.f = function (C) {
 
 /***/ }),
 
+/***/ "f1e1":
+/***/ (function(module, exports, __webpack_require__) {
+
+// extracted by mini-css-extract-plugin
+
+/***/ }),
+
 /***/ "f22b":
 /***/ (function(module, exports, __webpack_require__) {
 
@@ -10608,7 +10608,7 @@ var ActionbarSerialvue_type_template_id_1f11b362_render = function render() {
     attrs: {
       "dark": ""
     }
-  }, [_vm._v("fa-terminal")])], 1), _c('span', [_vm._v("Serial Monitor")])], 1);
+  }, [_vm._v("fa-desktop")])], 1), _c('span', [_vm._v("Serial Monitor")])], 1);
 };
 var staticRenderFns = [];
 
@@ -16066,7 +16066,7 @@ var wrapper = {
 
 /* harmony default export */ var components_VTextField = (wrapper);
 //# sourceMappingURL=index.js.map
-// CONCATENATED MODULE: ./node_modules/cache-loader/dist/cjs.js?{"cacheDirectory":"node_modules/.cache/vue-loader","cacheIdentifier":"a8e737d6-vue-loader-template"}!C:/Users/woott/AppData/Local/Programs/KBProIDE/node_modules/vuetify-loader/lib/loader.js??ref--4!./node_modules/cache-loader/dist/cjs.js??ref--13-0!./node_modules/thread-loader/dist/cjs.js!./node_modules/babel-loader/lib!./node_modules/vue-loader/lib/loaders/templateLoader.js??ref--7!./node_modules/cache-loader/dist/cjs.js??ref--1-0!./node_modules/vue-loader/lib??vue-loader-options!./src/components/SerialMonitor.vue?vue&type=template&id=7741f049&scoped=true
+// CONCATENATED MODULE: ./node_modules/cache-loader/dist/cjs.js?{"cacheDirectory":"node_modules/.cache/vue-loader","cacheIdentifier":"a8e737d6-vue-loader-template"}!C:/Users/woott/AppData/Local/Programs/KBProIDE/node_modules/vuetify-loader/lib/loader.js??ref--4!./node_modules/cache-loader/dist/cjs.js??ref--13-0!./node_modules/thread-loader/dist/cjs.js!./node_modules/babel-loader/lib!./node_modules/vue-loader/lib/loaders/templateLoader.js??ref--7!./node_modules/cache-loader/dist/cjs.js??ref--1-0!./node_modules/vue-loader/lib??vue-loader-options!./src/components/SerialMonitor.vue?vue&type=template&id=5f170220&scoped=true
 
 
 
@@ -16077,7 +16077,7 @@ var wrapper = {
 
 
 
-var SerialMonitorvue_type_template_id_7741f049_scoped_true_render = function render() {
+var SerialMonitorvue_type_template_id_5f170220_scoped_true_render = function render() {
   var _vm = this,
     _c = _vm._self._c;
   return _c(VCard, {
@@ -16086,29 +16086,20 @@ var SerialMonitorvue_type_template_id_7741f049_scoped_true_render = function ren
       "flat": ""
     }
   }, [_c(VLayout, {
-    staticStyle: {
-      "width": "100%",
-      "height": "100%"
-    },
+    staticClass: "serial-layout",
     attrs: {
       "row": "",
       "fill-height": ""
     }
   }, [_c(VFlex, {
-    staticClass: "pa-3",
-    staticStyle: {
-      "display": "flex",
-      "flex-direction": "column",
-      "width": "250px",
-      "border-right": "1px solid #ddd"
-    },
+    staticClass: "pa-3 serial-left-panel",
     attrs: {
       "xs3": ""
     }
   }, [_c('div', {
-    staticClass: "d-flex mb-3"
+    staticClass: "d-flex mb-3 serial-select-row"
   }, [_c(VCombobox, {
-    staticClass: "mr-2",
+    staticClass: "mr-2 serial-select",
     attrs: {
       "dense": "",
       "items": _vm.comports,
@@ -16122,6 +16113,7 @@ var SerialMonitorvue_type_template_id_7741f049_scoped_true_render = function ren
       expression: "currentPort"
     }
   }), _c(VCombobox, {
+    staticClass: "serial-select",
     attrs: {
       "dense": "",
       "items": _vm.baudrates,
@@ -16135,6 +16127,7 @@ var SerialMonitorvue_type_template_id_7741f049_scoped_true_render = function ren
       expression: "baudrate"
     }
   })], 1), _c(VSwitch, {
+    staticClass: "serial-switch",
     attrs: {
       "dense": "",
       "hide-details": "",
@@ -16148,6 +16141,7 @@ var SerialMonitorvue_type_template_id_7741f049_scoped_true_render = function ren
       expression: "auto_scroll"
     }
   }), _c(VSwitch, {
+    staticClass: "serial-switch",
     attrs: {
       "dense": "",
       "hide-details": "",
@@ -16161,25 +16155,23 @@ var SerialMonitorvue_type_template_id_7741f049_scoped_true_render = function ren
       expression: "display_raw"
     }
   }), _c('div', {
-    staticClass: "mt-3 d-flex align-center"
+    staticClass: "mt-3 d-flex align-center serial-action-row"
   }, [_c(VBtn, {
-    staticClass: "mr-2",
+    staticClass: "mr-2 serial-btn serial-btn-connect",
+    class: {
+      'serial-btn-connect--opened': _vm.isOpened
+    },
     staticStyle: {
       "width": "110px"
-    },
-    attrs: {
-      "color": _vm.isOpened ? 'error' : 'success'
     },
     on: {
       "click": _vm.connect
     }
   }, [_vm._v(" " + _vm._s(_vm.isOpened ? "DISCONNECT" : "CONNECT") + " ")]), _c(VBtn, {
-    staticClass: "mr-2",
+    staticClass: "mr-2 serial-btn serial-btn-secondary",
     attrs: {
       "small": "",
-      "outlined": "",
-      "disabled": !_vm.isOpened,
-      "color": "grey lighten-2"
+      "disabled": !_vm.isOpened
     },
     on: {
       "click": _vm.pausePlaySerial
@@ -16189,10 +16181,9 @@ var SerialMonitorvue_type_template_id_7741f049_scoped_true_render = function ren
       "left": ""
     }
   }, [_vm._v(_vm._s(_vm.isPause ? "play_arrow" : "pause"))]), _vm._v(" " + _vm._s(_vm.isPause ? "RESUME" : "PAUSE") + " ")], 1), _c(VBtn, {
+    staticClass: "serial-btn serial-btn-secondary",
     attrs: {
-      "small": "",
-      "outlined": "",
-      "color": "grey lighten-2"
+      "small": ""
     },
     on: {
       "click": _vm.reconnect
@@ -16202,21 +16193,12 @@ var SerialMonitorvue_type_template_id_7741f049_scoped_true_render = function ren
       "left": ""
     }
   }, [_vm._v("refresh")]), _vm._v(" RECONNECT ")], 1)], 1)], 1), _c(VFlex, {
-    staticClass: "pa-3",
-    staticStyle: {
-      "display": "flex",
-      "flex-direction": "column"
-    },
+    staticClass: "pa-3 serial-right-panel",
     attrs: {
       "xs9": ""
     }
   }, [_c(VCard, {
-    staticStyle: {
-      "flex": "1",
-      "overflow-y": "auto",
-      "font-size": "14px",
-      "padding": "10px"
-    },
+    staticClass: "serial-output-panel",
     attrs: {
       "outlined": ""
     },
@@ -16234,17 +16216,13 @@ var SerialMonitorvue_type_template_id_7741f049_scoped_true_render = function ren
       staticClass: "serial-line"
     }, [_vm._v(" " + _vm._s(line) + " ")]);
   }), 0)]), _c('div', {
-    staticClass: "mt-2",
-    staticStyle: {
-      "display": "flex",
-      "flex-direction": "row",
-      "align-items": "center"
-    }
+    staticClass: "mt-2 serial-send-row"
   }, [_c(VFlex, {
     staticStyle: {
       "flex": "1"
     }
   }, [_c(wrapper, {
+    staticClass: "serial-message-input",
     attrs: {
       "dense": "",
       "outlined": "",
@@ -16260,7 +16238,7 @@ var SerialMonitorvue_type_template_id_7741f049_scoped_true_render = function ren
       expression: "send_string"
     }
   })], 1), _c(VBtnToggle, {
-    staticClass: "ml-3",
+    staticClass: "ml-3 serial-postfix-toggle",
     attrs: {
       "dense": ""
     },
@@ -16279,7 +16257,7 @@ var SerialMonitorvue_type_template_id_7741f049_scoped_true_render = function ren
       }
     }, [_vm._v(_vm._s(msg.label))]);
   }), 1), _c(VBtn, {
-    staticClass: "ml-3",
+    staticClass: "ml-3 serial-btn serial-btn-primary",
     attrs: {
       "color": "primary",
       "disabled": !_vm.isOpened
@@ -16295,17 +16273,17 @@ var SerialMonitorvue_type_template_id_7741f049_scoped_true_render = function ren
     }
   }, [_vm._v("send")])], 1)], 1)], 1)], 1)], 1);
 };
-var SerialMonitorvue_type_template_id_7741f049_scoped_true_staticRenderFns = [];
+var SerialMonitorvue_type_template_id_5f170220_scoped_true_staticRenderFns = [];
 
-// CONCATENATED MODULE: ./src/components/SerialMonitor.vue?vue&type=template&id=7741f049&scoped=true
+// CONCATENATED MODULE: ./src/components/SerialMonitor.vue?vue&type=template&id=5f170220&scoped=true
 
 // EXTERNAL MODULE: ./node_modules/cache-loader/dist/cjs.js??ref--13-0!./node_modules/thread-loader/dist/cjs.js!./node_modules/babel-loader/lib!./node_modules/cache-loader/dist/cjs.js??ref--1-0!./node_modules/vue-loader/lib??vue-loader-options!./src/components/SerialMonitor.vue?vue&type=script&lang=js
 var SerialMonitorvue_type_script_lang_js = __webpack_require__("7c2e");
 
 // CONCATENATED MODULE: ./src/components/SerialMonitor.vue?vue&type=script&lang=js
  /* harmony default export */ var components_SerialMonitorvue_type_script_lang_js = (SerialMonitorvue_type_script_lang_js["a" /* default */]); 
-// EXTERNAL MODULE: ./src/components/SerialMonitor.vue?vue&type=style&index=0&id=7741f049&prod&scoped=true&lang=css
-var SerialMonitorvue_type_style_index_0_id_7741f049_prod_scoped_true_lang_css = __webpack_require__("a52a");
+// EXTERNAL MODULE: ./src/components/SerialMonitor.vue?vue&type=style&index=0&id=5f170220&prod&scoped=true&lang=css
+var SerialMonitorvue_type_style_index_0_id_5f170220_prod_scoped_true_lang_css = __webpack_require__("11fb");
 
 // CONCATENATED MODULE: ./src/components/SerialMonitor.vue
 
@@ -16318,11 +16296,11 @@ var SerialMonitorvue_type_style_index_0_id_7741f049_prod_scoped_true_lang_css = 
 
 var SerialMonitor_component = normalizeComponent(
   components_SerialMonitorvue_type_script_lang_js,
-  SerialMonitorvue_type_template_id_7741f049_scoped_true_render,
-  SerialMonitorvue_type_template_id_7741f049_scoped_true_staticRenderFns,
+  SerialMonitorvue_type_template_id_5f170220_scoped_true_render,
+  SerialMonitorvue_type_template_id_5f170220_scoped_true_staticRenderFns,
   false,
   null,
-  "7741f049",
+  "5f170220",
   null
   
 )

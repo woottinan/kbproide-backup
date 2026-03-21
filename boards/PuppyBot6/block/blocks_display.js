@@ -1,6 +1,41 @@
-const app = require("electron").remote;
-const nativeImage = require("electron").nativeImage;
-const dialog = app.dialog;
+const electron = require("electron");
+const nativeImage = electron.nativeImage;
+const ipcRenderer = electron.ipcRenderer;
+const ENABLE_IMAGE_FIELD = true;
+const DEFAULT_IMAGE_DATAURL =
+  "data:image/png;base64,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";
+const IMAGE_PLACEHOLDER = DEFAULT_IMAGE_DATAURL;
+
+function openPngDialog() {
+  return new Promise((resolve) => {
+    if (!ipcRenderer || typeof ipcRenderer.send !== "function") {
+      resolve([]);
+      return;
+    }
+
+    const requestId = `puppybot6_open_png_${Date.now()}_${Math.random()
+      .toString(36)
+      .slice(2, 8)}`;
+    const responseChannel = `open-file-dialog-response:${requestId}`;
+    const timeout = setTimeout(() => {
+      ipcRenderer.removeAllListeners(responseChannel);
+      resolve([]);
+    }, 10000);
+
+    ipcRenderer.once(responseChannel, (_event, filePaths) => {
+      clearTimeout(timeout);
+      resolve(Array.isArray(filePaths) ? filePaths : []);
+    });
+
+    ipcRenderer.send("open-file-dialog", {
+      requestId,
+      options: {
+        filters: [{ name: "Images PNG", extensions: ["png"] }],
+        properties: ["openFile"],
+      },
+    });
+  });
+}
 
 function floyd_steinberg(imageData, w) {
   var imageDataLength = imageData.length;
@@ -44,46 +79,47 @@ module.exports = function(Blockly) {
     init: function() {
       this.appendDummyInput()
         .appendField("create image from PNG file");
-      this.appendDummyInput()
-        .appendField(new Blockly.FieldImage(
-          "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAIAAAABACAIAAABdtOgoAAAAAXNSR0IArs4c6QAAAARnQU1BAACxjwv8YQUAAAAJcEhZcwAADsMAAA7DAcdvqGQAAAJ/SURBVHhe7ZbbdQIxDES3LgraeqiGZiiG2JLWHhmbx08Gkrk/kWU9GR/IdhNUJAAZCUBGApCRAGQkABkJQEYCkJEAZCQAGQlARgKQkQBkJAAZCUBGApCRAGQkABkJQEYCkJEAZCQAGQlARgKQkQBkJACZFwW47Nu2nc7XOP4ZbK9tv8SRgASQAP+bhQDX86k+jYo9jxDgbA+mAG/GH5GDEs393dtLQLNRZL9qTnwHs/oeHpUh18xjfHzvkBAxF/NUirf16DnQts+KsxTiwos7PXZgKkDesxrRweZw20dCGxZe+aHw9bzH33obC9p92A4WhfRF/VTszj+UrkBCxKT4sVfxm+s+8a492pO9GjMB+p6N5OqHHOk96/Ghv18U0pzTSWfdVvVTte5GMwMJKSYVyt2CPAymQbW2iUW3EzIRYMg10gztkGaGi5X/MB3rAOfGMGiqalWW9dPoEJX8CFykoikBxh/m7cUH65W9nKUA0TDAGeCQ3DD1yn/QW+TIORaznU5tu2X91Kk3mUwQwAWEDwmtG3r7CO4NjqFe2cuYfQWlUeA3YFIc/fPx0F+s8PV7s45VF7QVI/tJX7fd9CAMScCFm5OavZl5PcKrD04EJnnI9Ef4GKAC/Y4u6dAjC9Bv7gdvj/VZG5OhIw3XXPVtxeIfGsvx4GVhu3AzWqQE2LePuu/FHJ1Ga/N8r8JCgE8DPoNPI422VHrJdwjgb+mdvX6N/JG/P+g3COA7fubnX8lfNW+O+SVfQX8XCUBGApCRAGQkABkJQEYCkJEAZCQAGQlARgKQkQBkJAAZCUBGApCRAGQkABkJQEYCkJEAZCQAGQlARgKQkQBkJACV2+0HImEfdtax+UEAAAAASUVORK5CYII=",
-          128,
-          64,
-          "click to upload",
-          function(e) {
-            let myself = this;
-            let id = this.sourceBlock_.id.toUpperCase();
-            const dialogOptions = {
-              filters: [{ name: "Images PNG", extensions: ["png"] }],
-              properties: ["openFile"]
-            };
-            dialog.showOpenDialog(dialogOptions, imageFileName => {
-              console.log(imageFileName);
-              if (imageFileName != undefined) {
-                imageFileName = imageFileName[0];
-                //--- resize image ---//
-                let image = nativeImage.createFromPath(imageFileName);
-                let size = image.getSize();
-                if (size.width > 160) {
-                  image = image.resize({ width: 160 });
-                  size = image.getSize();
+      if (ENABLE_IMAGE_FIELD) {
+        this.appendDummyInput()
+          .appendField(new Blockly.FieldImage(
+            IMAGE_PLACEHOLDER,
+            24,
+            24,
+            "click to upload",
+            function(e) {
+              let myself = this;
+              let id = this.sourceBlock_.id.toUpperCase();
+              openPngDialog().then((imageFilePaths) => {
+                console.log(imageFilePaths);
+                if (Array.isArray(imageFilePaths) && imageFilePaths.length > 0) {
+                  const imageFileName = imageFilePaths[0];
+                  //--- resize image ---//
+                  let image = nativeImage.createFromPath(imageFileName);
+                  let size = image.getSize();
+                  if (size.width > 160) {
+                    image = image.resize({ width: 160 });
+                    size = image.getSize();
+                  }
+                  if (size.height > 128) {
+                    image = image.resize({ height: 128 });
+                    size = image.getSize();
+                  }
+                  var buff = image.getBitmap();
+                  //---- dithering image ----//
+                  //floyd_steinberg(buff,size.width);
+                  //---- display image ----//
+                  myself.sourceBlock_.inputList[2].fieldRow[0].setValue(`image size ${size.width} x ${size.height}`);
+                  myself.sourceBlock_.inputList[2].fieldRow[0].init();
+                  myself.sourceBlock_.dataURL = image.toDataURL();
+                  myself.setValue(IMAGE_PLACEHOLDER);
+                  myself.init();
                 }
-                if (size.height > 128) {
-                  image = image.resize({ height: 128 });
-                  size = image.getSize();
-                }
-                var buff = image.getBitmap();
-                //---- dithering image ----//
-                //floyd_steinberg(buff,size.width);
-                //---- display image ----//
-                myself.sourceBlock_.inputList[2].fieldRow[0].setValue(`image size ${size.width} x ${size.height}`);
-                myself.sourceBlock_.inputList[2].fieldRow[0].init();
-                myself.setValue(image.toDataURL());
-                myself.init();
-              }
-            });
-          },
-          true));
+              });
+            },
+            true));
+      } else {
+        this.appendDummyInput().appendField("(image picker temporarily disabled)");
+      }
       this.appendDummyInput().appendField("image size 160 x 128");
 
       this.setOutput(true, "std::vector<uint16_t>");
@@ -91,6 +127,7 @@ module.exports = function(Blockly) {
       this.setTooltip(
         "create image from PNG file (for best quality result please use size within 128x64 pixel otherwise, it'll resize)");
       this.setHelpUrl("");
+      this.dataURL = DEFAULT_IMAGE_DATAURL;
     }
   };
 

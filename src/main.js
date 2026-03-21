@@ -1,6 +1,4 @@
-//=== magic !!!
-import "v8-compile-cache";
-//=============
+import "./engine/shims/electronRemoteCompat";
 
 import Vue from "vue";
 import "./engine/plugins/vuetify";
@@ -134,19 +132,64 @@ try {
   // ===== ใส่โหนด setting + ยัด editorDark จากค่าบูต =====
   componentAllData.data.setting = componentAllData.data.setting || {};
   componentAllData.data.setting.editorDark = __BOOT_EDITOR_DARK__;
+  // Migrate legacy theme defaults to the new base color.
+  const DEFAULT_THEME_COLOR = "#041634";
+  const normalizeThemeColor = (v) => String(v || "").trim().toLowerCase();
+  const bootThemeColor = normalizeThemeColor(componentAllData.data.setting.color);
+  if (!bootThemeColor || bootThemeColor === "#009688") {
+    componentAllData.data.setting.color = DEFAULT_THEME_COLOR;
+    try {
+      localStorage["setting.color"] = JSON.stringify(DEFAULT_THEME_COLOR);
+    } catch (_) {}
+  }
 
   //=========== board manager ===========//
   let boards = await bm.listBoard();
   let boardInfo = await bm.loadBoardManagerConfig();
   let boardInfoComponent = util.loadCofigComponents(boardInfo, "board");
-  if (!boardInfoComponent.data.dir) {
-    boardInfoComponent.data.board_info.dir = `${util.boardDir}/${boardInfoComponent.data.board_info.name}`;
+  boardInfoComponent.data = boardInfoComponent.data || {};
+  const boardData = boardInfoComponent.data;
+  const findBoardByName = (name) =>
+    (boards || []).find((b) => b && b.name === name) || null;
+
+  let selectedBoardName =
+    boardData.board ||
+    (boardData.board_info && boardData.board_info.name) ||
+    "";
+  let selectedBoardInfo = findBoardByName(selectedBoardName);
+  if (!selectedBoardInfo && Array.isArray(boards) && boards.length > 0) {
+    selectedBoardInfo = boards[0];
   }
+
+  if (selectedBoardInfo) {
+    boardData.board = selectedBoardInfo.name || "";
+    boardData.board_info = Object.assign({}, selectedBoardInfo);
+    if (!boardData.board_info.dir && boardData.board_info.name) {
+      boardData.board_info.dir = `${util.boardDir}/${boardData.board_info.name}`;
+    }
+  } else {
+    boardData.board = selectedBoardName || "";
+    const info =
+      boardData.board_info && typeof boardData.board_info === "object"
+        ? Object.assign({}, boardData.board_info)
+        : {};
+    if (!info.name && boardData.board) info.name = boardData.board;
+    if (!info.dir && info.name) info.dir = `${util.boardDir}/${info.name}`;
+    boardData.board_info = info;
+  }
+
+  if (!boardData.block || typeof boardData.block !== "object") {
+    boardData.block = {};
+  }
+  if (typeof boardData.template !== "string") {
+    boardData.template = "";
+  }
+
   // assign data to $global
   componentAllData.data["board"] = boardInfoComponent.data;
   componentAllData.persistence["board"] = boardInfoComponent.persistence;
   // load packages
-  let boardPackage = await bm.packages(boardInfoComponent.data.board);
+  let boardPackage = boardData.board ? await bm.packages(boardData.board) : {};
 
   // assign package to board
   componentAllData.data["board"]["package"] = {};

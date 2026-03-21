@@ -43,10 +43,8 @@ describe("@engine/utils/regex-parser.js with slash ending", () => {
     expect(utils.regex.isValidGithubUrl(url)).toBeTruthy();
   });
 
-  it(`must be failed when using do not use http://www.github or http://github`,
-      () => {
-        url = "https://ww.github.com/cmmakerclub/ttgo_t8_v1_3_board/";
-        expect(utils.regex.isValidGithubUrl(url)).toBeFalsy();
-      });
-
+  it(`must be failed when using do not use http://www.github or http://github`, () => {
+    url = "https://ww.github.com/cmmakerclub/ttgo_t8_v1_3_board/";
+    expect(utils.regex.isValidGithubUrl(url)).toBeFalsy();
+  });
 });

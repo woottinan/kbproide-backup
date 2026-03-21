@@ -8,39 +8,67 @@ const nativeImage = require("electron").nativeImage;
 
 module.exports = function(Blockly) {
   "use strict";
-  Blockly.JavaScript["i2c128x64_create_image"] = function(block) {
-    var dataurl = block.inputList[1].fieldRow["0"].src_;
-    var image = nativeImage.createFromDataURL(dataurl);
-    var size = image.getSize();
+  function resolveBlockImageDataURL(block) {
+    if (block && typeof block.dataURL === "string" && block.dataURL.length > 0) {
+      return block.dataURL;
+    }
 
-    var mm = image.getBitmap();
-    var arr = [];
-    var raw = [];
-    for (let i = 0; i < image.getBitmap().length - 4; i += 4) {
-      let [r, g, b] = [mm[i + 2], mm[i + 1], mm[i + 0]];
+    const inputs = (block && Array.isArray(block.inputList)) ? block.inputList : [];
+    for (let i = 0; i < inputs.length; i++) {
+      const fields = inputs[i] && Array.isArray(inputs[i].fieldRow)
+        ? inputs[i].fieldRow
+        : [];
+      for (let j = 0; j < fields.length; j++) {
+        const field = fields[j];
+        if (
+          field &&
+          typeof field.src_ === "string" &&
+          field.src_.indexOf("data:image") === 0
+        ) {
+          return field.src_;
+        }
+      }
+    }
+
+    return "";
+  }
+
+  function imageBlockToCode(block) {
+    const dataurl = resolveBlockImageDataURL(block);
+    if (!dataurl) {
+      return `(std::vector<uint16_t>{})`;
+    }
+
+    let image;
+    try {
+      image = nativeImage.createFromDataURL(dataurl);
+    } catch (err) {
+      console.warn("[generator] invalid image dataURL:", err && err.message ? err.message : err);
+      return `(std::vector<uint16_t>{})`;
+    }
+
+    const bitmap = image.getBitmap();
+    if (!bitmap || bitmap.length < 4) {
+      return `(std::vector<uint16_t>{})`;
+    }
+
+    const arr = [];
+    for (let i = 0; i < bitmap.length - 4; i += 4) {
+      let [r, g, b] = [bitmap[i + 2], bitmap[i + 1], bitmap[i + 0]];
       let out = (((r & 0xf8) << 8) + ((g & 0xfc) << 3) + (b >> 3));
       arr.push("0x" + out.toString(16));
     }
-    console.log(raw);
-    var code = `(std::vector<uint16_t>{${arr.join(",")}})`;
+
+    return `(std::vector<uint16_t>{${arr.join(",")}})`;
+  }
+
+  Blockly.JavaScript["i2c128x64_create_image"] = function(block) {
+    var code = imageBlockToCode(block);
     return [code, Blockly.JavaScript.ORDER_ATOMIC];
   };
   
   Blockly.JavaScript["webcam_capture_to_file"] = function(block) {
-    var dataurl = block.inputList[1].fieldRow["0"].src_;
-    var image = nativeImage.createFromDataURL(dataurl);
-    var size = image.getSize();
-
-    var mm = image.getBitmap();
-    var arr = [];
-    var raw = [];
-    for (let i = 0; i < image.getBitmap().length - 4; i += 4) {
-      let [r, g, b] = [mm[i + 2], mm[i + 1], mm[i + 0]];
-      let out = (((r & 0xf8) << 8) + ((g & 0xfc) << 3) + (b >> 3));
-      arr.push("0x" + out.toString(16));
-    }
-    console.log(raw);
-    var code = `(std::vector<uint16_t>{${arr.join(",")}})`;
+    var code = imageBlockToCode(block);
     return [code, Blockly.JavaScript.ORDER_ATOMIC];
   };
 

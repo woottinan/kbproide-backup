@@ -96,6 +96,83 @@ return /******/ (function(modules) { // webpackBootstrap
 /************************************************************************/
 /******/ ({
 
+/***/ "01f9":
+/***/ (function(module, exports, __webpack_require__) {
+
+"use strict";
+
+var LIBRARY = __webpack_require__("2d00");
+var $export = __webpack_require__("5ca1");
+var redefine = __webpack_require__("2aba");
+var hide = __webpack_require__("32e9");
+var Iterators = __webpack_require__("84f2");
+var $iterCreate = __webpack_require__("41a0");
+var setToStringTag = __webpack_require__("7f20");
+var getPrototypeOf = __webpack_require__("38fd");
+var ITERATOR = __webpack_require__("2b4c")('iterator');
+var BUGGY = !([].keys && 'next' in [].keys()); // Safari has buggy iterators w/o `next`
+var FF_ITERATOR = '@@iterator';
+var KEYS = 'keys';
+var VALUES = 'values';
+
+var returnThis = function () { return this; };
+
+module.exports = function (Base, NAME, Constructor, next, DEFAULT, IS_SET, FORCED) {
+  $iterCreate(Constructor, NAME, next);
+  var getMethod = function (kind) {
+    if (!BUGGY && kind in proto) return proto[kind];
+    switch (kind) {
+      case KEYS: return function keys() { return new Constructor(this, kind); };
+      case VALUES: return function values() { return new Constructor(this, kind); };
+    } return function entries() { return new Constructor(this, kind); };
+  };
+  var TAG = NAME + ' Iterator';
+  var DEF_VALUES = DEFAULT == VALUES;
+  var VALUES_BUG = false;
+  var proto = Base.prototype;
+  var $native = proto[ITERATOR] || proto[FF_ITERATOR] || DEFAULT && proto[DEFAULT];
+  var $default = $native || getMethod(DEFAULT);
+  var $entries = DEFAULT ? !DEF_VALUES ? $default : getMethod('entries') : undefined;
+  var $anyNative = NAME == 'Array' ? proto.entries || $native : $native;
+  var methods, key, IteratorPrototype;
+  // Fix native
+  if ($anyNative) {
+    IteratorPrototype = getPrototypeOf($anyNative.call(new Base()));
+    if (IteratorPrototype !== Object.prototype && IteratorPrototype.next) {
+      // Set @@toStringTag to native iterators
+      setToStringTag(IteratorPrototype, TAG, true);
+      // fix for some old engines
+      if (!LIBRARY && typeof IteratorPrototype[ITERATOR] != 'function') hide(IteratorPrototype, ITERATOR, returnThis);
+    }
+  }
+  // fix Array#{values, @@iterator}.name in V8 / FF
+  if (DEF_VALUES && $native && $native.name !== VALUES) {
+    VALUES_BUG = true;
+    $default = function values() { return $native.call(this); };
+  }
+  // Define iterator
+  if ((!LIBRARY || FORCED) && (BUGGY || VALUES_BUG || !proto[ITERATOR])) {
+    hide(proto, ITERATOR, $default);
+  }
+  // Plug for library
+  Iterators[NAME] = $default;
+  Iterators[TAG] = returnThis;
+  if (DEFAULT) {
+    methods = {
+      values: DEF_VALUES ? $default : getMethod(VALUES),
+      keys: IS_SET ? $default : getMethod(KEYS),
+      entries: $entries
+    };
+    if (FORCED) for (key in methods) {
+      if (!(key in proto)) redefine(proto, key, methods[key]);
+    } else $export($export.P + $export.F * (BUGGY || VALUES_BUG), NAME, methods);
+  }
+  return methods;
+};
+
+
+/***/ }),
+
 /***/ "02f4":
 /***/ (function(module, exports, __webpack_require__) {
 
@@ -215,6 +292,20 @@ module.exports = function () {
 
 /***/ }),
 
+/***/ "0d58":
+/***/ (function(module, exports, __webpack_require__) {
+
+// 19.1.2.14 / 15.2.3.14 Object.keys(O)
+var $keys = __webpack_require__("ce10");
+var enumBugKeys = __webpack_require__("e11e");
+
+module.exports = Object.keys || function keys(O) {
+  return $keys(O, enumBugKeys);
+};
+
+
+/***/ }),
+
 /***/ "1169":
 /***/ (function(module, exports, __webpack_require__) {
 
@@ -222,6 +313,49 @@ module.exports = function () {
 var cof = __webpack_require__("2d95");
 module.exports = Array.isArray || function isArray(arg) {
   return cof(arg) == 'Array';
+};
+
+
+/***/ }),
+
+/***/ "11e9":
+/***/ (function(module, exports, __webpack_require__) {
+
+var pIE = __webpack_require__("52a7");
+var createDesc = __webpack_require__("4630");
+var toIObject = __webpack_require__("6821");
+var toPrimitive = __webpack_require__("6a99");
+var has = __webpack_require__("69a8");
+var IE8_DOM_DEFINE = __webpack_require__("c69a");
+var gOPD = Object.getOwnPropertyDescriptor;
+
+exports.f = __webpack_require__("9e1e") ? gOPD : function getOwnPropertyDescriptor(O, P) {
+  O = toIObject(O);
+  P = toPrimitive(P, true);
+  if (IE8_DOM_DEFINE) try {
+    return gOPD(O, P);
+  } catch (e) { /* empty */ }
+  if (has(O, P)) return createDesc(!pIE.f.call(O, P), O[P]);
+};
+
+
+/***/ }),
+
+/***/ "1495":
+/***/ (function(module, exports, __webpack_require__) {
+
+var dP = __webpack_require__("86cc");
+var anObject = __webpack_require__("cb7c");
+var getKeys = __webpack_require__("0d58");
+
+module.exports = __webpack_require__("9e1e") ? Object.defineProperties : function defineProperties(O, Properties) {
+  anObject(O);
+  var keys = getKeys(Properties);
+  var length = keys.length;
+  var i = 0;
+  var P;
+  while (length > i) dP.f(O, P = keys[i++], Properties[P]);
+  return O;
 };
 
 
@@ -701,6 +835,54 @@ __webpack_require__("8378").inspectSource = function (it) {
 
 /***/ }),
 
+/***/ "2aeb":
+/***/ (function(module, exports, __webpack_require__) {
+
+// 19.1.2.2 / 15.2.3.5 Object.create(O [, Properties])
+var anObject = __webpack_require__("cb7c");
+var dPs = __webpack_require__("1495");
+var enumBugKeys = __webpack_require__("e11e");
+var IE_PROTO = __webpack_require__("613b")('IE_PROTO');
+var Empty = function () { /* empty */ };
+var PROTOTYPE = 'prototype';
+
+// Create object with fake `null` prototype: use iframe Object with cleared prototype
+var createDict = function () {
+  // Thrash, waste and sodomy: IE GC bug
+  var iframe = __webpack_require__("230e")('iframe');
+  var i = enumBugKeys.length;
+  var lt = '<';
+  var gt = '>';
+  var iframeDocument;
+  iframe.style.display = 'none';
+  __webpack_require__("fab2").appendChild(iframe);
+  iframe.src = 'javascript:'; // eslint-disable-line no-script-url
+  // createDict = iframe.contentWindow.Object;
+  // html.removeChild(iframe);
+  iframeDocument = iframe.contentWindow.document;
+  iframeDocument.open();
+  iframeDocument.write(lt + 'script' + gt + 'document.F=Object' + lt + '/script' + gt);
+  iframeDocument.close();
+  createDict = iframeDocument.F;
+  while (i--) delete createDict[PROTOTYPE][enumBugKeys[i]];
+  return createDict();
+};
+
+module.exports = Object.create || function create(O, Properties) {
+  var result;
+  if (O !== null) {
+    Empty[PROTOTYPE] = anObject(O);
+    result = new Empty();
+    Empty[PROTOTYPE] = null;
+    // add "__proto__" for Object.getPrototypeOf polyfill
+    result[IE_PROTO] = O;
+  } else result = createDict();
+  return Properties === undefined ? result : dPs(result, Properties);
+};
+
+
+/***/ }),
+
 /***/ "2b4c":
 /***/ (function(module, exports, __webpack_require__) {
 
@@ -819,6 +1001,47 @@ module.exports = function (it) {
 
 /***/ }),
 
+/***/ "38fd":
+/***/ (function(module, exports, __webpack_require__) {
+
+// 19.1.2.9 / 15.2.3.2 Object.getPrototypeOf(O)
+var has = __webpack_require__("69a8");
+var toObject = __webpack_require__("4bf8");
+var IE_PROTO = __webpack_require__("613b")('IE_PROTO');
+var ObjectProto = Object.prototype;
+
+module.exports = Object.getPrototypeOf || function (O) {
+  O = toObject(O);
+  if (has(O, IE_PROTO)) return O[IE_PROTO];
+  if (typeof O.constructor == 'function' && O instanceof O.constructor) {
+    return O.constructor.prototype;
+  } return O instanceof Object ? ObjectProto : null;
+};
+
+
+/***/ }),
+
+/***/ "41a0":
+/***/ (function(module, exports, __webpack_require__) {
+
+"use strict";
+
+var create = __webpack_require__("2aeb");
+var descriptor = __webpack_require__("4630");
+var setToStringTag = __webpack_require__("7f20");
+var IteratorPrototype = {};
+
+// 25.1.2.1.1 %IteratorPrototype%[@@iterator]()
+__webpack_require__("32e9")(IteratorPrototype, __webpack_require__("2b4c")('iterator'), function () { return this; });
+
+module.exports = function (Constructor, NAME, next) {
+  Constructor.prototype = create(IteratorPrototype, { next: descriptor(1, next) });
+  setToStringTag(Constructor, NAME + ' Iterator');
+};
+
+
+/***/ }),
+
 /***/ "44dc":
 /***/ (function(module, exports, __webpack_require__) {
 
@@ -912,6 +1135,28 @@ module.exports = function (it) {
 
 /***/ }),
 
+/***/ "4f7f":
+/***/ (function(module, exports, __webpack_require__) {
+
+"use strict";
+
+var strong = __webpack_require__("c26b");
+var validate = __webpack_require__("b39a");
+var SET = 'Set';
+
+// 23.2 Set Objects
+module.exports = __webpack_require__("e0b8")(SET, function (get) {
+  return function Set() { return get(this, arguments.length > 0 ? arguments[0] : undefined); };
+}, {
+  // 23.2.3.1 Set.prototype.add(value)
+  add: function add(value) {
+    return strong.def(validate(this, SET), value = value === 0 ? 0 : value, value);
+  }
+}, strong);
+
+
+/***/ }),
+
 /***/ "4fa4":
 /***/ (function(module, exports, __webpack_require__) {
 
@@ -1000,6 +1245,14 @@ if (PATCH) {
 }
 
 module.exports = patchedExec;
+
+
+/***/ }),
+
+/***/ "52a7":
+/***/ (function(module, exports) {
+
+exports.f = {}.propertyIsEnumerable;
 
 
 /***/ }),
@@ -1403,6 +1656,47 @@ module.exports = function (exec, skipClosing) {
 
 /***/ }),
 
+/***/ "5dbc":
+/***/ (function(module, exports, __webpack_require__) {
+
+var isObject = __webpack_require__("d3f4");
+var setPrototypeOf = __webpack_require__("8b97").set;
+module.exports = function (that, target, C) {
+  var S = target.constructor;
+  var P;
+  if (S !== C && typeof S == 'function' && (P = S.prototype) !== C.prototype && isObject(P) && setPrototypeOf) {
+    setPrototypeOf(that, P);
+  } return that;
+};
+
+
+/***/ }),
+
+/***/ "5df3":
+/***/ (function(module, exports, __webpack_require__) {
+
+"use strict";
+
+var $at = __webpack_require__("02f4")(true);
+
+// 21.1.3.27 String.prototype[@@iterator]()
+__webpack_require__("01f9")(String, 'String', function (iterated) {
+  this._t = String(iterated); // target
+  this._i = 0;                // next index
+// 21.1.5.2.1 %StringIteratorPrototype%.next()
+}, function () {
+  var O = this._t;
+  var index = this._i;
+  var point;
+  if (index >= O.length) return { value: undefined, done: true };
+  point = $at(O, index);
+  this._i += point.length;
+  return { value: point, done: false };
+});
+
+
+/***/ }),
+
 /***/ "5f1b":
 /***/ (function(module, exports, __webpack_require__) {
 
@@ -1439,6 +1733,25 @@ module.exports = function (R, S) {
 
 /***/ }),
 
+/***/ "613b":
+/***/ (function(module, exports, __webpack_require__) {
+
+var shared = __webpack_require__("5537")('keys');
+var uid = __webpack_require__("ca5a");
+module.exports = function (key) {
+  return shared[key] || (shared[key] = uid(key));
+};
+
+
+/***/ }),
+
+/***/ "6164":
+/***/ (function(module, exports, __webpack_require__) {
+
+// extracted by mini-css-extract-plugin
+
+/***/ }),
+
 /***/ "626a":
 /***/ (function(module, exports, __webpack_require__) {
 
@@ -1468,6 +1781,66 @@ $export($export.P, 'Array', {
 });
 
 __webpack_require__("9c6c")('includes');
+
+
+/***/ }),
+
+/***/ "67ab":
+/***/ (function(module, exports, __webpack_require__) {
+
+var META = __webpack_require__("ca5a")('meta');
+var isObject = __webpack_require__("d3f4");
+var has = __webpack_require__("69a8");
+var setDesc = __webpack_require__("86cc").f;
+var id = 0;
+var isExtensible = Object.isExtensible || function () {
+  return true;
+};
+var FREEZE = !__webpack_require__("79e5")(function () {
+  return isExtensible(Object.preventExtensions({}));
+});
+var setMeta = function (it) {
+  setDesc(it, META, { value: {
+    i: 'O' + ++id, // object ID
+    w: {}          // weak collections IDs
+  } });
+};
+var fastKey = function (it, create) {
+  // return primitive with prefix
+  if (!isObject(it)) return typeof it == 'symbol' ? it : (typeof it == 'string' ? 'S' : 'P') + it;
+  if (!has(it, META)) {
+    // can't set metadata to uncaught frozen object
+    if (!isExtensible(it)) return 'F';
+    // not necessary to add metadata
+    if (!create) return 'E';
+    // add missing metadata
+    setMeta(it);
+  // return object ID
+  } return it[META].i;
+};
+var getWeak = function (it, create) {
+  if (!has(it, META)) {
+    // can't set metadata to uncaught frozen object
+    if (!isExtensible(it)) return true;
+    // not necessary to add metadata
+    if (!create) return false;
+    // add missing metadata
+    setMeta(it);
+  // return hash weak collections IDs
+  } return it[META].w;
+};
+// add metadata on freeze-family methods calling
+var onFreeze = function (it) {
+  if (FREEZE && meta.NEED && isExtensible(it) && !has(it, META)) setMeta(it);
+  return it;
+};
+var meta = module.exports = {
+  KEY: META,
+  NEED: false,
+  fastKey: fastKey,
+  getWeak: getWeak,
+  onFreeze: onFreeze
+};
 
 
 /***/ }),
@@ -1728,6 +2101,13 @@ if (typeof __e == 'number') __e = core; // eslint-disable-line no-undef
 
 /***/ }),
 
+/***/ "83dc":
+/***/ (function(module, exports, __webpack_require__) {
+
+// extracted by mini-css-extract-plugin
+
+/***/ }),
+
 /***/ "84f2":
 /***/ (function(module, exports) {
 
@@ -1763,6 +2143,38 @@ exports.f = __webpack_require__("9e1e") ? Object.defineProperty : function defin
 /***/ (function(module, exports, __webpack_require__) {
 
 // extracted by mini-css-extract-plugin
+
+/***/ }),
+
+/***/ "8b97":
+/***/ (function(module, exports, __webpack_require__) {
+
+// Works with __proto__ only. Old v8 can't work with null proto objects.
+/* eslint-disable no-proto */
+var isObject = __webpack_require__("d3f4");
+var anObject = __webpack_require__("cb7c");
+var check = function (O, proto) {
+  anObject(O);
+  if (!isObject(proto) && proto !== null) throw TypeError(proto + ": can't set as prototype!");
+};
+module.exports = {
+  set: Object.setPrototypeOf || ('__proto__' in {} ? // eslint-disable-line
+    function (test, buggy, set) {
+      try {
+        set = __webpack_require__("9b43")(Function.call, __webpack_require__("11e9").f(Object.prototype, '__proto__').set, 2);
+        set(test, []);
+        buggy = !(test instanceof Array);
+      } catch (e) { buggy = true; }
+      return function setPrototypeOf(O, proto) {
+        check(O, proto);
+        if (buggy) O.__proto__ = proto;
+        else set(O, proto);
+        return O;
+      };
+    }({}, false) : undefined),
+  check: check
+};
+
 
 /***/ }),
 
@@ -2051,6 +2463,71 @@ module.exports = function (it) {
 
 /***/ }),
 
+/***/ "ac6a":
+/***/ (function(module, exports, __webpack_require__) {
+
+var $iterators = __webpack_require__("cadf");
+var getKeys = __webpack_require__("0d58");
+var redefine = __webpack_require__("2aba");
+var global = __webpack_require__("7726");
+var hide = __webpack_require__("32e9");
+var Iterators = __webpack_require__("84f2");
+var wks = __webpack_require__("2b4c");
+var ITERATOR = wks('iterator');
+var TO_STRING_TAG = wks('toStringTag');
+var ArrayValues = Iterators.Array;
+
+var DOMIterables = {
+  CSSRuleList: true, // TODO: Not spec compliant, should be false.
+  CSSStyleDeclaration: false,
+  CSSValueList: false,
+  ClientRectList: false,
+  DOMRectList: false,
+  DOMStringList: false,
+  DOMTokenList: true,
+  DataTransferItemList: false,
+  FileList: false,
+  HTMLAllCollection: false,
+  HTMLCollection: false,
+  HTMLFormElement: false,
+  HTMLSelectElement: false,
+  MediaList: true, // TODO: Not spec compliant, should be false.
+  MimeTypeArray: false,
+  NamedNodeMap: false,
+  NodeList: true,
+  PaintRequestList: false,
+  Plugin: false,
+  PluginArray: false,
+  SVGLengthList: false,
+  SVGNumberList: false,
+  SVGPathSegList: false,
+  SVGPointList: false,
+  SVGStringList: false,
+  SVGTransformList: false,
+  SourceBufferList: false,
+  StyleSheetList: true, // TODO: Not spec compliant, should be false.
+  TextTrackCueList: false,
+  TextTrackList: false,
+  TouchList: false
+};
+
+for (var collections = getKeys(DOMIterables), i = 0; i < collections.length; i++) {
+  var NAME = collections[i];
+  var explicit = DOMIterables[NAME];
+  var Collection = global[NAME];
+  var proto = Collection && Collection.prototype;
+  var key;
+  if (proto) {
+    if (!proto[ITERATOR]) hide(proto, ITERATOR, ArrayValues);
+    if (!proto[TO_STRING_TAG]) hide(proto, TO_STRING_TAG, NAME);
+    Iterators[NAME] = ArrayValues;
+    if (explicit) for (key in $iterators) if (!proto[key]) redefine(proto, key, $iterators[key], true);
+  }
+}
+
+
+/***/ }),
+
 /***/ "b0c5":
 /***/ (function(module, exports, __webpack_require__) {
 
@@ -2064,6 +2541,29 @@ __webpack_require__("5ca1")({
 }, {
   exec: regexpExec
 });
+
+
+/***/ }),
+
+/***/ "b387":
+/***/ (function(module, __webpack_exports__, __webpack_require__) {
+
+"use strict";
+/* harmony import */ var _node_modules_mini_css_extract_plugin_dist_loader_js_ref_6_oneOf_1_0_node_modules_css_loader_index_js_ref_6_oneOf_1_1_node_modules_vue_loader_lib_loaders_stylePostLoader_js_node_modules_postcss_loader_src_index_js_ref_6_oneOf_1_2_node_modules_cache_loader_dist_cjs_js_ref_0_0_node_modules_vue_loader_lib_index_js_vue_loader_options_ActionbarBuild_vue_vue_type_style_index_0_id_314773de_prod_scoped_true_lang_css__WEBPACK_IMPORTED_MODULE_0__ = __webpack_require__("83dc");
+/* harmony import */ var _node_modules_mini_css_extract_plugin_dist_loader_js_ref_6_oneOf_1_0_node_modules_css_loader_index_js_ref_6_oneOf_1_1_node_modules_vue_loader_lib_loaders_stylePostLoader_js_node_modules_postcss_loader_src_index_js_ref_6_oneOf_1_2_node_modules_cache_loader_dist_cjs_js_ref_0_0_node_modules_vue_loader_lib_index_js_vue_loader_options_ActionbarBuild_vue_vue_type_style_index_0_id_314773de_prod_scoped_true_lang_css__WEBPACK_IMPORTED_MODULE_0___default = /*#__PURE__*/__webpack_require__.n(_node_modules_mini_css_extract_plugin_dist_loader_js_ref_6_oneOf_1_0_node_modules_css_loader_index_js_ref_6_oneOf_1_1_node_modules_vue_loader_lib_loaders_stylePostLoader_js_node_modules_postcss_loader_src_index_js_ref_6_oneOf_1_2_node_modules_cache_loader_dist_cjs_js_ref_0_0_node_modules_vue_loader_lib_index_js_vue_loader_options_ActionbarBuild_vue_vue_type_style_index_0_id_314773de_prod_scoped_true_lang_css__WEBPACK_IMPORTED_MODULE_0__);
+/* unused harmony reexport * */
+
+
+/***/ }),
+
+/***/ "b39a":
+/***/ (function(module, exports, __webpack_require__) {
+
+var isObject = __webpack_require__("d3f4");
+module.exports = function (it, TYPE) {
+  if (!isObject(it) || it._t !== TYPE) throw TypeError('Incompatible receiver, ' + TYPE + ' required!');
+  return it;
+};
 
 
 /***/ }),
@@ -2141,6 +2641,158 @@ module.exports = function (it) {
 
 /***/ }),
 
+/***/ "c26b":
+/***/ (function(module, exports, __webpack_require__) {
+
+"use strict";
+
+var dP = __webpack_require__("86cc").f;
+var create = __webpack_require__("2aeb");
+var redefineAll = __webpack_require__("dcbc");
+var ctx = __webpack_require__("9b43");
+var anInstance = __webpack_require__("f605");
+var forOf = __webpack_require__("4a59");
+var $iterDefine = __webpack_require__("01f9");
+var step = __webpack_require__("d53b");
+var setSpecies = __webpack_require__("7a56");
+var DESCRIPTORS = __webpack_require__("9e1e");
+var fastKey = __webpack_require__("67ab").fastKey;
+var validate = __webpack_require__("b39a");
+var SIZE = DESCRIPTORS ? '_s' : 'size';
+
+var getEntry = function (that, key) {
+  // fast case
+  var index = fastKey(key);
+  var entry;
+  if (index !== 'F') return that._i[index];
+  // frozen object case
+  for (entry = that._f; entry; entry = entry.n) {
+    if (entry.k == key) return entry;
+  }
+};
+
+module.exports = {
+  getConstructor: function (wrapper, NAME, IS_MAP, ADDER) {
+    var C = wrapper(function (that, iterable) {
+      anInstance(that, C, NAME, '_i');
+      that._t = NAME;         // collection type
+      that._i = create(null); // index
+      that._f = undefined;    // first entry
+      that._l = undefined;    // last entry
+      that[SIZE] = 0;         // size
+      if (iterable != undefined) forOf(iterable, IS_MAP, that[ADDER], that);
+    });
+    redefineAll(C.prototype, {
+      // 23.1.3.1 Map.prototype.clear()
+      // 23.2.3.2 Set.prototype.clear()
+      clear: function clear() {
+        for (var that = validate(this, NAME), data = that._i, entry = that._f; entry; entry = entry.n) {
+          entry.r = true;
+          if (entry.p) entry.p = entry.p.n = undefined;
+          delete data[entry.i];
+        }
+        that._f = that._l = undefined;
+        that[SIZE] = 0;
+      },
+      // 23.1.3.3 Map.prototype.delete(key)
+      // 23.2.3.4 Set.prototype.delete(value)
+      'delete': function (key) {
+        var that = validate(this, NAME);
+        var entry = getEntry(that, key);
+        if (entry) {
+          var next = entry.n;
+          var prev = entry.p;
+          delete that._i[entry.i];
+          entry.r = true;
+          if (prev) prev.n = next;
+          if (next) next.p = prev;
+          if (that._f == entry) that._f = next;
+          if (that._l == entry) that._l = prev;
+          that[SIZE]--;
+        } return !!entry;
+      },
+      // 23.2.3.6 Set.prototype.forEach(callbackfn, thisArg = undefined)
+      // 23.1.3.5 Map.prototype.forEach(callbackfn, thisArg = undefined)
+      forEach: function forEach(callbackfn /* , that = undefined */) {
+        validate(this, NAME);
+        var f = ctx(callbackfn, arguments.length > 1 ? arguments[1] : undefined, 3);
+        var entry;
+        while (entry = entry ? entry.n : this._f) {
+          f(entry.v, entry.k, this);
+          // revert to the last existing entry
+          while (entry && entry.r) entry = entry.p;
+        }
+      },
+      // 23.1.3.7 Map.prototype.has(key)
+      // 23.2.3.7 Set.prototype.has(value)
+      has: function has(key) {
+        return !!getEntry(validate(this, NAME), key);
+      }
+    });
+    if (DESCRIPTORS) dP(C.prototype, 'size', {
+      get: function () {
+        return validate(this, NAME)[SIZE];
+      }
+    });
+    return C;
+  },
+  def: function (that, key, value) {
+    var entry = getEntry(that, key);
+    var prev, index;
+    // change existing entry
+    if (entry) {
+      entry.v = value;
+    // create new entry
+    } else {
+      that._l = entry = {
+        i: index = fastKey(key, true), // <- index
+        k: key,                        // <- key
+        v: value,                      // <- value
+        p: prev = that._l,             // <- previous entry
+        n: undefined,                  // <- next entry
+        r: false                       // <- removed
+      };
+      if (!that._f) that._f = entry;
+      if (prev) prev.n = entry;
+      that[SIZE]++;
+      // add to index
+      if (index !== 'F') that._i[index] = entry;
+    } return that;
+  },
+  getEntry: getEntry,
+  setStrong: function (C, NAME, IS_MAP) {
+    // add .keys, .values, .entries, [@@iterator]
+    // 23.1.3.4, 23.1.3.8, 23.1.3.11, 23.1.3.12, 23.2.3.5, 23.2.3.8, 23.2.3.10, 23.2.3.11
+    $iterDefine(C, NAME, function (iterated, kind) {
+      this._t = validate(iterated, NAME); // target
+      this._k = kind;                     // kind
+      this._l = undefined;                // previous
+    }, function () {
+      var that = this;
+      var kind = that._k;
+      var entry = that._l;
+      // revert to the last existing entry
+      while (entry && entry.r) entry = entry.p;
+      // get next entry
+      if (!that._t || !(that._l = entry = entry ? entry.n : that._t._f)) {
+        // or finish the iteration
+        that._t = undefined;
+        return step(1);
+      }
+      // return step by kind
+      if (kind == 'keys') return step(0, entry.k);
+      if (kind == 'values') return step(0, entry.v);
+      return step(0, [entry.k, entry.v]);
+    }, IS_MAP ? 'entries' : 'values', !IS_MAP, true);
+
+    // add [@@species], 23.1.2.2, 23.2.2.2
+    setSpecies(NAME);
+  }
+};
+
+
+/***/ }),
+
 /***/ "c366":
 /***/ (function(module, exports, __webpack_require__) {
 
@@ -2171,6 +2823,17 @@ module.exports = function (IS_INCLUDES) {
 
 /***/ }),
 
+/***/ "c3d7":
+/***/ (function(module, __webpack_exports__, __webpack_require__) {
+
+"use strict";
+/* harmony import */ var _node_modules_mini_css_extract_plugin_dist_loader_js_ref_6_oneOf_1_0_node_modules_css_loader_index_js_ref_6_oneOf_1_1_node_modules_vue_loader_lib_loaders_stylePostLoader_js_node_modules_postcss_loader_src_index_js_ref_6_oneOf_1_2_node_modules_cache_loader_dist_cjs_js_ref_0_0_node_modules_vue_loader_lib_index_js_vue_loader_options_ActionbarJustCompile_vue_vue_type_style_index_0_id_2932f594_prod_scoped_true_lang_css__WEBPACK_IMPORTED_MODULE_0__ = __webpack_require__("6164");
+/* harmony import */ var _node_modules_mini_css_extract_plugin_dist_loader_js_ref_6_oneOf_1_0_node_modules_css_loader_index_js_ref_6_oneOf_1_1_node_modules_vue_loader_lib_loaders_stylePostLoader_js_node_modules_postcss_loader_src_index_js_ref_6_oneOf_1_2_node_modules_cache_loader_dist_cjs_js_ref_0_0_node_modules_vue_loader_lib_index_js_vue_loader_options_ActionbarJustCompile_vue_vue_type_style_index_0_id_2932f594_prod_scoped_true_lang_css__WEBPACK_IMPORTED_MODULE_0___default = /*#__PURE__*/__webpack_require__.n(_node_modules_mini_css_extract_plugin_dist_loader_js_ref_6_oneOf_1_0_node_modules_css_loader_index_js_ref_6_oneOf_1_1_node_modules_vue_loader_lib_loaders_stylePostLoader_js_node_modules_postcss_loader_src_index_js_ref_6_oneOf_1_2_node_modules_cache_loader_dist_cjs_js_ref_0_0_node_modules_vue_loader_lib_index_js_vue_loader_options_ActionbarJustCompile_vue_vue_type_style_index_0_id_2932f594_prod_scoped_true_lang_css__WEBPACK_IMPORTED_MODULE_0__);
+/* unused harmony reexport * */
+
+
+/***/ }),
+
 /***/ "c69a":
 /***/ (function(module, exports, __webpack_require__) {
 
@@ -2189,6 +2852,48 @@ var px = Math.random();
 module.exports = function (key) {
   return 'Symbol('.concat(key === undefined ? '' : key, ')_', (++id + px).toString(36));
 };
+
+
+/***/ }),
+
+/***/ "cadf":
+/***/ (function(module, exports, __webpack_require__) {
+
+"use strict";
+
+var addToUnscopables = __webpack_require__("9c6c");
+var step = __webpack_require__("d53b");
+var Iterators = __webpack_require__("84f2");
+var toIObject = __webpack_require__("6821");
+
+// 22.1.3.4 Array.prototype.entries()
+// 22.1.3.13 Array.prototype.keys()
+// 22.1.3.29 Array.prototype.values()
+// 22.1.3.30 Array.prototype[@@iterator]()
+module.exports = __webpack_require__("01f9")(Array, 'Array', function (iterated, kind) {
+  this._t = toIObject(iterated); // target
+  this._i = 0;                   // next index
+  this._k = kind;                // kind
+// 22.1.5.2.1 %ArrayIteratorPrototype%.next()
+}, function () {
+  var O = this._t;
+  var kind = this._k;
+  var index = this._i++;
+  if (!O || index >= O.length) {
+    this._t = undefined;
+    return step(1);
+  }
+  if (kind == 'keys') return step(0, index);
+  if (kind == 'values') return step(0, O[index]);
+  return step(0, [index, O[index]]);
+}, 'values');
+
+// argumentsList[@@iterator] is %ArrayProto_values% (9.4.4.6, 9.4.4.7)
+Iterators.Arguments = Iterators.Array;
+
+addToUnscopables('keys');
+addToUnscopables('values');
+addToUnscopables('entries');
 
 
 /***/ }),
@@ -2213,6 +2918,30 @@ var speciesConstructor = __webpack_require__("e853");
 
 module.exports = function (original, length) {
   return new (speciesConstructor(original))(length);
+};
+
+
+/***/ }),
+
+/***/ "ce10":
+/***/ (function(module, exports, __webpack_require__) {
+
+var has = __webpack_require__("69a8");
+var toIObject = __webpack_require__("6821");
+var arrayIndexOf = __webpack_require__("c366")(false);
+var IE_PROTO = __webpack_require__("613b")('IE_PROTO');
+
+module.exports = function (object, names) {
+  var O = toIObject(object);
+  var i = 0;
+  var result = [];
+  var key;
+  for (key in O) if (key != IE_PROTO) has(O, key) && result.push(key);
+  // Don't enum bug & hidden keys
+  while (names.length > i) if (has(O, key = names[i++])) {
+    ~arrayIndexOf(result, key) || result.push(key);
+  }
+  return result;
 };
 
 
@@ -2257,6 +2986,16 @@ module.exports = function (it) {
 
 /***/ }),
 
+/***/ "d53b":
+/***/ (function(module, exports) {
+
+module.exports = function (done, value) {
+  return { value: value, done: !!done };
+};
+
+
+/***/ }),
+
 /***/ "d8e8":
 /***/ (function(module, exports) {
 
@@ -2290,6 +3029,110 @@ module.exports = function (target, src, safe) {
   for (var key in src) redefine(target, key, src[key], safe);
   return target;
 };
+
+
+/***/ }),
+
+/***/ "e0b8":
+/***/ (function(module, exports, __webpack_require__) {
+
+"use strict";
+
+var global = __webpack_require__("7726");
+var $export = __webpack_require__("5ca1");
+var redefine = __webpack_require__("2aba");
+var redefineAll = __webpack_require__("dcbc");
+var meta = __webpack_require__("67ab");
+var forOf = __webpack_require__("4a59");
+var anInstance = __webpack_require__("f605");
+var isObject = __webpack_require__("d3f4");
+var fails = __webpack_require__("79e5");
+var $iterDetect = __webpack_require__("5cc5");
+var setToStringTag = __webpack_require__("7f20");
+var inheritIfRequired = __webpack_require__("5dbc");
+
+module.exports = function (NAME, wrapper, methods, common, IS_MAP, IS_WEAK) {
+  var Base = global[NAME];
+  var C = Base;
+  var ADDER = IS_MAP ? 'set' : 'add';
+  var proto = C && C.prototype;
+  var O = {};
+  var fixMethod = function (KEY) {
+    var fn = proto[KEY];
+    redefine(proto, KEY,
+      KEY == 'delete' ? function (a) {
+        return IS_WEAK && !isObject(a) ? false : fn.call(this, a === 0 ? 0 : a);
+      } : KEY == 'has' ? function has(a) {
+        return IS_WEAK && !isObject(a) ? false : fn.call(this, a === 0 ? 0 : a);
+      } : KEY == 'get' ? function get(a) {
+        return IS_WEAK && !isObject(a) ? undefined : fn.call(this, a === 0 ? 0 : a);
+      } : KEY == 'add' ? function add(a) { fn.call(this, a === 0 ? 0 : a); return this; }
+        : function set(a, b) { fn.call(this, a === 0 ? 0 : a, b); return this; }
+    );
+  };
+  if (typeof C != 'function' || !(IS_WEAK || proto.forEach && !fails(function () {
+    new C().entries().next();
+  }))) {
+    // create collection constructor
+    C = common.getConstructor(wrapper, NAME, IS_MAP, ADDER);
+    redefineAll(C.prototype, methods);
+    meta.NEED = true;
+  } else {
+    var instance = new C();
+    // early implementations not supports chaining
+    var HASNT_CHAINING = instance[ADDER](IS_WEAK ? {} : -0, 1) != instance;
+    // V8 ~  Chromium 40- weak-collections throws on primitives, but should return false
+    var THROWS_ON_PRIMITIVES = fails(function () { instance.has(1); });
+    // most early implementations doesn't supports iterables, most modern - not close it correctly
+    var ACCEPT_ITERABLES = $iterDetect(function (iter) { new C(iter); }); // eslint-disable-line no-new
+    // for early implementations -0 and +0 not the same
+    var BUGGY_ZERO = !IS_WEAK && fails(function () {
+      // V8 ~ Chromium 42- fails only with 5+ elements
+      var $instance = new C();
+      var index = 5;
+      while (index--) $instance[ADDER](index, index);
+      return !$instance.has(-0);
+    });
+    if (!ACCEPT_ITERABLES) {
+      C = wrapper(function (target, iterable) {
+        anInstance(target, C, NAME);
+        var that = inheritIfRequired(new Base(), target, C);
+        if (iterable != undefined) forOf(iterable, IS_MAP, that[ADDER], that);
+        return that;
+      });
+      C.prototype = proto;
+      proto.constructor = C;
+    }
+    if (THROWS_ON_PRIMITIVES || BUGGY_ZERO) {
+      fixMethod('delete');
+      fixMethod('has');
+      IS_MAP && fixMethod('get');
+    }
+    if (BUGGY_ZERO || HASNT_CHAINING) fixMethod(ADDER);
+    // weak collections should not contains .clear method
+    if (IS_WEAK && proto.clear) delete proto.clear;
+  }
+
+  setToStringTag(C, NAME);
+
+  O[NAME] = C;
+  $export($export.G + $export.W + $export.F * (C != Base), O);
+
+  if (!IS_WEAK) common.setStrong(C, NAME, IS_MAP);
+
+  return C;
+};
+
+
+/***/ }),
+
+/***/ "e11e":
+/***/ (function(module, exports) {
+
+// IE 8- don't enum bug keys
+module.exports = (
+  'constructor,hasOwnProperty,isPrototypeOf,propertyIsEnumerable,toLocaleString,toString,valueOf'
+).split(',');
 
 
 /***/ }),
@@ -2441,9 +3284,9 @@ if (typeof window !== 'undefined') {
     __webpack_require__("f6fd")
   }
 
-  var i
-  if ((i = window.document.currentScript) && (i = i.src.match(/(.+\/)[^/]+\.js(\?.*)?$/))) {
-    __webpack_require__.p = i[1] // eslint-disable-line
+  var setPublicPath_i
+  if ((setPublicPath_i = window.document.currentScript) && (setPublicPath_i = setPublicPath_i.src.match(/(.+\/)[^/]+\.js(\?.*)?$/))) {
+    __webpack_require__.p = setPublicPath_i[1] // eslint-disable-line
   }
 }
 
@@ -6539,7 +7382,7 @@ function VTooltip_defineProperty(obj, key, value) { if (key in obj) { Object.def
     }
 });
 //# sourceMappingURL=VTooltip.js.map
-// CONCATENATED MODULE: ./node_modules/cache-loader/dist/cjs.js?{"cacheDirectory":"node_modules/.cache/vue-loader","cacheIdentifier":"ee00913c-vue-loader-template"}!./node_modules/vuetify-loader/lib/loader.js??ref--4!./node_modules/cache-loader/dist/cjs.js??ref--12-0!./node_modules/babel-loader/lib!./node_modules/vue-loader/lib/loaders/templateLoader.js??ref--7!./node_modules/cache-loader/dist/cjs.js??ref--0-0!./node_modules/vue-loader/lib??vue-loader-options!./src/actionbar/ActionbarBuild.vue?vue&type=template&id=1074c8ce
+// CONCATENATED MODULE: ./node_modules/cache-loader/dist/cjs.js?{"cacheDirectory":"node_modules/.cache/vue-loader","cacheIdentifier":"ee00913c-vue-loader-template"}!./node_modules/vuetify-loader/lib/loader.js??ref--4!./node_modules/cache-loader/dist/cjs.js??ref--12-0!./node_modules/babel-loader/lib!./node_modules/vue-loader/lib/loaders/templateLoader.js??ref--7!./node_modules/cache-loader/dist/cjs.js??ref--0-0!./node_modules/vue-loader/lib??vue-loader-options!./src/actionbar/ActionbarBuild.vue?vue&type=template&id=314773de&scoped=true
 
 
 
@@ -6559,7 +7402,7 @@ function VTooltip_defineProperty(obj, key, value) { if (key in obj) { Object.def
 
 
 
-var ActionbarBuildvue_type_template_id_1074c8ce_render = function render() {
+var ActionbarBuildvue_type_template_id_314773de_scoped_true_render = function render() {
   var _vm = this,
     _c = _vm._self._c;
   return _c('div', [_c(VTooltip, {
@@ -6594,9 +7437,15 @@ var ActionbarBuildvue_type_template_id_1074c8ce_render = function render() {
       },
       expression: "compileDialog"
     }
-  }, [_c(VCard, [_c(VCardTitle, [_c('span', {
+  }, [_c(VCard, {
+    staticClass: "compile-dialog-card"
+  }, [_c(VCardTitle, {
+    staticClass: "compile-dialog-title"
+  }, [_c('span', {
     staticClass: "headline"
-  }, [_vm._v("Compile & Run")])]), _c(VCardText, [_c(VContainer, [_c(VLayout, {
+  }, [_vm._v("Compile & Run")])]), _c(VCardText, {
+    staticClass: "compile-dialog-body"
+  }, [_c(VContainer, [_c(VLayout, {
     attrs: {
       "align-center": "",
       "column": ""
@@ -6617,8 +7466,9 @@ var ActionbarBuildvue_type_template_id_1074c8ce_render = function render() {
       "hide-on-leave": true
     }
   }, [_vm.compileStep > 3 ? _c(VIcon_VIcon, {
+    staticClass: "compile-dialog-success-icon",
     attrs: {
-      "color": "green",
+      "color": "#16a34a",
       "size": "110"
     }
   }, [_vm._v("\n                                    check_circle_outline\n                                ")]) : _vm._e()], 1)], 1)], 1)], 1), _c(VFlex, {
@@ -6626,7 +7476,7 @@ var ActionbarBuildvue_type_template_id_1074c8ce_render = function render() {
       "xs12": ""
     }
   }, [_c(VStepper, {
-    staticClass: "elevation-0 pb-0",
+    staticClass: "elevation-0 pb-0 compile-dialog-stepper",
     attrs: {
       "vertical": ""
     },
@@ -6679,10 +7529,11 @@ var ActionbarBuildvue_type_template_id_1074c8ce_render = function render() {
       "active": _vm.compileStep < 4,
       "indeterminate": true
     }
-  })], 1) : _vm._e()], 1)], 1)], 1), _c(VCardActions, [_c(VSpacer), _c(VBtn, {
+  })], 1) : _vm._e()], 1)], 1)], 1), _c(VCardActions, {
+    staticClass: "compile-dialog-actions"
+  }, [_c(VSpacer), _c(VBtn, {
+    staticClass: "compile-dialog-btn compile-dialog-btn--secondary",
     attrs: {
-      "color": "blue darken-1",
-      "flat": "",
       "disabled": _vm.compileStep < 4 && _vm.failed === false
     },
     on: {
@@ -6694,7 +7545,7 @@ var ActionbarBuildvue_type_template_id_1074c8ce_render = function render() {
 };
 var staticRenderFns = [];
 
-// CONCATENATED MODULE: ./src/actionbar/ActionbarBuild.vue?vue&type=template&id=1074c8ce
+// CONCATENATED MODULE: ./src/actionbar/ActionbarBuild.vue?vue&type=template&id=314773de&scoped=true
 
 // EXTERNAL MODULE: ./node_modules/core-js/modules/es6.regexp.replace.js
 var es6_regexp_replace = __webpack_require__("a481");
@@ -6852,6 +7703,9 @@ var boardName = "";
 });
 // CONCATENATED MODULE: ./src/actionbar/ActionbarBuild.vue?vue&type=script&lang=js
  /* harmony default export */ var actionbar_ActionbarBuildvue_type_script_lang_js = (ActionbarBuildvue_type_script_lang_js); 
+// EXTERNAL MODULE: ./src/actionbar/ActionbarBuild.vue?vue&type=style&index=0&id=314773de&prod&scoped=true&lang=css
+var ActionbarBuildvue_type_style_index_0_id_314773de_prod_scoped_true_lang_css = __webpack_require__("b387");
+
 // CONCATENATED MODULE: ./node_modules/vue-loader/lib/runtime/componentNormalizer.js
 /* globals __VUE_SSR_CONTEXT__ */
 
@@ -6956,21 +7810,22 @@ function normalizeComponent(
 
 
 
+
 /* normalize component */
 
 var component = normalizeComponent(
   actionbar_ActionbarBuildvue_type_script_lang_js,
-  ActionbarBuildvue_type_template_id_1074c8ce_render,
+  ActionbarBuildvue_type_template_id_314773de_scoped_true_render,
   staticRenderFns,
   false,
   null,
-  null,
+  "314773de",
   null
   
 )
 
 /* harmony default export */ var ActionbarBuild = (component.exports);
-// CONCATENATED MODULE: ./node_modules/cache-loader/dist/cjs.js?{"cacheDirectory":"node_modules/.cache/vue-loader","cacheIdentifier":"ee00913c-vue-loader-template"}!./node_modules/vuetify-loader/lib/loader.js??ref--4!./node_modules/cache-loader/dist/cjs.js??ref--12-0!./node_modules/babel-loader/lib!./node_modules/vue-loader/lib/loaders/templateLoader.js??ref--7!./node_modules/cache-loader/dist/cjs.js??ref--0-0!./node_modules/vue-loader/lib??vue-loader-options!./src/actionbar/ActionbarJustCompile.vue?vue&type=template&id=667e5f1a
+// CONCATENATED MODULE: ./node_modules/cache-loader/dist/cjs.js?{"cacheDirectory":"node_modules/.cache/vue-loader","cacheIdentifier":"ee00913c-vue-loader-template"}!./node_modules/vuetify-loader/lib/loader.js??ref--4!./node_modules/cache-loader/dist/cjs.js??ref--12-0!./node_modules/babel-loader/lib!./node_modules/vue-loader/lib/loaders/templateLoader.js??ref--7!./node_modules/cache-loader/dist/cjs.js??ref--0-0!./node_modules/vue-loader/lib??vue-loader-options!./src/actionbar/ActionbarJustCompile.vue?vue&type=template&id=2932f594&scoped=true
 
 
 
@@ -6989,7 +7844,7 @@ var component = normalizeComponent(
 
 
 
-var ActionbarJustCompilevue_type_template_id_667e5f1a_render = function render() {
+var ActionbarJustCompilevue_type_template_id_2932f594_scoped_true_render = function render() {
   var _vm = this,
     _c = _vm._self._c;
   return _c('div', [_c(VTooltip, {
@@ -7024,9 +7879,15 @@ var ActionbarJustCompilevue_type_template_id_667e5f1a_render = function render()
       },
       expression: "compileDialog"
     }
-  }, [_c(VCard, [_c(VCardTitle, [_c('span', {
+  }, [_c(VCard, {
+    staticClass: "compile-dialog-card"
+  }, [_c(VCardTitle, {
+    staticClass: "compile-dialog-title"
+  }, [_c('span', {
     staticClass: "headline"
-  }, [_vm._v("Compile Program")])]), _c(VCardText, [_c(VContainer, [_c(VLayout, {
+  }, [_vm._v("Compile Program")])]), _c(VCardText, {
+    staticClass: "compile-dialog-body"
+  }, [_c(VContainer, [_c(VLayout, {
     attrs: {
       "align-center": "",
       "column": ""
@@ -7047,8 +7908,9 @@ var ActionbarJustCompilevue_type_template_id_667e5f1a_render = function render()
       "hide-on-leave": true
     }
   }, [_vm.compileStep > 2 ? _c(VIcon_VIcon, {
+    staticClass: "compile-dialog-success-icon",
     attrs: {
-      "color": "green",
+      "color": "#16a34a",
       "size": "110"
     }
   }, [_vm._v("\n                  check_circle_outline\n                ")]) : _vm._e()], 1)], 1)], 1)], 1), _c(VFlex, {
@@ -7056,7 +7918,7 @@ var ActionbarJustCompilevue_type_template_id_667e5f1a_render = function render()
       "xs12": ""
     }
   }, [_c(VStepper, {
-    staticClass: "elevation-0 pb-0",
+    staticClass: "elevation-0 pb-0 compile-dialog-stepper",
     attrs: {
       "vertical": ""
     },
@@ -7091,19 +7953,19 @@ var ActionbarJustCompilevue_type_template_id_667e5f1a_render = function render()
     attrs: {
       "step": "2"
     }
-  }, [_vm._v("\n              " + _vm._s(_vm.stepResult["2"].msg) + "\n            ")]) : _vm._e()], 1)], 1)], 1), _c(VCardActions, [_c(VSpacer), _c(VBtn, {
+  }, [_vm._v("\n              " + _vm._s(_vm.stepResult["2"].msg) + "\n            ")]) : _vm._e()], 1)], 1)], 1), _c(VCardActions, {
+    staticClass: "compile-dialog-actions"
+  }, [_c(VSpacer), _c(VBtn, {
+    staticClass: "compile-dialog-btn compile-dialog-btn--primary",
     attrs: {
-      "color": "blue darken-1",
-      "flat": "",
       "disabled": _vm.compileStep <= 2 && _vm.failed === false
     },
     on: {
       "click": _vm.run
     }
   }, [_vm._v("Recompile\n        ")]), _c(VBtn, {
+    staticClass: "compile-dialog-btn compile-dialog-btn--secondary",
     attrs: {
-      "color": "blue darken-1",
-      "flat": "",
       "disabled": _vm.compileStep <= 2 && _vm.failed === false
     },
     on: {
@@ -7113,9 +7975,9 @@ var ActionbarJustCompilevue_type_template_id_667e5f1a_render = function render()
     }
   }, [_vm._v("Close\n        ")])], 1)], 1)], 1)], 1);
 };
-var ActionbarJustCompilevue_type_template_id_667e5f1a_staticRenderFns = [];
+var ActionbarJustCompilevue_type_template_id_2932f594_scoped_true_staticRenderFns = [];
 
-// CONCATENATED MODULE: ./src/actionbar/ActionbarJustCompile.vue?vue&type=template&id=667e5f1a
+// CONCATENATED MODULE: ./src/actionbar/ActionbarJustCompile.vue?vue&type=template&id=2932f594&scoped=true
 
 // EXTERNAL MODULE: ./node_modules/core-js/modules/es6.promise.js
 var es6_promise = __webpack_require__("551c");
@@ -7270,7 +8132,11 @@ var ActionbarJustCompilevue_type_script_lang_js_boardName = "";
 });
 // CONCATENATED MODULE: ./src/actionbar/ActionbarJustCompile.vue?vue&type=script&lang=js
  /* harmony default export */ var actionbar_ActionbarJustCompilevue_type_script_lang_js = (ActionbarJustCompilevue_type_script_lang_js); 
+// EXTERNAL MODULE: ./src/actionbar/ActionbarJustCompile.vue?vue&type=style&index=0&id=2932f594&prod&scoped=true&lang=css
+var ActionbarJustCompilevue_type_style_index_0_id_2932f594_prod_scoped_true_lang_css = __webpack_require__("c3d7");
+
 // CONCATENATED MODULE: ./src/actionbar/ActionbarJustCompile.vue
+
 
 
 
@@ -7280,11 +8146,11 @@ var ActionbarJustCompilevue_type_script_lang_js_boardName = "";
 
 var ActionbarJustCompile_component = normalizeComponent(
   actionbar_ActionbarJustCompilevue_type_script_lang_js,
-  ActionbarJustCompilevue_type_template_id_667e5f1a_render,
-  ActionbarJustCompilevue_type_template_id_667e5f1a_staticRenderFns,
+  ActionbarJustCompilevue_type_template_id_2932f594_scoped_true_render,
+  ActionbarJustCompilevue_type_template_id_2932f594_scoped_true_staticRenderFns,
   false,
   null,
-  null,
+  "2932f594",
   null
   
 )
@@ -11363,7 +12229,7 @@ var VAutocomplete_defaultMenuProps = VAutocomplete_extends({}, defaultMenuProps,
     }
 });
 //# sourceMappingURL=VCombobox.js.map
-// CONCATENATED MODULE: ./node_modules/cache-loader/dist/cjs.js?{"cacheDirectory":"node_modules/.cache/vue-loader","cacheIdentifier":"ee00913c-vue-loader-template"}!./node_modules/vuetify-loader/lib/loader.js??ref--4!./node_modules/cache-loader/dist/cjs.js??ref--12-0!./node_modules/babel-loader/lib!./node_modules/vue-loader/lib/loaders/templateLoader.js??ref--7!./node_modules/cache-loader/dist/cjs.js??ref--0-0!./node_modules/vue-loader/lib??vue-loader-options!./src/actionbar/ActionbarSetting.vue?vue&type=template&id=94d80a54
+// CONCATENATED MODULE: ./node_modules/cache-loader/dist/cjs.js?{"cacheDirectory":"node_modules/.cache/vue-loader","cacheIdentifier":"ee00913c-vue-loader-template"}!./node_modules/vuetify-loader/lib/loader.js??ref--4!./node_modules/cache-loader/dist/cjs.js??ref--12-0!./node_modules/babel-loader/lib!./node_modules/vue-loader/lib/loaders/templateLoader.js??ref--7!./node_modules/cache-loader/dist/cjs.js??ref--0-0!./node_modules/vue-loader/lib??vue-loader-options!./src/actionbar/ActionbarSetting.vue?vue&type=template&id=3a33fe16
 
 
 
@@ -11380,7 +12246,7 @@ var VAutocomplete_defaultMenuProps = VAutocomplete_extends({}, defaultMenuProps,
 
 
 
-var ActionbarSettingvue_type_template_id_94d80a54_render = function render() {
+var ActionbarSettingvue_type_template_id_3a33fe16_render = function render() {
   var _vm = this,
     _c = _vm._self._c;
   return _c('div', [_c(VTooltip, {
@@ -11405,7 +12271,8 @@ var ActionbarSettingvue_type_template_id_94d80a54_render = function render() {
     }
   }, [_vm._v("fa-cogs")])], 1), _c('span', [_vm._v("Setup board")])], 1), _c(VDialog, {
     attrs: {
-      "max-width": "500px"
+      "max-width": "500px",
+      "content-class": "setup-board-dialog"
     },
     model: {
       value: _vm.settingDialog,
@@ -11414,9 +12281,15 @@ var ActionbarSettingvue_type_template_id_94d80a54_render = function render() {
       },
       expression: "settingDialog"
     }
-  }, [_c(VCard, [_c(VCardTitle, [_c('span', {
+  }, [_c(VCard, {
+    staticClass: "setup-board-card"
+  }, [_c(VCardTitle, {
+    staticClass: "setup-board-title"
+  }, [_c('span', {
     staticClass: "headline"
-  }, [_vm._v("Setup board")])]), _c(VDivider), _c(VCardText, [_c(VContainer, {
+  }, [_vm._v("Setup board")])]), _c(VDivider), _c(VCardText, {
+    staticClass: "setup-board-body"
+  }, [_c(VContainer, {
     attrs: {
       "grid-list-md": ""
     }
@@ -11429,11 +12302,11 @@ var ActionbarSettingvue_type_template_id_94d80a54_render = function render() {
       "xs12": ""
     }
   }, [_c(VSubheader, {
-    staticClass: "pa-0 mb-2"
+    staticClass: "pa-0 mb-2 setup-board-subheader"
   }, [_vm._v("Board setting")]), _c('div', {
-    staticClass: "d-flex"
+    staticClass: "d-flex setup-board-fields"
   }, [_c(VCombobox, {
-    staticClass: "mr-3",
+    staticClass: "mr-3 setup-board-field",
     attrs: {
       "items": _vm.comports,
       "item-text": "text",
@@ -11459,7 +12332,9 @@ var ActionbarSettingvue_type_template_id_94d80a54_render = function render() {
       },
       expression: "baudrate"
     }
-  })], 1)], 1)], 1)], 1)], 1), _c(VCardActions, [_c(VSpacer), _c(VBtn, {
+  } )], 1)], 1)], 1)], 1)], 1), _c(VCardActions, {
+    staticClass: "setup-board-actions"
+  }, [_c(VSpacer), _c(VBtn, {
     attrs: {
       "color": "blue darken-1",
       "flat": ""
@@ -11471,9 +12346,33 @@ var ActionbarSettingvue_type_template_id_94d80a54_render = function render() {
     }
   }, [_vm._v("Close")])], 1)], 1)], 1)], 1);
 };
-var ActionbarSettingvue_type_template_id_94d80a54_staticRenderFns = [];
+var ActionbarSettingvue_type_template_id_3a33fe16_staticRenderFns = [];
 
-// CONCATENATED MODULE: ./src/actionbar/ActionbarSetting.vue?vue&type=template&id=94d80a54
+// CONCATENATED MODULE: ./src/actionbar/ActionbarSetting.vue?vue&type=template&id=3a33fe16
+
+// EXTERNAL MODULE: ./node_modules/core-js/modules/es6.array.find.js
+var es6_array_find = __webpack_require__("7514");
+
+// EXTERNAL MODULE: ./node_modules/core-js/modules/es6.string.includes.js
+var es6_string_includes = __webpack_require__("2fdb");
+
+// EXTERNAL MODULE: ./node_modules/core-js/modules/es7.array.includes.js
+var es7_array_includes = __webpack_require__("6762");
+
+// EXTERNAL MODULE: ./node_modules/core-js/modules/web.dom.iterable.js
+var web_dom_iterable = __webpack_require__("ac6a");
+
+// EXTERNAL MODULE: ./node_modules/core-js/modules/es6.array.iterator.js
+var es6_array_iterator = __webpack_require__("cadf");
+
+// EXTERNAL MODULE: ./node_modules/core-js/modules/es6.string.iterator.js
+var es6_string_iterator = __webpack_require__("5df3");
+
+// EXTERNAL MODULE: ./node_modules/core-js/modules/es6.set.js
+var es6_set = __webpack_require__("4f7f");
+
+// EXTERNAL MODULE: ./node_modules/core-js/modules/es6.function.name.js
+var es6_function_name = __webpack_require__("7f7f");
 
 // CONCATENATED MODULE: ./node_modules/@babel/runtime/helpers/esm/typeof.js
 function typeof_typeof(o) {
@@ -11486,19 +12385,11 @@ function typeof_typeof(o) {
   }, typeof_typeof(o);
 }
 
-// EXTERNAL MODULE: ./node_modules/core-js/modules/es6.array.find.js
-var es6_array_find = __webpack_require__("7514");
-
-// EXTERNAL MODULE: ./node_modules/core-js/modules/es6.function.name.js
-var es6_function_name = __webpack_require__("7f7f");
-
-// EXTERNAL MODULE: ./node_modules/core-js/modules/es6.string.includes.js
-var es6_string_includes = __webpack_require__("2fdb");
-
-// EXTERNAL MODULE: ./node_modules/core-js/modules/es7.array.includes.js
-var es7_array_includes = __webpack_require__("6762");
-
 // CONCATENATED MODULE: ./node_modules/cache-loader/dist/cjs.js??ref--12-0!./node_modules/thread-loader/dist/cjs.js!./node_modules/babel-loader/lib!./node_modules/cache-loader/dist/cjs.js??ref--0-0!./node_modules/vue-loader/lib??vue-loader-options!./src/actionbar/ActionbarSetting.vue?vue&type=script&lang=js
+
+
+
+
 
 
 
@@ -11508,6 +12399,7 @@ var es7_array_includes = __webpack_require__("6762");
 var ActionbarSettingvue_type_script_lang_js_engine = Vue.prototype.$engine;
 var ActionbarSettingvue_type_script_lang_js_G = Vue.prototype.$global;
 var SerialPort = ActionbarSettingvue_type_script_lang_js_engine.util.requireFunc("serialport");
+var PACKAGE_KEY = "arduino-avr-actionbar";
 /* harmony default export */ var ActionbarSettingvue_type_script_lang_js = ({
   data: function data() {
     return {
@@ -11517,7 +12409,8 @@ var SerialPort = ActionbarSettingvue_type_script_lang_js_engine.util.requireFunc
       baudrates: [57600, 115200, 256000, 230400, 512000, 921600],
       baudrate: 921600,
       showPassword: false,
-      settingDialog: false
+      settingDialog: false,
+      listPortRequestId: 0
     };
   },
   mounted: function mounted() {
@@ -11525,55 +12418,107 @@ var SerialPort = ActionbarSettingvue_type_script_lang_js_engine.util.requireFunc
     this.$global.$on("board-change", this.listPort);
   },
   methods: {
-    listPort: function listPort() {
+    ensurePackageState: function ensurePackageState() {
+      var board = this.$global && this.$global.board;
+      if (!board) return null;
+      if (!board.package || typeof_typeof(board.package) !== "object") {
+        board.package = {};
+      }
+      if (!board.package[PACKAGE_KEY] || typeof_typeof(board.package[PACKAGE_KEY]) !== "object") {
+        board.package[PACKAGE_KEY] = {};
+      }
+      return board.package[PACKAGE_KEY];
+    },
+    getPortName: function getPortName(port) {
       var _this = this;
-      SerialPort.list().then(function (ports) {
-        if (ports.length > 0) {
-          var excludePorts = ["/dev/tty.Bluetooth-Incoming-Port"];
-          var mappedPorts = ports.filter(function (p) {
-            return !excludePorts.includes(p.comName);
-          }).map(function (port) {
-            var label = port.comName;
-            var description = "".concat(port.pnpId || "", " ").concat(port.manufacturer || "", " ").concat(port.friendlyName || "").toUpperCase();
-            var isCH340 = description.includes("CH340") || description.includes("USB-SERIAL") || description.includes("WCH") || description.includes("VID_1A86") || description.includes("CH9102") || description.includes("USB SERIAL") || description.includes("USB SERIAL DEVICE") || description.includes("VID_2E8A");
-            var isLikelyUsb = !!port.pnpId || /USB|VID_|PID_|ACM|CDC|CH340|CP210|FTDI|SERIAL|ROBOT|RP2040/i.test(description);
-            if (isCH340) label += " (ROBOT)";
-            return {
-              value: port.comName,
-              text: label,
-              isRobot: isCH340,
-              isLikelyUsb: isLikelyUsb
-            };
-          });
-          _this.comports = mappedPorts;
-          var boardName = String(_this.$global.board && _this.$global.board.board_info && _this.$global.board.board_info.name ? _this.$global.board.board_info.name : "").toLowerCase();
-          var bootAutoSelectBoards = ["puppybot", "puppybot6", "titanbot", "minipuppy"];
-          var shouldFallbackFirstPort = bootAutoSelectBoards.includes(boardName);
-          var preferredPortObj = mappedPorts.find(function (p) {
-            return p.isRobot;
-          }) || mappedPorts.find(function (p) {
-            return p.isLikelyUsb;
-          }) || (shouldFallbackFirstPort ? mappedPorts[0] : null) || null;
-          _this.baudrate = 921600;
-          if (preferredPortObj) {
-            _this.currentPort = preferredPortObj;
-            var realPort = preferredPortObj && preferredPortObj.value || preferredPortObj;
-            _this.$global.board.package["arduino-avr-actionbar"].comport = realPort;
-            _this.$global.board.package["arduino-avr-actionbar"].baudrate = 921600;
-          } else {
-            _this.currentPort = null;
-            _this.$global.board.package["arduino-avr-actionbar"].comport = "";
-          }
-        } else {
-          _this.comports = [];
-          _this.currentPort = null;
-          _this.$global.board.package["arduino-avr-actionbar"].comport = "";
+      var normalizeRaw = function normalizeRaw(raw) {
+        if (raw == null) return "";
+        if (typeof_typeof(raw) === "object") return _this.getPortName(raw);
+        var name = String(raw || "").trim();
+        if (!name || name === "undefined" || name === "null" || name === "[object Object]") {
+          return "";
         }
+        name = name.replace(/\s+\(.*\)\s*$/, "");
+        return name;
+      };
+      if (!port) return "";
+      if (typeof port === "string") return normalizeRaw(port);
+      if (typeof_typeof(port) !== "object") return normalizeRaw(port);
+      var candidates = [port.comName, port.path, port.name, port.port, port.value, port.text, port.friendlyName];
+      for (var i = 0; i < candidates.length; i++) {
+        var name = normalizeRaw(candidates[i]);
+        if (name) return name;
+      }
+      return "";
+    },
+    listPort: function listPort() {
+      var _this2 = this;
+      var requestId = ++this.listPortRequestId;
+      SerialPort.list().then(function (ports) {
+        if (requestId !== _this2.listPortRequestId) return;
+        var pkg = _this2.ensurePackageState();
+        if (!pkg) return;
+        var excludePorts = ["/dev/tty.Bluetooth-Incoming-Port"];
+        var seen = new Set();
+        var mappedPorts = (Array.isArray(ports) ? ports : []).map(function (port) {
+          return {
+            raw: port,
+            name: _this2.getPortName(port)
+          };
+        }).filter(function (entry) {
+          return entry.name && !excludePorts.includes(entry.name);
+        }).filter(function (entry) {
+          if (seen.has(entry.name)) return false;
+          seen.add(entry.name);
+          return true;
+        }).map(function (entry) {
+          var port = entry.raw || {};
+          var label = entry.name;
+          var pnpId = String(port.pnpId || "").toUpperCase();
+          var description = "".concat(port.pnpId || "", " ").concat(port.manufacturer || "", " ").concat(port.friendlyName || "").toUpperCase();
+          var isCH340 = description.includes("CH340") || description.includes("USB-SERIAL") || description.includes("WCH") || description.includes("VID_1A86") || description.includes("CH9102") || description.includes("USB SERIAL") || description.includes("USB SERIAL DEVICE") || description.includes("VID_2E8A");
+          var isLikelyUsb = /VID_|PID_|USB|CH340|CP210|FTDI|CH9102|2E8A/i.test(pnpId) || /USB|VID_|PID_|CH340|CP210|FTDI|CH9102|USB SERIAL|ROBOT|RP2040/i.test(description);
+          if (isCH340) label += " (ROBOT)";
+          return {
+            value: label,
+            text: label,
+            isRobot: isCH340,
+            isLikelyUsb: isLikelyUsb
+          };
+        });
+        if (!mappedPorts.some(function (p) {
+          return String(p.value).toUpperCase() === "COM1";
+        })) {
+          mappedPorts.unshift({
+            value: "COM1",
+            text: "COM1",
+            isRobot: false,
+            isLikelyUsb: true
+          });
+        }
+        _this2.comports = mappedPorts;
+        var preferredPortObj = mappedPorts.find(function (p) {
+          return /\(ROBOT\)\s*$/i.test(p.text) || p.isRobot;
+        }) || mappedPorts.find(function (p) {
+          return String(p.value || "").toUpperCase() === "COM1";
+        }) || mappedPorts.find(function (p) {
+          return p.isLikelyUsb;
+        }) || mappedPorts[0] || null;
+        var preferredPort = preferredPortObj ? preferredPortObj.value : "";
+        _this2.currentPort = preferredPort || null;
+        _this2.baudrate = 921600;
+        pkg.comport = _this2.getPortName(preferredPort) || preferredPort;
+        pkg.baudrate = 921600;
       }).catch(function (err) {
-        console.log("Error on list port", err);
-        _this.comports = [];
-        _this.currentPort = null;
-        _this.$global.board.package["arduino-avr-actionbar"].comport = "";
+        if (requestId !== _this2.listPortRequestId) return;
+        console.log("Error on list port:", err);
+        _this2.comports = [{
+          value: "COM1",
+          text: "COM1"
+        }];
+        _this2.currentPort = "COM1";
+        var pkg = _this2.ensurePackageState();
+        if (pkg) pkg.comport = "COM1";
       });
     }
   },
@@ -11585,13 +12530,15 @@ var SerialPort = ActionbarSettingvue_type_script_lang_js_engine.util.requireFunc
       }
     },
     currentPort: function currentPort(val) {
-      console.log("current Port changed. to", val);
-      var realPort = val && typeof_typeof(val) === "object" ? val.value : typeof val === "string" ? val.split(" ")[0] : null;
-      this.$global.board.package["arduino-avr-actionbar"].comport = realPort;
+      console.log("currentPort changed:", val);
+      var realPort = this.getPortName(val) || null;
+      var pkg = this.ensurePackageState();
+      if (pkg) pkg.comport = realPort;
     },
     baudrate: function baudrate(val) {
-      console.log("current rate changed. to ".concat(val));
-      this.$global.board.package["arduino-avr-actionbar"].baudrate = val;
+      console.log("Baudrate changed to: ".concat(val));
+      var pkg = this.ensurePackageState();
+      if (pkg) pkg.baudrate = val;
     }
   }
 });
@@ -11607,8 +12554,8 @@ var SerialPort = ActionbarSettingvue_type_script_lang_js_engine.util.requireFunc
 
 var ActionbarSetting_component = normalizeComponent(
   actionbar_ActionbarSettingvue_type_script_lang_js,
-  ActionbarSettingvue_type_template_id_94d80a54_render,
-  ActionbarSettingvue_type_template_id_94d80a54_staticRenderFns,
+  ActionbarSettingvue_type_template_id_3a33fe16_render,
+  ActionbarSettingvue_type_template_id_3a33fe16_staticRenderFns,
   false,
   null,
   null,

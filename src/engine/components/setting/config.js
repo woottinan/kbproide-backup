@@ -4,12 +4,14 @@ export default {
   description: "no have",
   tooltip: "Setting",
   persistence: {
-    color: "",
+    color: "#041634",
     rightSeparator: 80,
     devMode: false,
     ignoreUpdateVersion: "",
     ignorePlatformVersion: "",
     ignoreUpdateVersionID: -1,
+    logicMutatorColor: "",
+    functionMutatorColor: "",
     firstUse: true,
   },
   data: {

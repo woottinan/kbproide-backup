@@ -1,29 +1,13 @@
-#include <Arduino.h>
-#include <KB_music.h>
-#include <puppybot.h>
+#include "Rapbit32.h"
 
-#ifndef I2C_ADDR
-#define I2C_ADDR 0x69
-#endif
-
-#include "PuppyBotIMU.h"
-#include "PuppyBotTurnPID.h"
-#include "KB_PIDFollowHelpers.h"
-
-typedef float Number;
-typedef int Boolean;
+// Adafruit_NeoPixel pixels(4, 13, NEO_GRB + NEO_KHZ800);
 
 void setup() {
-  puppybot_setup();
-  Serial.begin(115200);
-  Serial.print("Runing.....");
+  Rapbit32();
+  /* setup code */
 
-  // encoder.begin();
+  /* block setup */
 }
 
 void loop() {
-  if (status_resetYaw180 == 1) {
-    resetGyro();
-    status_resetYaw180 = 0;
-  }
 }

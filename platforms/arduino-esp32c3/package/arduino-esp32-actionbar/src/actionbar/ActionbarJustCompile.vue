@@ -1,4 +1,4 @@
-<template>
+﻿<template>
   <div>
     <v-tooltip bottom>
       <v-btn
@@ -13,12 +13,12 @@
     </v-tooltip>
 
     <v-dialog v-model="compileDialog" persistent max-width="450px">
-      <v-card>
-        <v-card-title>
+      <v-card class="compile-dialog-card">
+        <v-card-title class="compile-dialog-title">
           <span class="headline">Compile Program</span>
         </v-card-title>
 
-        <v-card-text>
+        <v-card-text class="compile-dialog-body">
           <v-container>
             <v-layout align-center column>
               <v-flex xs12>
@@ -31,7 +31,7 @@
                 >
                 </v-progress-circular>
                 <v-fade-transition :hide-on-leave="true">
-                  <v-icon color="green" size="110" v-if="compileStep > 2">
+                  <v-icon class="compile-dialog-success-icon" color="#16a34a" size="110" v-if="compileStep > 2">
                     check_circle_outline
                   </v-icon>
                 </v-fade-transition>
@@ -39,7 +39,7 @@
             </v-layout>
           </v-container>
           <v-flex xs12>
-            <v-stepper v-model="compileStep" vertical class="elevation-0 pb-0">
+            <v-stepper v-model="compileStep" vertical class="elevation-0 pb-0 compile-dialog-stepper">
               <v-stepper-step
                 step="1"
                 :complete="compileStep > 1"
@@ -74,18 +74,13 @@
             </v-stepper>
           </v-flex>
         </v-card-text>
-        <v-card-actions>
+        <v-card-actions class="compile-dialog-actions">
           <v-spacer></v-spacer>
-          <v-btn
-            color="blue darken-1"
-            flat
-            @click="run"
+          <v-btn class="compile-dialog-btn compile-dialog-btn--primary" @click="run"
             :disabled="compileStep <= 2 && failed === false"
             >Recompile
           </v-btn>
-          <v-btn
-            color="blue darken-1"
-            flat
+          <v-btn class="compile-dialog-btn compile-dialog-btn--secondary"
             @click="compileDialog = false"
             :disabled="compileStep <= 2 && failed === false"
             >Close
@@ -287,3 +282,97 @@ export default {
   },
 };
 </script>
+
+<style scoped>
+.compile-dialog-card {
+  border: 1px solid rgba(126, 168, 220, 0.34);
+  border-radius: 12px;
+  background: linear-gradient(180deg, #ffffff 0%, #f8fbff 100%);
+  box-shadow: 0 14px 30px rgba(8, 27, 58, 0.22);
+}
+
+.compile-dialog-title {
+  min-height: 58px;
+  padding: 16px 20px 12px 20px;
+  border-bottom: 1px solid rgba(153, 188, 230, 0.28);
+}
+
+.compile-dialog-title .headline {
+  color: #0c2246 !important;
+  font-size: 34px;
+  font-weight: 700;
+  line-height: 1.2;
+  margin: 0;
+}
+
+.compile-dialog-body {
+  color: #223a62;
+  padding: 20px;
+}
+
+
+.compile-dialog-success-icon {
+  color: #16a34a !important;
+  filter: drop-shadow(0 2px 6px rgba(22, 163, 74, 0.35));
+}
+.compile-dialog-actions {
+  padding: 10px 16px 14px;
+  border-top: 1px solid rgba(153, 188, 230, 0.24);
+}
+
+.compile-dialog-btn {
+  min-width: 122px !important;
+  height: 34px !important;
+  border-radius: 8px !important;
+  background: #0c2246 !important;
+  border: 1px solid #234170 !important;
+  box-shadow:
+    0 1px 0 rgba(255, 255, 255, 0.16) inset,
+    0 3px 10px rgba(8, 27, 58, 0.28) !important;
+  color: #ffffff !important;
+  font-weight: 800 !important;
+  letter-spacing: 0.4px !important;
+  text-shadow: 0 1px 1px rgba(0, 0, 0, 0.35) !important;
+  text-transform: uppercase !important;
+  opacity: 1 !important;
+}
+
+.compile-dialog-btn--primary {
+  background: #16a34a !important;
+  border-color: #198f44 !important;
+  color: #ffffff !important;
+}
+
+.compile-dialog-btn--primary:hover {
+  background: #1ab354 !important;
+  border-color: #1b9f4e !important;
+}
+
+.compile-dialog-btn--secondary {
+  background: #0c2246 !important;
+  border-color: #234170 !important;
+  color: #ffffff !important;
+}
+
+.compile-dialog-btn--secondary:hover {
+  background: #15315f !important;
+  border-color: #2e548d !important;
+}
+
+::v-deep .compile-dialog-stepper .v-stepper__step__step {
+  background: #0c2246;
+  border-color: #0c2246;
+}
+
+::v-deep .compile-dialog-stepper .v-stepper__step--active .v-stepper__label,
+::v-deep .compile-dialog-stepper .v-stepper__step--complete .v-stepper__label {
+  color: #0c2246 !important;
+  font-weight: 700;
+}
+
+::v-deep .compile-dialog-stepper .v-stepper__content {
+  color: #3e557a;
+}
+</style>
+
+

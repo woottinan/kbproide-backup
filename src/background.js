@@ -9,13 +9,25 @@ import {
   Menu,
   MenuItem,
   globalShortcut,
+  nativeTheme,
 } from "electron";
 import createProtocol from "vue-cli-plugin-electron-builder/lib/createProtocol";
 const path = require("path");
 const { execFile } = require("child_process");
 const electronApi = require("electron");
+let autoUpdater = null;
+try {
+  autoUpdater = require("electron-updater").autoUpdater;
+} catch (err) {
+  console.warn(
+    "[updater] electron-updater unavailable:",
+    err && err.message ? err.message : String(err)
+  );
+}
 
 const isDevelopment = process.env.NODE_ENV !== "production";
+const ENABLE_CUSTOM_WINDOW_FRAME =
+  process.platform === "win32" && process.env.KBIDE_CUSTOM_FRAME === "1";
 
 // Register custom scheme for modern Electron when available.
 if (
@@ -28,6 +40,133 @@ if (
 }
 
 let win;
+const AUTO_UI_SCALE_BASE_WIDTH = 1600;
+const AUTO_UI_SCALE_MIN = 0.3;
+const AUTO_UI_SCALE_MAX = 0.9;
+
+function computeAutoZoomFactor(targetWindow) {
+  if (!targetWindow || targetWindow.isDestroyed()) return AUTO_UI_SCALE_MAX;
+  const bounds =
+    typeof targetWindow.getContentBounds === "function"
+      ? targetWindow.getContentBounds()
+      : targetWindow.getBounds();
+  const width = Number(bounds && bounds.width ? bounds.width : 0);
+  if (!width || width <= 0) return AUTO_UI_SCALE_MAX;
+  const raw = width / AUTO_UI_SCALE_BASE_WIDTH;
+  return Math.max(AUTO_UI_SCALE_MIN, Math.min(AUTO_UI_SCALE_MAX, raw));
+}
+
+function applyAutoUiScale(targetWindow) {
+  try {
+    if (!targetWindow || targetWindow.isDestroyed()) return;
+    const wc = targetWindow.webContents;
+    if (!wc || wc.isDestroyed()) return;
+    const next = Number(computeAutoZoomFactor(targetWindow).toFixed(3));
+    const current =
+      typeof wc.getZoomFactor === "function" ? Number(wc.getZoomFactor()) : 1;
+    if (!Number.isFinite(next) || Math.abs(current - next) < 0.005) return;
+    wc.setZoomFactor(next);
+  } catch (err) {
+    console.warn("[ui-scale] applyAutoUiScale failed:", err && err.message ? err.message : err);
+  }
+}
+
+function bindAutoUiScale(targetWindow) {
+  if (!targetWindow || targetWindow.isDestroyed()) return;
+  if (targetWindow.__kbAutoUiScaleBound) {
+    applyAutoUiScale(targetWindow);
+    return;
+  }
+  targetWindow.__kbAutoUiScaleBound = true;
+
+  const onResize = () => applyAutoUiScale(targetWindow);
+  targetWindow.__kbAutoUiScaleHandler = onResize;
+
+  targetWindow.on("resize", onResize);
+  targetWindow.on("maximize", onResize);
+  targetWindow.on("unmaximize", onResize);
+  if (targetWindow.webContents && !targetWindow.webContents.isDestroyed()) {
+    targetWindow.webContents.on("did-finish-load", onResize);
+  }
+  targetWindow.once("ready-to-show", onResize);
+  applyAutoUiScale(targetWindow);
+}
+
+function broadcastToRenderers(channel, payload) {
+  const windows = BrowserWindow.getAllWindows();
+  windows.forEach((w) => {
+    if (w && w.webContents && !w.webContents.isDestroyed()) {
+      w.webContents.send(channel, payload);
+    }
+  });
+}
+
+function updaterErrorText(err) {
+  return err && err.message ? err.message : String(err || "updater_error");
+}
+
+if (autoUpdater) {
+  autoUpdater.autoDownload = false;
+  autoUpdater.autoInstallOnAppQuit = false;
+
+  autoUpdater.on("checking-for-update", () => {
+    broadcastToRenderers("update:state", { state: "checking" });
+  });
+  autoUpdater.on("update-available", (info) => {
+    broadcastToRenderers("update:state", { state: "available", info: info || null });
+  });
+  autoUpdater.on("update-not-available", (info) => {
+    broadcastToRenderers("update:state", {
+      state: "not-available",
+      info: info || null,
+    });
+  });
+  autoUpdater.on("download-progress", (progress) => {
+    broadcastToRenderers("update:progress", progress || {});
+  });
+  autoUpdater.on("update-downloaded", (info) => {
+    broadcastToRenderers("update:state", {
+      state: "downloaded",
+      info: info || null,
+    });
+  });
+  autoUpdater.on("error", (err) => {
+    broadcastToRenderers("update:error", {
+      error: updaterErrorText(err),
+    });
+  });
+}
+
+async function checkForUpdatesOnce() {
+  if (!autoUpdater) {
+    return { ok: false, error: "updater_unavailable" };
+  }
+  if (!app.isPackaged) {
+    return { ok: false, error: "not_packaged" };
+  }
+
+  return new Promise((resolve) => {
+    let done = false;
+    const finish = (result) => {
+      if (done) return;
+      done = true;
+      autoUpdater.removeListener("update-available", onAvailable);
+      autoUpdater.removeListener("update-not-available", onNotAvailable);
+      autoUpdater.removeListener("error", onError);
+      resolve(result);
+    };
+    const onAvailable = (info) => finish({ ok: true, available: true, info: info || null });
+    const onNotAvailable = (info) =>
+      finish({ ok: true, available: false, info: info || null });
+    const onError = (err) => finish({ ok: false, error: updaterErrorText(err) });
+
+    autoUpdater.once("update-available", onAvailable);
+    autoUpdater.once("update-not-available", onNotAvailable);
+    autoUpdater.once("error", onError);
+
+    Promise.resolve(autoUpdater.checkForUpdates()).catch(onError);
+  });
+}
 
 function getTargetWindow(senderWebContents) {
   return (
@@ -133,10 +272,25 @@ function syncPackageMenu(senderWebContents, packages) {
 
 function createWindow() {
   console.log("๐ช createWindow เน€เธฃเธตเธขเธเนเธฅเนเธง");
+  const mainTitle = `KBIDE v${app.getVersion()} By Maker Asia | PRINCEBOT CO., LTD.`;
 
-  win = new BrowserWindow({
+  const isWindows = process.platform === "win32";
+  const useCustomWindowControls = ENABLE_CUSTOM_WINDOW_FRAME;
+
+  if (isWindows && !useCustomWindowControls) {
+    try {
+      nativeTheme.themeSource = "dark";
+    } catch (err) {
+      console.warn("[window] set nativeTheme dark failed:", err && err.message ? err.message : err);
+    }
+  }
+
+  const mainWin = new BrowserWindow({
     show: false, // เธเนเธญเธเธ•เธญเธเนเธฃเธ เน€เธเธทเนเธญเนเธกเนเนเธซเนเนเธชเธ”เธเธเนเธญเธ maximize
     icon: path.join(__static, "icon.png"),
+    title: mainTitle,
+    backgroundColor: "#0c2246",
+    frame: !useCustomWindowControls,
     webPreferences: {
       webSecurity: false,
       allowRunningInsecureContent: true,
@@ -144,31 +298,72 @@ function createWindow() {
       contextIsolation: false,
     },
   });
+  win = mainWin;
+  bindAutoUiScale(mainWin);
 
-  win.once("ready-to-show", () => {
-    win.maximize(); // โ… เธเธขเธฒเธขเธซเธเนเธฒเธ•เนเธฒเธเนเธซเนเน€เธ•เนเธกเธเธทเนเธเธ—เธตเนเธเธญ (เธกเธต title bar, taskbar)
-    win.show();
+  mainWin.once("ready-to-show", () => {
+    if (!mainWin || mainWin.isDestroyed()) return;
+    mainWin.setTitle(mainTitle);
+    mainWin.maximize(); // โ… เธเธขเธฒเธขเธซเธเนเธฒเธ•เนเธฒเธเนเธซเนเน€เธ•เนเธกเธเธทเนเธเธ—เธตเนเธเธญ (เธกเธต title bar, taskbar)
+    if (!mainWin.isVisible()) {
+      mainWin.show();
+    }
   });
 
-  win.once("ready-to-show", () => {
+  mainWin.once("ready-to-show", () => {
     console.log("โ… ready-to-show โ’ เนเธชเธ”เธเธซเธเนเธฒเธ•เนเธฒเธ");
-    win.show();
+    if (!mainWin || mainWin.isDestroyed()) return;
+    if (!mainWin.isVisible()) {
+      mainWin.show();
+    }
   });
 
-  //win.webContents.openDevTools(); // ๐‘ เธเธฃเธฃเธ—เธฑเธ”เธเธตเนเธเธทเธญเน€เธเธดเธ” DevTools
+  //mainWin.webContents.openDevTools(); // ๐‘ เธเธฃเธฃเธ—เธฑเธ”เธเธตเนเธเธทเธญเน€เธเธดเธ” DevTools
 
   if (process.env.WEBPACK_DEV_SERVER_URL) {
     console.log("๐ Loading Dev URL:", process.env.WEBPACK_DEV_SERVER_URL);
-    win.loadURL(process.env.WEBPACK_DEV_SERVER_URL);
+    if (!mainWin.isDestroyed()) {
+      mainWin.loadURL(process.env.WEBPACK_DEV_SERVER_URL);
+    }
   } else {
     createProtocol("app");
-    win.loadURL("app://./index.html");
+    if (!mainWin.isDestroyed()) {
+      mainWin.loadURL("app://./index.html");
+    }
   }
 
   // โ… เธ•เนเธญเธเธญเธขเธนเนเนเธเธเธตเน
-  win.on("closed", () => {
-    win = null;
+  mainWin.on("closed", () => {
+    if (mainWin && mainWin.__kbAutoUiScaleHandler) {
+      mainWin.removeListener("resize", mainWin.__kbAutoUiScaleHandler);
+      mainWin.removeListener("maximize", mainWin.__kbAutoUiScaleHandler);
+      mainWin.removeListener("unmaximize", mainWin.__kbAutoUiScaleHandler);
+      if (mainWin.webContents && !mainWin.webContents.isDestroyed()) {
+        mainWin.webContents.removeListener(
+          "did-finish-load",
+          mainWin.__kbAutoUiScaleHandler
+        );
+      }
+    }
+    if (win === mainWin) {
+      win = null;
+    }
   });
+
+  if (useCustomWindowControls && mainWin && mainWin.webContents) {
+    const emitMaximizedState = () => {
+      if (!mainWin || mainWin.isDestroyed()) return;
+      if (!mainWin.webContents || mainWin.webContents.isDestroyed()) return;
+      mainWin.webContents.send("window-maximize-state", {
+        isMaximized: mainWin.isMaximized(),
+      });
+    };
+    mainWin.on("maximize", emitMaximizedState);
+    mainWin.on("unmaximize", emitMaximizedState);
+    mainWin.on("enter-full-screen", emitMaximizedState);
+    mainWin.on("leave-full-screen", emitMaximizedState);
+    mainWin.webContents.on("did-finish-load", emitMaximizedState);
+  }
 }
 
 // โ… IPC เธชเธณเธซเธฃเธฑเธเน€เธเธดเธ” Dialog เน€เธฅเธทเธญเธเนเธเธฅเน .zip (เธฃเธญเธเธฃเธฑเธ Electron v4)
@@ -227,6 +422,7 @@ ipcMain.on("open-example-window", (event, payload = {}) => {
       },
       parent: targetWindow || undefined,
     });
+    bindAutoUiScale(childWin);
     if (payload.url) {
       childWin.loadURL(String(payload.url));
     }
@@ -268,6 +464,46 @@ ipcMain.on("package-menu-sync", (event, packages) => {
   }
 });
 
+ipcMain.on("window-control", (event, payload = {}) => {
+  const action = String((payload && payload.action) || "").trim();
+  const targetWindow = getTargetWindow(event.sender);
+  if (!targetWindow || targetWindow.isDestroyed()) return;
+
+  try {
+    if (action === "minimize") {
+      targetWindow.minimize();
+    } else if (action === "maximize") {
+      targetWindow.maximize();
+    } else if (action === "unmaximize" || action === "restore") {
+      if (targetWindow.isMaximized()) targetWindow.unmaximize();
+    } else if (action === "toggle-maximize") {
+      if (targetWindow.isMaximized()) targetWindow.unmaximize();
+      else targetWindow.maximize();
+    } else if (action === "close") {
+      targetWindow.close();
+    }
+  } catch (err) {
+    console.warn("[window] window-control failed:", action, err && err.message ? err.message : err);
+  }
+});
+
+ipcMain.on("window-control-state", (event) => {
+  const targetWindow = getTargetWindow(event.sender);
+  if (!targetWindow || targetWindow.isDestroyed()) {
+    event.returnValue = { isMaximized: false };
+    return;
+  }
+  event.returnValue = {
+    isMaximized: targetWindow.isMaximized(),
+  };
+});
+
+ipcMain.on("window-frame-mode", (event) => {
+  event.returnValue = {
+    custom: Boolean(ENABLE_CUSTOM_WINDOW_FRAME),
+  };
+});
+
 ipcMain.on("app-get-version", (event) => {
   try {
     event.returnValue = app.getVersion();
@@ -292,6 +528,48 @@ ipcMain.on("app-get-app-path", (event) => {
   } catch (err) {
     console.error("[app] get app path failed:", err);
     event.returnValue = "";
+  }
+});
+
+ipcMain.handle("update:check", async () => {
+  try {
+    return await checkForUpdatesOnce();
+  } catch (err) {
+    return { ok: false, error: updaterErrorText(err) };
+  }
+});
+
+ipcMain.handle("update:download", async () => {
+  if (!autoUpdater) {
+    return { ok: false, error: "updater_unavailable" };
+  }
+  if (!app.isPackaged) {
+    return { ok: false, error: "not_packaged" };
+  }
+
+  try {
+    await autoUpdater.downloadUpdate();
+    return { ok: true };
+  } catch (err) {
+    return { ok: false, error: updaterErrorText(err) };
+  }
+});
+
+ipcMain.handle("update:install", async () => {
+  if (!autoUpdater) {
+    return { ok: false, error: "updater_unavailable" };
+  }
+  if (!app.isPackaged) {
+    return { ok: false, error: "not_packaged" };
+  }
+
+  try {
+    setImmediate(() => {
+      autoUpdater.quitAndInstall(false, true);
+    });
+    return { ok: true };
+  } catch (err) {
+    return { ok: false, error: updaterErrorText(err) };
   }
 });
 

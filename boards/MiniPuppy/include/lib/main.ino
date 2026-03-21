@@ -1,18 +1,47 @@
 #include <Arduino.h>
-#include "LineSonic.h"
+// #include <KB_music.h>
+#include <puppybot.h>
 
-typedef int Number;
+#ifndef I2C_ADDR
+#define I2C_ADDR 0x69
+#endif
+
+#include "PuppyBotIMU.h"
+#include "PuppyBotTurnPID.h"
+
+typedef float Number;
 typedef int Boolean;
-asdasd
+
 void setup() {
+  delay(1000);
+  puppybot_setup();
   Serial.begin(115200);
-  pinMode(12, INPUT_PULLUP);
-  pinMode(13, OUTPUT);
-  for (uint8_t i = 0; i < _NumofSensor; i++) {
-    _max_sensor_values[i] = 1023;
-    _min_sensor_values[i] = 0;
-  }
-  digitalWrite(13, 1);
 }
+
 void loop() {
+}
+void setup1() {
+  delay(1000);
+  initIMU();
+  set_TCS_back();
+  updateIMU_fine_offset_Yaw(300);
+  offset_yaw_loop1 = getOffsetYaw();
+}
+void loop1() {
+  yaw_loop1 = getYaw();
+  Con_yaw_loop1 = getContinuousYaw();
+  if (status_resetYaw == 1) {
+    status_resetYaw = 0;
+    resetContinuousYaw();
+  }
+  if (status_resetYaw180 == 1) {
+    resetGyro();
+    status_resetYaw180 = 0;
+  }
+  TCS_R = Read_Color_TCS_B_Raw(0);
+  TCS_G = Read_Color_TCS_B_Raw(1);
+  TCS_B = Read_Color_TCS_B_Raw(2);
+  TCS_T = Read_Color_TCS_B_Raw(3);
+  TCS_L = Read_Color_TCS_B_Raw(4);
+  delay(1);
 }

@@ -1,5 +1,15 @@
 module.exports = {
   runtimeCompiler: true,
+  lintOnSave: false,
+  productionSourceMap: false,
+  chainWebpack: (config) => {
+    // Electron app does not need browser prefetch/preload hints.
+    ["prefetch", "preload", "prefetch-index", "preload-index"].forEach(
+      (name) => {
+        if (config.plugins.has(name)) config.plugins.delete(name);
+      }
+    );
+  },
   configureWebpack: {
     optimization: {
 

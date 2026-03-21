@@ -49,7 +49,10 @@ export default {
   mounted() {
     // คำนวณ targetOrigin สำหรับ postMessage (same-origin)
     try {
-      this._iframeOrigin = new URL(this.iframeSrc, window.location.origin).origin;
+      this._iframeOrigin = new URL(
+        this.iframeSrc,
+        window.location.origin
+      ).origin;
     } catch (e) {
       this._iframeOrigin = "*";
     }
@@ -72,7 +75,10 @@ export default {
       try {
         const f = this.$refs.frame;
         if (f && f.contentWindow) {
-          f.contentWindow.postMessage({ type: "kbide-resize" }, this._iframeOrigin);
+          f.contentWindow.postMessage(
+            { type: "kbide-resize" },
+            this._iframeOrigin
+          );
         }
       } catch (_) {}
     };
@@ -130,26 +136,17 @@ export default {
 
     popout() {
       // ใช้ URL ที่แนบ cacheKey ปัจจุบัน จะได้เวอร์ชันล่าสุด
-      window.open(this.iframeSrcWithKey, "kbide-simulator", "noopener,noreferrer");
+      window.open(
+        this.iframeSrcWithKey,
+        "kbide-simulator",
+        "noopener,noreferrer"
+      );
     },
   },
 };
 </script>
 
 <style>
-/* ปิด padding/margin ของ Vuetify ให้กินเต็มจริง */
-html,
-body,
-#app,
-.application,
-.application--wrap {
-  height: 100%;
-}
-.v-content,
-.v-main {
-  padding: 0 !important;
-}
-
 /* หน้า simulator แบบ overlay เต็มจอ */
 .sim-page {
   --header-h: 44px;

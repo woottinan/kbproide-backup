@@ -266,3 +266,79 @@ h5
       height: calc(100vh - 64px - 64px)
       @media $display-breakpoints.sm-and-down
         height : calc(100vh - 56px - 56px)      
+
+/*------------------------------------------------------------------
+[Components / Vuetify Dialog (confirm, warning, prompt)]
+*/
+.v-dialog__content .vuedl-layout
+  border-radius: 12px
+  overflow: hidden
+  box-shadow: 0 14px 30px rgba(8, 27, 58, 0.28) !important
+
+.v-dialog__content .vuedl-layout > .v-card
+  border: 1px solid rgba(126, 168, 220, 0.34)
+  background: linear-gradient(180deg, #ffffff 0%, #f8fbff 100%)
+
+.v-dialog__content .vuedl-layout > .v-card > .v-card__title
+  min-height: 58px
+  padding: 16px 20px 12px 20px
+  border-bottom: 1px solid rgba(153, 188, 230, 0.28)
+
+.v-dialog__content .vuedl-layout > .v-card > .v-card__title .headline,
+.v-dialog__content .vuedl-layout > .v-card > .v-card__title h3
+  color: #0c2246 !important
+  font-size: 34px
+  font-weight: 700
+  line-height: 1.2
+  margin: 0
+
+.v-dialog__content .vuedl-layout > .v-card > .v-card__text
+  color: #223a62
+  padding: 20px
+  font-size: 16px
+  line-height: 1.55
+
+.v-dialog__content .vuedl-layout > .v-card > .v-card__actions
+  padding: 10px 16px 14px
+  border-top: 1px solid rgba(153, 188, 230, 0.24)
+
+.v-dialog__content .vuedl-layout > .v-card > .v-card__actions .v-btn
+  min-width: 108px
+  height: 36px
+  border-radius: 10px
+  border: 1px solid rgba(167, 196, 236, 0.7)
+  background: #f2f6fc !important
+  color: #234170 !important
+  font-weight: 700
+  letter-spacing: 0.2px
+  text-transform: uppercase
+  box-shadow: none !important
+
+.v-dialog__content .vuedl-layout > .v-card > .v-card__actions .v-btn:first-of-type
+  background: #0c2246 !important
+  border-color: #234170
+  color: #ffffff !important
+
+.v-dialog__content .vuedl-layout > .v-card > .v-card__actions .v-btn:first-of-type:hover
+  background: #15315f !important
+
+.v-dialog__content .vuedl-layout > .v-card > .v-card__actions .v-btn:hover
+  background: #f7faff !important
+
+.v-dialog__content .vuedl-layout__closeBtn
+  top: 10px
+  right: 12px
+  width: 28px
+  height: 28px
+  line-height: 28px
+  text-align: center
+  font-size: 24px
+  font-family: sans-serif
+  color: #5f7394
+  opacity: 0.9
+  border-radius: 8px
+  transition: background-color 0.2s ease, color 0.2s ease
+
+.v-dialog__content .vuedl-layout__closeBtn:hover
+  background: rgba(167, 196, 236, 0.25)
+  color: #0c2246

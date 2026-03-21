@@ -1,5 +1,8 @@
 <template>
-  <div id="appRoot">
+  <div
+    id="appRoot"
+    :style="{ '--kb-toolbar-height': `${toolbarHeight}px` }"
+  >
     <template v-if="!$route.meta.public">
       <v-app class="app" id="inspire">
         <app-toolbar
@@ -384,6 +387,7 @@ export default {
   data() {
     return {
       expanded: true,
+      toolbarHeight: 64,
 
       // เปิดครั้งแรกตามค่าที่บันทึก; ถ้ายังไม่เคยตั้ง ให้ถือว่า true = ให้โชว์
       firstUseDialog: this.$global.setting.firstUse !== false,
@@ -410,7 +414,9 @@ export default {
       updateError: "",
     };
   },
-  mounted() {},
+  mounted() {
+    this.toolbarHeight = this.detectToolbarHeight();
+  },
   async created() {
     AppEvents.forEach((item) => {
       this.$on(item.name, item.callback);
@@ -418,7 +424,15 @@ export default {
     window.getApp = this;
 
     // theme
-    this.$vuetify.theme.primary = this.$global.setting.color;
+    const DEFAULT_THEME_COLOR = "#041634";
+    const currentThemeColor = String(this.$global.setting.color || "")
+      .trim()
+      .toLowerCase();
+    if (!currentThemeColor || currentThemeColor === "#009688") {
+      this.$global.setting.color = DEFAULT_THEME_COLOR;
+    }
+    this.$vuetify.theme.primary = this.$global.setting.color || DEFAULT_THEME_COLOR;
+    this.$global.$emit("theme-change", this.$vuetify.theme.primary);
 
     // subscribe events (ห้าม await ที่นี่)
     this.$global.$on("board-change", this.renderComponents);
@@ -463,6 +477,24 @@ export default {
   },
 
   methods: {
+    detectToolbarHeight() {
+      try {
+        if (
+          electron &&
+          electron.ipcRenderer &&
+          typeof electron.ipcRenderer.sendSync === "function"
+        ) {
+          const mode = electron.ipcRenderer.sendSync("window-frame-mode");
+          if (mode && typeof mode.custom === "boolean") {
+            return mode.custom ? 92 : 64;
+          }
+        }
+      } catch (e) {
+        //
+      }
+      return 64;
+    },
+
     /* ---------- Toolbar helpers (safe) ---------- */
     async getToolbarRef(maxTry = 120) {
       // รอจนกว่าจะมี $refs.toolbar (สูงสุด ~2 วินาทีที่ 60fps)
@@ -876,7 +908,7 @@ export default {
   border-radius: 0
 
 .page-wrapper
-  height: calc(100vh - 64px - 23px)
+  height: calc(100vh - var(--kb-toolbar-height, 64px) - 23px)
 
 .v-footer
   min-height: 10px !important
@@ -888,7 +920,7 @@ export default {
   background-color: #999
 
 .multiplate-warper
-  height: calc(100vh - 64px - 23px)
+  height: calc(100vh - var(--kb-toolbar-height, 64px) - 23px)
 
 .multiplate-warper > .vertical-panes > .multipane-resizer
   height: 100%
@@ -941,6 +973,9 @@ export default {
 }
 .bottom-tab .v-tabs__container {
   height: 26px !important;
+}
+#appRoot #inspire > .application--wrap > main.v-content {
+  padding-top: var(--kb-toolbar-height, 64px) !important;
 }
 /* อย่าใส่ .v-tour-highlight { pointer-events: none } เพราะจะกันคลิก */
 </style>

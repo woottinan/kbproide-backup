@@ -1,8 +1,8 @@
-import Vue from 'vue';
-import Router from 'vue-router';
-import paths from './paths';
-import NProgress from 'nprogress';
-import 'nprogress/nprogress.css';
+import Vue from "vue";
+import Router from "vue-router";
+import paths from "./paths";
+import NProgress from "nprogress";
+import "nprogress/nprogress.css";
 
 Vue.use(Router);
 
@@ -10,9 +10,9 @@ Vue.use(Router);
 NProgress.configure({ showSpinner: false, trickleSpeed: 120 });
 
 const router = new Router({
-  mode: 'hash',       // ใช้ hash mode ให้ตรงกับโค้ดคุณ
-  base: '/',          // พื้นฐานเป็น root
-  linkActiveClass: 'active',
+  mode: "hash", // ใช้ hash mode ให้ตรงกับโค้ดคุณ
+  base: "/", // พื้นฐานเป็น root
+  linkActiveClass: "active",
   scrollBehavior(to, from, savedPosition) {
     // กลับไปตำแหน่งเดิมเวลา back/forward
     if (savedPosition) return savedPosition;

@@ -535,35 +535,52 @@ const toggleFullScreen = () => {
 };
 
 var loadCofigComponents = function (obj, compName) {
+  if (!obj || typeof obj !== "object") {
+    return {
+      data: {},
+      persistence: [],
+      method: {},
+    };
+  }
+
   var componentData = {};
   var persistenceData = [];
   var methods = {};
+  var persistenceObj =
+    obj.persistence && typeof obj.persistence === "object" ? obj.persistence : {};
+  var dataObj = obj.data && typeof obj.data === "object" ? obj.data : {};
+  var methodObj = obj.method && typeof obj.method === "object" ? obj.method : {};
 
-  if ("persistence" in obj) {
+  if (Object.keys(persistenceObj).length > 0) {
     //load persistence
-    Object.keys(obj.persistence).forEach(function (pkey) {
+    Object.keys(persistenceObj).forEach(function (pkey) {
       if (!persistenceData.includes(pkey)) {
         persistenceData.push(pkey);
       }
       // load data from localStorage if exist
       if (localStorage[compName + "." + pkey]) {
         let lcData = localStorage[compName + "." + pkey];
-        componentData[pkey] = lcData == "undefined" ? null : JSON.parse(lcData);
+        try {
+          componentData[pkey] =
+            lcData == "undefined" ? null : JSON.parse(lcData);
+        } catch (_) {
+          componentData[pkey] = persistenceObj[pkey];
+        }
       } else {
-        componentData[pkey] = obj.persistence[pkey];
+        componentData[pkey] = persistenceObj[pkey];
       }
     });
   }
-  if ("data" in obj) {
+  if (Object.keys(dataObj).length > 0) {
     //load reactive data
-    Object.keys(obj.data).forEach(function (dkey) {
-      componentData[dkey] = obj.data[dkey];
+    Object.keys(dataObj).forEach(function (dkey) {
+      componentData[dkey] = dataObj[dkey];
     });
   }
-  if ("method" in obj) {
+  if (Object.keys(methodObj).length > 0) {
     //load method
-    Object.keys(obj.method).forEach(function (mkey) {
-      methods[mkey] = obj.method[mkey];
+    Object.keys(methodObj).forEach(function (mkey) {
+      methods[mkey] = methodObj[mkey];
     });
   }
   return {

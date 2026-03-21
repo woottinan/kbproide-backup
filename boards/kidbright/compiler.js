@@ -2,12 +2,11 @@ const codegen = require("./codegen");
 const path = require("path");
 const fs = require("fs");
 const log = require("./log");
+const { ipcRenderer } = require("electron");
 
 var engine = Vue.prototype.$engine;
 var G = Vue.prototype.$global;
 const mkdirp = engine.util.requireFunc("mkdirp");
-
-const SerialPort = engine.util.requireFunc("serialport");
 const moment = engine.util.requireFunc("moment");
 
 //---- setup dir and config ----//
@@ -31,36 +30,104 @@ function is_not_null(val) {
   return (!((val == null) || (typeof (val) == "undefined")));
 }
 
+function requestMainSerialPorts() {
+  return new Promise((resolve, reject) => {
+    if (!ipcRenderer) {
+      reject("ipc_renderer_unavailable");
+      return;
+    }
+
+    const requestId = `${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
+    const responseChannel = `serialport-list-response:${requestId}`;
+    const timeout = setTimeout(() => {
+      ipcRenderer.removeAllListeners(responseChannel);
+      reject("serialport_list_timeout");
+    }, 10000);
+
+    ipcRenderer.once(responseChannel, (_event, payload = {}) => {
+      clearTimeout(timeout);
+      if (payload && payload.ok) {
+        resolve(Array.isArray(payload.ports) ? payload.ports : []);
+      } else {
+        reject((payload && payload.error) || "serialport_list_failed");
+      }
+    });
+
+    ipcRenderer.send("serialport-list", { requestId });
+  });
+}
+
+function requestMainSetClock(portname, tx_str) {
+  return new Promise((resolve, reject) => {
+    if (!ipcRenderer) {
+      reject("ipc_renderer_unavailable");
+      return;
+    }
+
+    const requestId = `${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
+    const responseChannel = `serialport-set-clock-response:${requestId}`;
+    const timeout = setTimeout(() => {
+      ipcRenderer.removeAllListeners(responseChannel);
+      reject("serialport_set_clock_timeout");
+    }, 15000);
+
+    ipcRenderer.once(responseChannel, (_event, payload = {}) => {
+      clearTimeout(timeout);
+      if (payload && payload.ok) {
+        resolve(true);
+      } else {
+        reject((payload && payload.error) || "serialport_set_clock_failed");
+      }
+    });
+
+    ipcRenderer.send("serialport-set-clock", {
+      requestId,
+      portname,
+      tx_str,
+    });
+  });
+}
+
 function listPort() {
   return new Promise(function(resolve, reject) {
     try {
-      engine.util.requireFunc("serialport").list(function(err, ports) {
-        if (err) reject(err);
-        if (ports.length == 0) reject("No COM PORT found");
+      requestMainSerialPorts().then((ports) => {
+        if (!Array.isArray(ports) || ports.length === 0) {
+          reject("No COM PORT found");
+          return;
+        }
 
         var port_list_str = "none";
         var port_list = [];
         for (var i in ports) {
-          if (is_not_null(ports[i].comName) &&
-              is_not_null(ports[i].productId) &&
-              is_not_null(ports[i].vendorId)) {
-            var uid = ports[i].vendorId + ":" + ports[i].productId;
-            if (context.port_vid_pid.indexOf(uid.toLowerCase()) >= 0) {
-              port_list.push(ports[i].comName);
-              if (i == 0) {
-                port_list_str = ports[i].comName;
+          const port = ports[i] || {};
+          const comName = port.comName || port.path;
+          const productId = String(port.productId || "").replace(/^0x/i, "");
+          const vendorId = String(port.vendorId || "").replace(/^0x/i, "");
+          if (is_not_null(comName) &&
+              is_not_null(productId) &&
+              is_not_null(vendorId)) {
+            var uid = (vendorId + ":" + productId).toLowerCase();
+            if (context.port_vid_pid.indexOf(uid) >= 0) {
+              port_list.push(comName);
+              if (port_list.length === 1) {
+                port_list_str = comName;
               } else {
-                port_list_str += ", " + ports[i].comName;
+                port_list_str += ", " + comName;
               }
             }
           }
         }
+
         log.i("serial port enumerated (" + port_list_str + ")");
-        if (port_list.length == 0) {
+        if (port_list.length === 0) {
           reject("no COM port found");
         } else {
           resolve(port_list);
         }
+      }).catch((err) => {
+        log.e("port read error : " + err);
+        reject(err);
       });
     } catch (err) {
       log.e("port read error : " + err);
@@ -127,37 +194,9 @@ function setClock(portname) {
   return new Promise((resolve, reject) => {
     var tx_str = moment().format("YYMMDD0eHHmmss");
     console.log("setting board real time clock... : " + tx_str);
-    try {
-      var port_name = portname;
-      var serialport = new SerialPort(port_name, {
-        baudRate: 115200,
-        dataBits: 8,
-        stopBits: 1,
-        parity: "none",
-        rtscts: false,
-        xon: false,
-        xoff: false,
-        xany: false,
-        autoOpen: false,
-      });
-      serialport.open(function(err) {
-        if (err) reject(err);
-        serialport.write("rtc set " + tx_str + "\n", function(err) {
-          if (err) {
-            console.log("Error on write: ", err.message);
-            reject(err);
-          }
-          // delay close port
-          setTimeout(function() {
-            serialport.close();
-            resolve();
-          }, 500);
-        });
-      });
-    } catch (err) {
-      console.log(err);
-      reject(err);
-    }
+    requestMainSetClock(portname, tx_str)
+      .then(() => resolve())
+      .catch((err) => reject(err));
   });
 }
 

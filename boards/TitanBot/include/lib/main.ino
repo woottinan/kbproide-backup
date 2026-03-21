@@ -1,29 +1,29 @@
 #include <Arduino.h>
+#include <TitanBot.h>
 #include <KB_music.h>
-#include <puppybot.h>
 
-#ifndef I2C_ADDR
-#define I2C_ADDR 0x69
-#endif
+KB_music music;
 
-#include "PuppyBotIMU.h"
-#include "PuppyBotTurnPID.h"
-#include "KB_PIDFollowHelpers.h"
-
-typedef float Number;
+typedef int Number;
 typedef int Boolean;
 
 void setup() {
-  puppybot_setup();
-  Serial.begin(115200);
-  Serial.print("Runing.....");
-
-  // encoder.begin();
+  TitanBot_setup();
+  buzzer(1000, 100);
+  setSensorPins((const int[]){0, 1, 2, 3, 4, 5, 6, 7}, 8);
+  setSensorPins_B((const int[]){0, 1, 2, 3, 4, 5, 6, 7}, 8);
+  music.begin();
 }
+// void setup1()
+// {
+//   // TitanBot_setup();
+//   // setSensorPins((const int[]) {0, 1, 2 , 3,4,5,6,7}, 8);
+//   // setSensorPins_B((const int[]) {0, 1, 2 , 3,4,5,6,7}, 8);
+//   // music.begin();
 
+// }
 void loop() {
-  if (status_resetYaw180 == 1) {
-    resetGyro();
-    status_resetYaw180 = 0;
-  }
 }
+// void loop1(){
+
+// }

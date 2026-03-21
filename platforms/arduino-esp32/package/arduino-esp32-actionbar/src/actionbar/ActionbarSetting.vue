@@ -59,6 +59,7 @@
 const engine = Vue.prototype.$engine;
 const G = Vue.prototype.$global;
 const SerialPort = engine.util.requireFunc("serialport");
+const PACKAGE_KEY = "arduino-esp32-actionbar";
 
 export default {
   data() {
@@ -70,6 +71,7 @@ export default {
       baudrate: 921600,
       showPassword: false,
       settingDialog: false,
+      listPortRequestId: 0,
     };
   },
   mounted() {
@@ -77,48 +79,137 @@ export default {
     this.$global.$on("board-change", this.listPort);
   },
   methods: {
+    ensurePackageState() {
+      const board = this.$global && this.$global.board;
+      if (!board) return null;
+      if (!board.package || typeof board.package !== "object") {
+        board.package = {};
+      }
+      if (
+        !board.package[PACKAGE_KEY] ||
+        typeof board.package[PACKAGE_KEY] !== "object"
+      ) {
+        board.package[PACKAGE_KEY] = {};
+      }
+      return board.package[PACKAGE_KEY];
+    },
+    getPortName(port) {
+      const normalizeRaw = (raw) => {
+        if (raw == null) return "";
+        if (typeof raw === "object") return this.getPortName(raw);
+        let name = String(raw || "").trim();
+        if (
+          !name ||
+          name === "undefined" ||
+          name === "null" ||
+          name === "[object Object]"
+        ) {
+          return "";
+        }
+        name = name.replace(/\s+\(.*\)\s*$/, "");
+        return name;
+      };
+
+      if (!port) return "";
+      if (typeof port === "string") return normalizeRaw(port);
+      if (typeof port !== "object") return normalizeRaw(port);
+
+      const candidates = [
+        port.comName,
+        port.path,
+        port.name,
+        port.port,
+        port.value,
+        port.text,
+        port.friendlyName,
+      ];
+      for (let i = 0; i < candidates.length; i++) {
+        const name = normalizeRaw(candidates[i]);
+        if (name) return name;
+      }
+      return "";
+    },
     listPort() {
+      const requestId = ++this.listPortRequestId;
       SerialPort.list()
         .then((ports) => {
-          if (ports.length > 0) {
-            const excludePorts = ["/dev/tty.Bluetooth-Incoming-Port"];
+          if (requestId !== this.listPortRequestId) return;
+          const pkg = this.ensurePackageState();
+          if (!pkg) return;
 
-            this.comports = ports
-              .filter((p) => !excludePorts.includes(p.comName))
-              .map((port) => {
-                let label = port.comName;
-                const description = `${port.pnpId || ""} ${port.manufacturer || ""} ${port.friendlyName || ""}`.toUpperCase();
-                const isCH340 =
-                  description.includes("CH340") ||
-                  description.includes("USB-SERIAL") ||
-                  description.includes("WCH") ||
-                  description.includes("VID_1A86") ||
-                  description.includes("CH9102") ||
-                  description.includes("USB SERIAL") ||
-                  description.includes("USB SERIAL DEVICE") ||
-                  description.includes("VID_2E8A");
+          const excludePorts = ["/dev/tty.Bluetooth-Incoming-Port"];
+          const seen = new Set();
 
-                if (isCH340) label += " (ROBOT)";
+          this.comports = (Array.isArray(ports) ? ports : [])
+            .map((port) => ({ raw: port, name: this.getPortName(port) }))
+            .filter((entry) => entry.name && !excludePorts.includes(entry.name))
+            .filter((entry) => {
+              if (seen.has(entry.name)) return false;
+              seen.add(entry.name);
+              return true;
+            })
+            .map((entry) => {
+              const port = entry.raw || {};
+              let label = entry.name;
+              const description = `${port.pnpId || ""} ${port.manufacturer || ""} ${port.friendlyName || ""}`.toUpperCase();
+              const isCH340 =
+                description.includes("CH340") ||
+                description.includes("USB-SERIAL") ||
+                description.includes("WCH") ||
+                description.includes("VID_1A86") ||
+                description.includes("CH9102") ||
+                description.includes("USB SERIAL") ||
+                description.includes("USB SERIAL DEVICE") ||
+                description.includes("VID_303A") ||
+                description.includes("VID_2E8A");
 
-                return {
-                  value: port.comName,
-                  text: label,
-                };
-              });
-            const preferredPortObj = this.comports.find((p) => p.text.includes("ROBOT")) || this.comports[0];
-            this.currentPort = preferredPortObj;
-            this.baudrate = 921600;
+              if (isCH340) label += " (ROBOT)";
 
-            const realPort = (preferredPortObj && preferredPortObj.value) || preferredPortObj;
-            this.$global.board.package["arduino-esp32-actionbar"].comport = realPort;
-            this.$global.board.package["arduino-esp32-actionbar"].baudrate = 921600;
-          } else {
-            this.comports = [];
-            this.currentPort = null;
+              return {
+                value: label,
+                text: label,
+                realPort: entry.name,
+                isRobot: isCH340,
+              };
+            });
+
+          if (
+            !this.comports.some(
+              (p) => this.getPortName(p && p.realPort ? p.realPort : p.value).toUpperCase() === "COM1"
+            )
+          ) {
+            this.comports.unshift({
+              value: "COM1",
+              text: "COM1",
+              realPort: "COM1",
+              isRobot: false,
+            });
           }
+
+          const preferredPortObj =
+            this.comports.find((p) => p.isRobot || p.text.includes("ROBOT")) ||
+            this.comports[0] ||
+            null;
+          const preferredDisplay = preferredPortObj ? preferredPortObj.value : "";
+          const preferredPort =
+            this.getPortName(
+              preferredPortObj && preferredPortObj.realPort
+                ? preferredPortObj.realPort
+                : preferredDisplay
+            ) || preferredDisplay;
+
+          this.currentPort = preferredDisplay || null;
+          this.baudrate = 921600;
+          pkg.comport = preferredPort;
+          pkg.baudrate = 921600;
         })
         .catch((err) => {
+          if (requestId !== this.listPortRequestId) return;
           console.log("Error on list port:", err);
+          this.comports = [{ value: "COM1", text: "COM1", realPort: "COM1" }];
+          this.currentPort = "COM1";
+          const pkg = this.ensurePackageState();
+          if (pkg) pkg.comport = "COM1";
         });
     },
   },
@@ -131,15 +222,23 @@ export default {
     },
     currentPort(val) {
       console.log("currentPort changed:", val);
-      const realPort = val && typeof val === "object" ? val.value : typeof val === "string" ? val.split(" ")[0] : null;
-      this.$global.board.package["arduino-esp32-actionbar"].comport = realPort;
+      const realPort =
+        this.getPortName(
+          val && typeof val === "object" && val.realPort
+            ? val.realPort
+            : val
+        ) || null;
+      const pkg = this.ensurePackageState();
+      if (pkg) pkg.comport = realPort;
     },
     baudrate(val) {
       console.log(`Baudrate changed to: ${val}`);
-      this.$global.board.package["arduino-esp32-actionbar"].baudrate = val;
+      const pkg = this.ensurePackageState();
+      if (pkg) pkg.baudrate = val;
     },
   },
 };
 </script>
 
 <style></style>
+

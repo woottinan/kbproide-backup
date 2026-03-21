@@ -804,13 +804,13 @@ export default {
 
     // ===== เพิ่มโมเดลความสมจริงของระบบ =====
     const model = {
-      realism: true,        // ปิด/เปิดความสมจริงอย่างไว
-      motorTau: 0.12,       // s  หน่วงของมอเตอร์ (PWM -> ความเร็วจริง)
-      maxAccel: 450,        // px/s^2 จำกัดความเร่ง
-      staticFricPWM: 6,     // %  เดดโซน (เสียดทานนิ่ง)
-      slipJitter: 0.015,    // สุ่มลื่นไถลเล็กน้อย (0..0.03)
-      sensorTau: 0.020,     // s  low-pass filter สัญญาณเซนเซอร์
-      sensorLag: 0.020      // s  ดีเลย์สัญญาณเซนเซอร์
+      realism: true, // ปิด/เปิดความสมจริงอย่างไว
+      motorTau: 0.12, // s  หน่วงของมอเตอร์ (PWM -> ความเร็วจริง)
+      maxAccel: 450, // px/s^2 จำกัดความเร่ง
+      staticFricPWM: 6, // %  เดดโซน (เสียดทานนิ่ง)
+      slipJitter: 0.015, // สุ่มลื่นไถลเล็กน้อย (0..0.03)
+      sensorTau: 0.02, // s  low-pass filter สัญญาณเซนเซอร์
+      sensorLag: 0.02, // s  ดีเลย์สัญญาณเซนเซอร์
     };
 
     // ===== Robot model =====
@@ -1096,21 +1096,28 @@ export default {
       const raw = readAllSensorsAnalog(); // 0..1
 
       // --- Sensor low-pass + lag queue ---
-      if (!ctrlPID_weighted._lp || ctrlPID_weighted._lp.length !== sensor.count) {
+      if (
+        !ctrlPID_weighted._lp ||
+        ctrlPID_weighted._lp.length !== sensor.count
+      ) {
         ctrlPID_weighted._lp = new Array(sensor.count).fill(0);
         ctrlPID_weighted._q = [];
       }
       const lp = ctrlPID_weighted._lp;
       const q = ctrlPID_weighted._q;
 
-      const alphaS = model.realism ? Math.exp(-dt / Math.max(model.sensorTau, 1e-3)) : 0;
+      const alphaS = model.realism
+        ? Math.exp(-dt / Math.max(model.sensorTau, 1e-3))
+        : 0;
       for (let i = 0; i < raw.length; i++) {
         lp[i] = alphaS ? alphaS * lp[i] + (1 - alphaS) * raw[i] : raw[i];
       }
       q.push(lp.slice());
-      const lagSteps = model.realism ? Math.max(0, Math.round(model.sensorLag / Math.max(dt, 1e-3))) : 0;
+      const lagSteps = model.realism
+        ? Math.max(0, Math.round(model.sensorLag / Math.max(dt, 1e-3)))
+        : 0;
       while (q.length > lagSteps + 1) q.shift();
-      const vals = (lagSteps > 0 && q.length > lagSteps) ? q[0] : lp;
+      const vals = lagSteps > 0 && q.length > lagSteps ? q[0] : lp;
 
       // --- Weighted position index ---
       const n = vals.length;
@@ -2479,7 +2486,9 @@ return (api)=>{
   /* จำกัด box-sizing ให้อยู่ในคอมโพเนนต์ */
   box-sizing: border-box;
 }
-#mrs * { box-sizing: inherit; }
+#mrs * {
+  box-sizing: inherit;
+}
 
 /* โครงหน้าจอ */
 .app {
@@ -2597,7 +2606,9 @@ textarea {
   padding: 8px;
   font-family: ui-monospace, Menlo, Consolas, monospace;
 }
-.hint { color: var(--muted); }
+.hint {
+  color: var(--muted);
+}
 .kbd {
   padding: 0.1rem 0.35rem;
   border: 1px solid var(--edge);
@@ -2620,7 +2631,9 @@ textarea {
   max-height: 140px;
   overflow: auto;
 }
-.crosshair { cursor: crosshair; }
+.crosshair {
+  cursor: crosshair;
+}
 
 /* ===== propPanel: ใช้ Grid ===== */
 .props {
@@ -2628,9 +2641,15 @@ textarea {
   grid-template-columns: repeat(2, minmax(280px, 1fr));
   gap: 10px 14px;
 }
-.props label { width: auto; }
-#propPanel input[type="range"] { width: 100%; }
-#propPanel input[type="number"] { width: 88px; }
+.props label {
+  width: auto;
+}
+#propPanel input[type="range"] {
+  width: 100%;
+}
+#propPanel input[type="number"] {
+  width: 88px;
+}
 
 .row {
   display: flex;
@@ -2642,8 +2661,12 @@ textarea {
   text-align: right;
   color: #9ca3af;
 }
-.hidden { display: none !important; }
-#arduinoPanel { align-items: stretch; }
+.hidden {
+  display: none !important;
+}
+#arduinoPanel {
+  align-items: stretch;
+}
 #arduinoPanel #arduinoCode {
   height: calc(70vh);
   min-height: 420px;
@@ -2665,20 +2688,39 @@ textarea {
   padding-block: 2px;
 }
 @media (max-width: 1280px) {
-  #tuning { grid-template-columns: 1fr; }
+  #tuning {
+    grid-template-columns: 1fr;
+  }
 }
 
 /* --- Run panel --- */
-#runPanel { column-gap: 12px; row-gap: 10px; }
-#runPanel label:first-of-type { margin-left: auto; }
-#runPanel label { gap: 8px; }
+#runPanel {
+  column-gap: 12px;
+  row-gap: 10px;
+}
+#runPanel label:first-of-type {
+  margin-left: auto;
+}
+#runPanel label {
+  gap: 8px;
+}
 
 /* Builder / Spawn / Arduino */
-#builderPanel { row-gap: 10px; }
-#builderPanel > strong { margin-bottom: 6px; }
-#spawnPanel .btn { min-width: 96px; }
-#arduinoPanel { row-gap: 10px; }
-#arduinoPanel > strong { margin-bottom: 6px; }
+#builderPanel {
+  row-gap: 10px;
+}
+#builderPanel > strong {
+  margin-bottom: 6px;
+}
+#spawnPanel .btn {
+  min-width: 96px;
+}
+#arduinoPanel {
+  row-gap: 10px;
+}
+#arduinoPanel > strong {
+  margin-bottom: 6px;
+}
 
 /* Mobile: แนวตั้ง */
 @media (max-width: 900px) {
@@ -2687,7 +2729,11 @@ textarea {
     align-items: stretch;
     gap: 10px;
   }
-  #runPanel label:first-of-type { margin-left: 0; }
-  #runPanel label { justify-content: space-between; }
+  #runPanel label:first-of-type {
+    margin-left: 0;
+  }
+  #runPanel label {
+    justify-content: space-between;
+  }
 }
 </style>
