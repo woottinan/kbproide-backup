@@ -2,6 +2,11 @@ module.exports = {
   runtimeCompiler: true,
   lintOnSave: false,
   productionSourceMap: false,
+  devServer: {
+    // Force native WS client/server in dev to avoid SockJS version checks
+    // between parent window and iframe.
+    transportMode: "ws",
+  },
   chainWebpack: (config) => {
     // Electron app does not need browser prefetch/preload hints.
     ["prefetch", "preload", "prefetch-index", "preload-index"].forEach(

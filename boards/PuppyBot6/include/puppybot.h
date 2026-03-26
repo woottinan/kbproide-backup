@@ -104,7 +104,8 @@ int Sensor_mode_F = 0;
 int Sensor_mode_B = 0;
 
 int servoPins[SERVO_COUNT] = {34, 35, 36, 37, 38, 39};
-int swpin = 3;
+// int swpin = 3;
+int swpin = 27;
 
 uint16_t angleToLevel(int angle) {
   int pulse = map(angle, 0, 180, 300, 3000); // 1000–2000 µs
@@ -441,12 +442,12 @@ void wait_SW1() {
     }
   } while (digitalRead(swpin) == 1);
   pinMode(swpin,OUTPUT);
-  buzzer(500,100);
-  delay(200);
-  buzzer(700,100);
-  delay(200);
-  buzzer(1000,100);
-  delay(200);
+  // buzzer(500,100);
+  // delay(200);
+  // buzzer(700,100);
+  // delay(200);
+  // buzzer(1000,100);
+  // delay(200);
   buzzer(2000,100);
   // pinMode(swpin, OUTPUT);
   
@@ -522,12 +523,12 @@ void wait_SW1_ALL() {
     }
   } while (digitalRead(swpin) == 1);
   pinMode(swpin,OUTPUT);
-  buzzer(500,100);
-  delay(200);
-  buzzer(700,100);
-  delay(200);
-  buzzer(1000,100);
-  delay(200);
+  // buzzer(500,100);
+  // delay(200);
+  // buzzer(700,100);
+  // delay(200);
+  // buzzer(1000,100);
+  // delay(200);
   buzzer(2000,100);
   
 }

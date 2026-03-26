@@ -28,13 +28,16 @@
                   </span>
                   <span
                     class="color-option--item--header sideNav"
-                    :class="option.value.sideNav"
+                    :style="{ backgroundColor: option.value.sideNav }"
                   ></span>
                   <span
                     class="color-option--item--header mainNav"
-                    :class="option.value.mainNav"
+                    :style="{ backgroundColor: option.value.mainNav }"
                   ></span>
-                  <span class="sideMenu" :class="option.value.sideManu"></span>
+                  <span
+                    class="sideMenu"
+                    :style="{ backgroundColor: option.value.sideMenu }"
+                  ></span>
                 </span>
               </label>
             </v-layout>
@@ -116,7 +119,6 @@
           </template>
         </div>
         <div class="settings-card settings-card--switch">
-          <v-divider class="settings-divider"></v-divider>
           <v-flex>
             <v-subheader class="settings-subheader px-1 my-2">
               Developer Mode
@@ -165,6 +167,9 @@ export default {
     functionMutatorColorPicker: "#e03131",
   }),
   mounted: function () {
+    if (this.$global && this.$global.setting) {
+      this.$delete(this.$global.setting, "performanceMode");
+    }
     Object.keys(this.colors).forEach((key) => {
       if (this.colors[key].base == this.$vuetify.theme.primary) {
         this.themeColor = key;
@@ -248,89 +253,89 @@ export default {
         {
           key: "kbideNavy",
           value: {
-            sideNav: "kbide-navy",
-            mainNav: "white",
-            sideManu: "kbide-navy",
+            sideNav: "#041634",
+            mainNav: "#0f2f62",
+            sideMenu: "#1e2c44",
           },
         },
         {
           key: "lightBlue",
           value: {
-            sideNav: "blue",
-            mainNav: "white",
-            sideManu: "blue lighten-1",
+            sideNav: "#2196f3",
+            mainNav: "#4dabf7",
+            sideMenu: "#1f314d",
           },
         },
         {
           key: "teal",
           value: {
-            sideNav: "teal",
-            mainNav: "teal",
-            sideManu: "white",
+            sideNav: "#009688",
+            mainNav: "#26a69a",
+            sideMenu: "#274049",
           },
         },
         {
           key: "red",
           value: {
-            sideNav: "red",
-            mainNav: "red",
-            sideManu: "white",
+            sideNav: "#f44336",
+            mainNav: "#ef5350",
+            sideMenu: "#4a2629",
           },
         },
         {
           key: "orange",
           value: {
-            sideNav: "orange",
-            mainNav: "orange",
-            sideManu: "white",
+            sideNav: "#ff9800",
+            mainNav: "#ffb74d",
+            sideMenu: "#4a3822",
           },
         },
         {
           key: "purple",
           value: {
-            sideNav: "purple",
-            mainNav: "purple",
-            sideManu: "white",
+            sideNav: "#9c27b0",
+            mainNav: "#ab47bc",
+            sideMenu: "#3d2947",
           },
         },
         {
           key: "indigo",
           value: {
-            sideNav: "indigo",
-            mainNav: "indigo",
-            sideManu: "white",
+            sideNav: "#3f51b5",
+            mainNav: "#5c6bc0",
+            sideMenu: "#29355c",
           },
         },
         {
           key: "cyan",
           value: {
-            sideNav: "cyan",
-            mainNav: "cyan",
-            sideManu: "white",
+            sideNav: "#00bcd4",
+            mainNav: "#26c6da",
+            sideMenu: "#23424a",
           },
         },
         {
           key: "pink",
           value: {
-            sideNav: "pink",
-            mainNav: "pink",
-            sideManu: "white",
+            sideNav: "#e91e63",
+            mainNav: "#ec407a",
+            sideMenu: "#4b2737",
           },
         },
         {
           key: "green",
           value: {
-            sideNav: "green",
-            mainNav: "green",
-            sideManu: "white",
+            sideNav: "#4caf50",
+            mainNav: "#66bb6a",
+            sideMenu: "#294334",
           },
         },
         {
           key: "grey",
           value: {
-            sideNav: "grey",
-            mainNav: "grey",
-            sideManu: "white",
+            sideNav: "#9e9e9e",
+            mainNav: "#b0bec5",
+            sideMenu: "#3c4350",
           },
         },
       ];

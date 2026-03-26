@@ -1,5 +1,5 @@
-﻿"use strict";
-console.log("๐งช background.js loaded");
+"use strict";
+console.log("🧪 background.js loaded");
 
 import {
   app,
@@ -27,7 +27,7 @@ try {
 
 const isDevelopment = process.env.NODE_ENV !== "production";
 const ENABLE_CUSTOM_WINDOW_FRAME =
-  process.platform === "win32" && process.env.KBIDE_CUSTOM_FRAME === "1";
+  process.platform === "win32" && process.env.KBIDE_CUSTOM_FRAME !== "0";
 
 // Register custom scheme for modern Electron when available.
 if (
@@ -67,7 +67,10 @@ function applyAutoUiScale(targetWindow) {
     if (!Number.isFinite(next) || Math.abs(current - next) < 0.005) return;
     wc.setZoomFactor(next);
   } catch (err) {
-    console.warn("[ui-scale] applyAutoUiScale failed:", err && err.message ? err.message : err);
+    console.warn(
+      "[ui-scale] applyAutoUiScale failed:",
+      err && err.message ? err.message : err
+    );
   }
 }
 
@@ -95,10 +98,189 @@ function bindAutoUiScale(targetWindow) {
 function broadcastToRenderers(channel, payload) {
   const windows = BrowserWindow.getAllWindows();
   windows.forEach((w) => {
-    if (w && w.webContents && !w.webContents.isDestroyed()) {
-      w.webContents.send(channel, payload);
+    try {
+      if (w && w.webContents && !w.webContents.isDestroyed()) {
+        w.webContents.send(channel, payload);
+      }
+    } catch (err) {
+      const msg = err && err.message ? err.message : String(err);
+      if (!/Object has been destroyed/i.test(msg)) {
+        console.warn("[window] broadcast failed:", msg);
+      }
     }
   });
+}
+
+function safeWindowOp(targetWindow, fn, context = "window-op") {
+  try {
+    if (!targetWindow || targetWindow.isDestroyed()) return;
+    fn(targetWindow);
+  } catch (err) {
+    const msg = err && err.message ? err.message : String(err);
+    if (!/Object has been destroyed/i.test(msg)) {
+      console.warn(`[window] ${context} failed:`, msg);
+    }
+  }
+}
+
+function safeSendToWindow(targetWindow, channel, payload, context = "send") {
+  safeWindowOp(
+    targetWindow,
+    (w) => {
+      if (!w.webContents || w.webContents.isDestroyed()) return;
+      w.webContents.send(channel, payload);
+    },
+    context
+  );
+}
+
+function safeLoadURL(targetWindow, url) {
+  safeWindowOp(
+    targetWindow,
+    (w) => {
+      const loaded = w.loadURL(url);
+      if (loaded && typeof loaded.catch === "function") {
+        loaded.catch((err) => {
+          const msg = err && err.message ? err.message : String(err);
+          if (
+            !/Object has been destroyed/i.test(msg) &&
+            !/ERR_ABORTED/i.test(msg)
+          ) {
+            console.warn("[window] loadURL rejected:", msg);
+          }
+        });
+      }
+    },
+    "loadURL"
+  );
+}
+
+function serializeMenuItems(items, parentPath = []) {
+  if (!Array.isArray(items)) return [];
+  return items
+    .map((item, index) => {
+      if (!item) return null;
+      const path = parentPath.concat(index);
+      const submenu =
+        item.submenu && item.submenu.items
+          ? serializeMenuItems(item.submenu.items, path)
+          : [];
+      return {
+        path,
+        label: item.label || "",
+        role: item.role || "",
+        type: item.type || "normal",
+        visible: item.visible !== false,
+        enabled: item.enabled !== false,
+        accelerator: item.accelerator || "",
+        submenu,
+      };
+    })
+    .filter(Boolean);
+}
+
+function getApplicationMenuStructure() {
+  const menu = Menu.getApplicationMenu();
+  if (!menu || !Array.isArray(menu.items)) return [];
+  return serializeMenuItems(menu.items, []);
+}
+
+function getMenuItemByPath(path = []) {
+  const menu = Menu.getApplicationMenu();
+  if (!menu || !Array.isArray(path) || path.length === 0) return null;
+
+  let currentItems = menu.items;
+  let currentItem = null;
+  for (let i = 0; i < path.length; i++) {
+    const idx = Number(path[i]);
+    if (!Number.isInteger(idx) || idx < 0 || idx >= currentItems.length) {
+      return null;
+    }
+    currentItem = currentItems[idx];
+    if (!currentItem) return null;
+    if (i < path.length - 1) {
+      if (!currentItem.submenu || !currentItem.submenu.items) return null;
+      currentItems = currentItem.submenu.items;
+    }
+  }
+  return currentItem;
+}
+
+function runMenuRole(role, targetWindow) {
+  if (!role || !targetWindow || targetWindow.isDestroyed()) return false;
+  const wc = targetWindow.webContents;
+  switch (role) {
+    case "reload":
+      targetWindow.reload();
+      return true;
+    case "forcereload":
+      if (wc && !wc.isDestroyed()) wc.reloadIgnoringCache();
+      return true;
+    case "toggledevtools":
+      if (wc && !wc.isDestroyed()) wc.toggleDevTools();
+      return true;
+    case "resetzoom":
+      if (wc && !wc.isDestroyed()) wc.setZoomFactor(1);
+      return true;
+    case "zoomin":
+      if (wc && !wc.isDestroyed()) {
+        const z = wc.getZoomFactor ? wc.getZoomFactor() : 1;
+        wc.setZoomFactor(Math.min(3, z + 0.1));
+      }
+      return true;
+    case "zoomout":
+      if (wc && !wc.isDestroyed()) {
+        const z = wc.getZoomFactor ? wc.getZoomFactor() : 1;
+        wc.setZoomFactor(Math.max(0.25, z - 0.1));
+      }
+      return true;
+    case "togglefullscreen":
+      targetWindow.setFullScreen(!targetWindow.isFullScreen());
+      return true;
+    case "minimize":
+      targetWindow.minimize();
+      return true;
+    case "close":
+      targetWindow.close();
+      return true;
+    case "quit":
+      app.quit();
+      return true;
+    default:
+      return false;
+  }
+}
+
+function executeMenuPath(senderWebContents, path = []) {
+  const item = getMenuItemByPath(path);
+  if (!item) return { ok: false, error: "menu_item_not_found" };
+  if (item.type === "separator")
+    return { ok: false, error: "menu_item_separator" };
+  if (item.enabled === false) return { ok: false, error: "menu_item_disabled" };
+  if (item.submenu && item.submenu.items && item.submenu.items.length > 0) {
+    return { ok: false, error: "menu_item_has_submenu" };
+  }
+
+  const targetWindow = getTargetWindow(senderWebContents);
+  if (!targetWindow || targetWindow.isDestroyed()) {
+    return { ok: false, error: "window_not_found" };
+  }
+
+  try {
+    if (typeof item.click === "function") {
+      item.click(item, targetWindow, {});
+      return { ok: true };
+    }
+    if (item.role && runMenuRole(item.role, targetWindow)) {
+      return { ok: true };
+    }
+    return { ok: false, error: "menu_item_not_runnable" };
+  } catch (err) {
+    return {
+      ok: false,
+      error: err && err.message ? err.message : String(err),
+    };
+  }
 }
 
 function updaterErrorText(err) {
@@ -113,7 +295,10 @@ if (autoUpdater) {
     broadcastToRenderers("update:state", { state: "checking" });
   });
   autoUpdater.on("update-available", (info) => {
-    broadcastToRenderers("update:state", { state: "available", info: info || null });
+    broadcastToRenderers("update:state", {
+      state: "available",
+      info: info || null,
+    });
   });
   autoUpdater.on("update-not-available", (info) => {
     broadcastToRenderers("update:state", {
@@ -155,10 +340,12 @@ async function checkForUpdatesOnce() {
       autoUpdater.removeListener("error", onError);
       resolve(result);
     };
-    const onAvailable = (info) => finish({ ok: true, available: true, info: info || null });
+    const onAvailable = (info) =>
+      finish({ ok: true, available: true, info: info || null });
     const onNotAvailable = (info) =>
       finish({ ok: true, available: false, info: info || null });
-    const onError = (err) => finish({ ok: false, error: updaterErrorText(err) });
+    const onError = (err) =>
+      finish({ ok: false, error: updaterErrorText(err) });
 
     autoUpdater.once("update-available", onAvailable);
     autoUpdater.once("update-not-available", onNotAvailable);
@@ -268,11 +455,12 @@ function syncPackageMenu(senderWebContents, packages) {
   }
 
   Menu.setApplicationMenu(menu);
+  broadcastToRenderers("menu-template-updated", getApplicationMenuStructure());
 }
 
 function createWindow() {
-  console.log("๐ช createWindow เน€เธฃเธตเธขเธเนเธฅเนเธง");
-  const mainTitle = `KBIDE v${app.getVersion()} By Maker Asia | PRINCEBOT CO., LTD.`;
+  console.log("🪟 createWindow เรียกแล้ว");
+  const mainTitle = "KBIDE 2.0.0";
 
   const isWindows = process.platform === "win32";
   const useCustomWindowControls = ENABLE_CUSTOM_WINDOW_FRAME;
@@ -281,15 +469,18 @@ function createWindow() {
     try {
       nativeTheme.themeSource = "dark";
     } catch (err) {
-      console.warn("[window] set nativeTheme dark failed:", err && err.message ? err.message : err);
+      console.warn(
+        "[window] set nativeTheme dark failed:",
+        err && err.message ? err.message : err
+      );
     }
   }
 
   const mainWin = new BrowserWindow({
-    show: false, // เธเนเธญเธเธ•เธญเธเนเธฃเธ เน€เธเธทเนเธญเนเธกเนเนเธซเนเนเธชเธ”เธเธเนเธญเธ maximize
+    show: false, // ซ่อนตอนแรก เพื่อไม่ให้แสดงก่อน maximize
     icon: path.join(__static, "icon.png"),
     title: mainTitle,
-    backgroundColor: "#0c2246",
+    backgroundColor: "#1E1E1E",
     frame: !useCustomWindowControls,
     webPreferences: {
       webSecurity: false,
@@ -302,71 +493,140 @@ function createWindow() {
   bindAutoUiScale(mainWin);
 
   mainWin.once("ready-to-show", () => {
-    if (!mainWin || mainWin.isDestroyed()) return;
-    mainWin.setTitle(mainTitle);
-    mainWin.maximize(); // โ… เธเธขเธฒเธขเธซเธเนเธฒเธ•เนเธฒเธเนเธซเนเน€เธ•เนเธกเธเธทเนเธเธ—เธตเนเธเธญ (เธกเธต title bar, taskbar)
-    if (!mainWin.isVisible()) {
-      mainWin.show();
-    }
+    console.log("ready-to-show -> show window");
+    safeWindowOp(
+      mainWin,
+      (w) => {
+        w.setTitle(mainTitle);
+        if (!w.isVisible()) {
+          w.show();
+        }
+        if (!w.isMaximized()) {
+          w.maximize();
+        }
+      },
+      "ready-to-show"
+    );
   });
 
-  mainWin.once("ready-to-show", () => {
-    console.log("โ… ready-to-show โ’ เนเธชเธ”เธเธซเธเนเธฒเธ•เนเธฒเธ");
-    if (!mainWin || mainWin.isDestroyed()) return;
-    if (!mainWin.isVisible()) {
-      mainWin.show();
-    }
-  });
-
-  //mainWin.webContents.openDevTools(); // ๐‘ เธเธฃเธฃเธ—เธฑเธ”เธเธตเนเธเธทเธญเน€เธเธดเธ” DevTools
+  //mainWin.webContents.openDevTools(); // 👈 บรรทัดนี้คือเปิด DevTools
 
   if (process.env.WEBPACK_DEV_SERVER_URL) {
-    console.log("๐ Loading Dev URL:", process.env.WEBPACK_DEV_SERVER_URL);
-    if (!mainWin.isDestroyed()) {
-      mainWin.loadURL(process.env.WEBPACK_DEV_SERVER_URL);
-    }
+    console.log("🌐 Loading Dev URL:", process.env.WEBPACK_DEV_SERVER_URL);
+    safeLoadURL(mainWin, process.env.WEBPACK_DEV_SERVER_URL);
   } else {
     createProtocol("app");
-    if (!mainWin.isDestroyed()) {
-      mainWin.loadURL("app://./index.html");
-    }
+    safeLoadURL(mainWin, "app://./index.html");
   }
 
-  // โ… เธ•เนเธญเธเธญเธขเธนเนเนเธเธเธตเน
+  // ✅ ต้องอยู่ในนี้
+  mainWin.on("close", () => {
+    safeWindowOp(
+      mainWin,
+      (w) => {
+        const autoScaleHandler = w.__kbAutoUiScaleHandler;
+        if (autoScaleHandler) {
+          try {
+            w.removeListener("resize", autoScaleHandler);
+            w.removeListener("maximize", autoScaleHandler);
+            w.removeListener("unmaximize", autoScaleHandler);
+          } catch (cleanupErr) {
+            void cleanupErr;
+          }
+          try {
+            if (w.webContents && !w.webContents.isDestroyed()) {
+              w.webContents.removeListener("did-finish-load", autoScaleHandler);
+            }
+          } catch (cleanupErr) {
+            void cleanupErr;
+          }
+        }
+
+        const emitMaximizedState = w.__kbEmitMaximizedState;
+        if (emitMaximizedState) {
+          try {
+            w.removeListener("maximize", emitMaximizedState);
+            w.removeListener("unmaximize", emitMaximizedState);
+            w.removeListener("enter-full-screen", emitMaximizedState);
+            w.removeListener("leave-full-screen", emitMaximizedState);
+          } catch (cleanupErr) {
+            void cleanupErr;
+          }
+          try {
+            if (w.webContents && !w.webContents.isDestroyed()) {
+              w.webContents.removeListener(
+                "did-finish-load",
+                emitMaximizedState
+              );
+            }
+          } catch (cleanupErr) {
+            void cleanupErr;
+          }
+        }
+
+        const emitMenuTemplate = w.__kbEmitMenuTemplate;
+        if (emitMenuTemplate) {
+          try {
+            if (w.webContents && !w.webContents.isDestroyed()) {
+              w.webContents.removeListener("did-finish-load", emitMenuTemplate);
+            }
+          } catch (cleanupErr) {
+            void cleanupErr;
+          }
+        }
+      },
+      "window-close-cleanup"
+    );
+  });
+
   mainWin.on("closed", () => {
-    if (mainWin && mainWin.__kbAutoUiScaleHandler) {
-      mainWin.removeListener("resize", mainWin.__kbAutoUiScaleHandler);
-      mainWin.removeListener("maximize", mainWin.__kbAutoUiScaleHandler);
-      mainWin.removeListener("unmaximize", mainWin.__kbAutoUiScaleHandler);
-      if (mainWin.webContents && !mainWin.webContents.isDestroyed()) {
-        mainWin.webContents.removeListener(
-          "did-finish-load",
-          mainWin.__kbAutoUiScaleHandler
-        );
+    try {
+      if (win === mainWin) {
+        win = null;
       }
-    }
-    if (win === mainWin) {
-      win = null;
+    } catch (closedErr) {
+      void closedErr;
     }
   });
 
   if (useCustomWindowControls && mainWin && mainWin.webContents) {
     const emitMaximizedState = () => {
-      if (!mainWin || mainWin.isDestroyed()) return;
-      if (!mainWin.webContents || mainWin.webContents.isDestroyed()) return;
-      mainWin.webContents.send("window-maximize-state", {
-        isMaximized: mainWin.isMaximized(),
-      });
+      safeWindowOp(
+        mainWin,
+        (w) => {
+          safeSendToWindow(
+            w,
+            "window-maximize-state",
+            {
+              isMaximized: w.isMaximized(),
+            },
+            "window-maximize-state"
+          );
+        },
+        "emit-maximized-state"
+      );
     };
+    mainWin.__kbEmitMaximizedState = emitMaximizedState;
     mainWin.on("maximize", emitMaximizedState);
     mainWin.on("unmaximize", emitMaximizedState);
     mainWin.on("enter-full-screen", emitMaximizedState);
     mainWin.on("leave-full-screen", emitMaximizedState);
     mainWin.webContents.on("did-finish-load", emitMaximizedState);
+
+    const emitMenuTemplate = () => {
+      safeSendToWindow(
+        mainWin,
+        "menu-template-updated",
+        getApplicationMenuStructure(),
+        "menu-template-updated"
+      );
+    };
+    mainWin.__kbEmitMenuTemplate = emitMenuTemplate;
+    mainWin.webContents.on("did-finish-load", emitMenuTemplate);
   }
 }
 
-// โ… IPC เธชเธณเธซเธฃเธฑเธเน€เธเธดเธ” Dialog เน€เธฅเธทเธญเธเนเธเธฅเน .zip (เธฃเธญเธเธฃเธฑเธ Electron v4)
+// ✅ IPC สำหรับเปิด Dialog เลือกไฟล์ .zip (รองรับ Electron v4)
 ipcMain.on("open-zip-dialog", async (event) => {
   try {
     const filePaths = await dialog.showOpenDialog({
@@ -375,7 +635,7 @@ ipcMain.on("open-zip-dialog", async (event) => {
       properties: ["openFile"],
     });
 
-    console.log("๐“ [Main] เนเธเธฅเนเธ—เธตเนเน€เธฅเธทเธญเธ:", filePaths);
+    console.log("📂 [Main] ไฟล์ที่เลือก:", filePaths);
 
     if (!filePaths || filePaths.length === 0) {
       event.sender.send("open-zip-dialog-response", []);
@@ -383,7 +643,7 @@ ipcMain.on("open-zip-dialog", async (event) => {
       event.sender.send("open-zip-dialog-response", filePaths);
     }
   } catch (err) {
-    console.error("โ Error opening dialog:", err);
+    console.error("❌ Error opening dialog:", err);
     event.sender.send("open-zip-dialog-response", []);
   }
 });
@@ -414,6 +674,7 @@ ipcMain.on("open-example-window", (event, payload = {}) => {
   try {
     const targetWindow = getTargetWindow(event.sender);
     const childWin = new BrowserWindow({
+      show: false,
       width: payload.width || 800,
       height: payload.height || 600,
       icon: path.join(__static, "icon.png"),
@@ -423,10 +684,26 @@ ipcMain.on("open-example-window", (event, payload = {}) => {
       parent: targetWindow || undefined,
     });
     bindAutoUiScale(childWin);
+    childWin.once("ready-to-show", () => {
+      safeWindowOp(
+        childWin,
+        (w) => {
+          if (!w.isVisible()) w.show();
+        },
+        "open-example-window-ready"
+      );
+    });
     if (payload.url) {
-      childWin.loadURL(String(payload.url));
+      safeLoadURL(childWin, String(payload.url));
+    } else {
+      safeWindowOp(
+        childWin,
+        (w) => {
+          if (!w.isVisible()) w.show();
+        },
+        "open-example-window-show"
+      );
     }
-    childWin.show();
   } catch (err) {
     console.error("[window] open-example-window failed:", err);
   }
@@ -483,7 +760,11 @@ ipcMain.on("window-control", (event, payload = {}) => {
       targetWindow.close();
     }
   } catch (err) {
-    console.warn("[window] window-control failed:", action, err && err.message ? err.message : err);
+    console.warn(
+      "[window] window-control failed:",
+      action,
+      err && err.message ? err.message : err
+    );
   }
 });
 
@@ -502,6 +783,15 @@ ipcMain.on("window-frame-mode", (event) => {
   event.returnValue = {
     custom: Boolean(ENABLE_CUSTOM_WINDOW_FRAME),
   };
+});
+
+ipcMain.handle("menu:get-structure", async () => {
+  return getApplicationMenuStructure();
+});
+
+ipcMain.handle("menu:run-path", async (event, payload = {}) => {
+  const path = Array.isArray(payload.path) ? payload.path : [];
+  return executeMenuPath(event.sender, path);
 });
 
 ipcMain.on("app-get-version", (event) => {
@@ -773,7 +1063,8 @@ function writeSerialClockMain(payload = {}) {
       return;
     }
 
-    const portname = payload && payload.portname ? String(payload.portname) : "";
+    const portname =
+      payload && payload.portname ? String(payload.portname) : "";
     const txStr = payload && payload.tx_str ? String(payload.tx_str) : "";
     if (!portname) {
       return reject(new Error("serialport_portname_required"));
@@ -1021,7 +1312,8 @@ ipcMain.on("serialport-write", (event, payload = {}) => {
     return;
   }
 
-  const data = payload && payload.data !== undefined ? String(payload.data) : "";
+  const data =
+    payload && payload.data !== undefined ? String(payload.data) : "";
   session.port.write(data, (err) => {
     if (err) {
       event.sender.send(responseChannel, {
@@ -1083,8 +1375,27 @@ app.on("web-contents-created", (_event, contents) => {
     });
   });
 });
-process.on("unhandledRejection", (reason, promise) => {
-  console.warn("โ ๏ธ [Handled] Unhandled Rejection:", reason.message);
+process.on("unhandledRejection", (reason) => {
+  const msg =
+    reason && reason.message
+      ? reason.message
+      : typeof reason === "string"
+      ? reason
+      : String(reason);
+  if (/Object has been destroyed/i.test(msg)) {
+    console.warn("[main] ignored unhandledRejection:", msg);
+    return;
+  }
+  console.warn("[main] unhandledRejection:", msg);
+});
+
+process.on("uncaughtException", (err) => {
+  const msg = err && err.message ? err.message : String(err);
+  if (/Object has been destroyed/i.test(msg)) {
+    console.warn("[main] ignored uncaughtException:", msg);
+    return;
+  }
+  console.error("[main] uncaughtException:", err);
 });
 
 app.on("ready", async () => {
@@ -1114,13 +1425,13 @@ app.on("activate", () => {
   }
 });
 
-// โป๏ธ Restart after update
+// ♻️ Restart after update
 ipcMain.on("update-restart", () => {
   app.relaunch();
   app.exit(0);
 });
 
-// ๐‘ Graceful Exit (Dev Mode)
+// 🛑 Graceful Exit (Dev Mode)
 if (isDevelopment) {
   const shutdown = () => app.quit();
   process.platform === "win32"
@@ -1128,6 +1439,5 @@ if (isDevelopment) {
     : process.on("SIGTERM", shutdown);
 }
 
-// ๐“ Load custom menu
+// 📂 Load custom menu
 require("./menu");
-

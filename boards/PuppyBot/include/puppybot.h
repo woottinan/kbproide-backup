@@ -335,12 +335,12 @@ void wait_SW1() {
     tft_.setTextColor(ST77XX_MAGENTA, ST77XX_BLACK);
     drawString("10="+String(ADC(10))+"  ",0,85);
   } while (digitalRead(6) == 1);
-  buzzer(500,100);
-  delay(200);
-  buzzer(700,100);
-  delay(200);
-  buzzer(1000,100);
-  delay(200);
+  // buzzer(500,100);
+  // delay(200);
+  // buzzer(700,100);
+  // delay(200);
+  // buzzer(1000,100);
+  // delay(200);
   buzzer(2000,100);
   
 }

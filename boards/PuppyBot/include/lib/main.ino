@@ -1,29 +1,16 @@
 #include <Arduino.h>
-#include <KB_music.h>
-#include <puppybot.h>
-
-#ifndef I2C_ADDR
-#define I2C_ADDR 0x69
-#endif
-
-#include "PuppyBotIMU.h"
-#include "PuppyBotTurnPID.h"
-#include "KB_PIDFollowHelpers.h"
+#include <PicoMini.h>
 
 typedef float Number;
 typedef int Boolean;
 
 void setup() {
-  puppybot_setup();
+  pinMode(7, OUTPUT);
+  digitalWrite(7, HIGH);
+  PicoMini();
   Serial.begin(115200);
-  Serial.print("Runing.....");
 
-  // encoder.begin();
+  wait_SW1();
 }
-
 void loop() {
-  if (status_resetYaw180 == 1) {
-    resetGyro();
-    status_resetYaw180 = 0;
-  }
 }

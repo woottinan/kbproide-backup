@@ -4,13 +4,65 @@
     fixed
     dark
     app
-    :height="isCustomWindowFrame ? '92px' : '64px'"
+    :height="isCustomWindowFrame ? '112px' : '64px'"
     :class="['app-top-toolbar', { 'app-top-toolbar--custom-frame': isCustomWindowFrame }]"
   >
     <div v-if="isCustomWindowFrame" class="window-frame-row">
-      <div class="window-overlay-caption">
-        <img src="/icon.png" alt="KBIDE" class="window-overlay-caption__icon" />
-        <span class="window-overlay-caption__text">{{ windowOverlayTitle }}</span>
+      <div class="window-frame-left">
+        <div class="window-overlay-caption">
+          <img src="/icon.png" alt="KBIDE" class="window-overlay-caption__icon" />
+          <span class="window-overlay-caption__text">{{ windowOverlayTitle }}</span>
+        </div>
+        <div
+          class="window-menubar"
+          @mousedown.stop
+          @dblclick.stop
+        >
+          <div
+            v-for="(menu, menuIndex) in customMenuItems"
+            :key="`custom-menu-${menuIndex}-${menu.label}`"
+            class="window-menubar__item-wrap"
+            @mouseenter="onCustomMenuMouseEnter(menuIndex)"
+          >
+            <button
+              type="button"
+              class="window-menubar__item"
+              :class="{ 'window-menubar__item--active': activeCustomMenuIndex === menuIndex }"
+              @click.stop="toggleCustomMenu(menuIndex)"
+            >
+              {{ menu.label }}
+            </button>
+            <div
+              v-if="
+                activeCustomMenuIndex === menuIndex &&
+                menu.submenu &&
+                menu.submenu.length > 0
+              "
+              class="window-menubar__dropdown"
+            >
+              <template v-for="(sub, subIndex) in menu.submenu">
+                <div
+                  v-if="sub.type === 'separator'"
+                  :key="`custom-menu-sep-${menuIndex}-${subIndex}`"
+                  class="window-menubar__separator"
+                ></div>
+                <button
+                  v-else
+                  :key="`custom-menu-sub-${menuIndex}-${subIndex}-${sub.label}`"
+                  type="button"
+                  class="window-menubar__subitem"
+                  :disabled="sub.enabled === false"
+                  @click.stop="runCustomMenuItem(sub)"
+                >
+                  <span class="window-menubar__subitem-label">{{ sub.label }}</span>
+                  <span v-if="sub.accelerator" class="window-menubar__subitem-accel">
+                    {{ sub.accelerator }}
+                  </span>
+                </button>
+              </template>
+            </div>
+          </div>
+        </div>
       </div>
       <div class="window-controls" @dblclick.stop="toggleMaximize">
         <v-btn
@@ -206,16 +258,25 @@ export default {
     appActionbarComp: [],
     isCustomWindowFrame: false,
     isWindowMaximized: false,
-    windowOverlayTitle: "KBIDE v2.0.0b By Maker Asia | PRINCEBOT CO., LTD.",
+    windowOverlayTitle: "KBIDE 2.0.0",
+    customMenuItems: [],
+    activeCustomMenuIndex: -1,
     _windowStateHandler: null,
+    _menuTemplateHandler: null,
+    _documentPointerHandler: null,
   }),
   mounted() {
     this.detectCustomWindowFrameMode();
     this.bindWindowStateListener();
+    this.bindMenuTemplateListener();
+    this.bindDocumentPointerHandler();
+    this.loadCustomMenuStructure();
     this.$emit("mounted", this);
   },
   beforeDestroy() {
     this.unbindWindowStateListener();
+    this.unbindMenuTemplateListener();
+    this.unbindDocumentPointerHandler();
   },
   created() {
     this.$emit("created", this);
@@ -268,6 +329,102 @@ export default {
         this.isWindowMaximized = Boolean(state && state.isMaximized);
       } catch (e) {
         this.isWindowMaximized = false;
+      }
+    },
+    normalizeCustomMenuItems(raw = []) {
+      if (!Array.isArray(raw)) return [];
+      return raw
+        .filter(
+          (item) =>
+            item &&
+            item.visible !== false &&
+            item.type !== "separator" &&
+            String(item.label || "").trim().length > 0
+        )
+        .map((item) => ({
+          path: Array.isArray(item.path) ? item.path : [],
+          label: String(item.label || "").trim(),
+          submenu: Array.isArray(item.submenu)
+            ? item.submenu.filter((sub) => sub && sub.visible !== false)
+            : [],
+        }));
+    },
+    async loadCustomMenuStructure() {
+      const ipc = this.getIpcRenderer();
+      if (!ipc || !this.isCustomWindowFrame) {
+        this.customMenuItems = [];
+        this.activeCustomMenuIndex = -1;
+        return;
+      }
+      try {
+        const raw = await ipc.invoke("menu:get-structure");
+        this.customMenuItems = this.normalizeCustomMenuItems(raw);
+      } catch (e) {
+        this.customMenuItems = [];
+      }
+    },
+    bindMenuTemplateListener() {
+      const ipc = this.getIpcRenderer();
+      if (!ipc || !this.isCustomWindowFrame) return;
+      this._menuTemplateHandler = (_event, payload) => {
+        this.customMenuItems = this.normalizeCustomMenuItems(payload);
+        this.activeCustomMenuIndex = -1;
+      };
+      ipc.on("menu-template-updated", this._menuTemplateHandler);
+    },
+    unbindMenuTemplateListener() {
+      const ipc = this.getIpcRenderer();
+      if (!ipc || !this._menuTemplateHandler) return;
+      ipc.removeListener("menu-template-updated", this._menuTemplateHandler);
+      this._menuTemplateHandler = null;
+    },
+    bindDocumentPointerHandler() {
+      if (this._documentPointerHandler) return;
+      this._documentPointerHandler = (ev) => {
+        if (this.activeCustomMenuIndex < 0) return;
+        const root = this.$el;
+        if (!root || !root.contains(ev.target)) {
+          this.activeCustomMenuIndex = -1;
+        }
+      };
+      document.addEventListener("mousedown", this._documentPointerHandler, true);
+    },
+    unbindDocumentPointerHandler() {
+      if (!this._documentPointerHandler) return;
+      document.removeEventListener(
+        "mousedown",
+        this._documentPointerHandler,
+        true
+      );
+      this._documentPointerHandler = null;
+    },
+    toggleCustomMenu(index) {
+      const menu = this.customMenuItems[index];
+      if (!menu) return;
+      const hasSubmenu = Array.isArray(menu.submenu) && menu.submenu.length > 0;
+      if (!hasSubmenu) {
+        this.runCustomMenuItem(menu);
+        return;
+      }
+      this.activeCustomMenuIndex =
+        this.activeCustomMenuIndex === index ? -1 : index;
+    },
+    onCustomMenuMouseEnter(index) {
+      if (this.activeCustomMenuIndex >= 0) {
+        this.activeCustomMenuIndex = index;
+      }
+    },
+    async runCustomMenuItem(item) {
+      const ipc = this.getIpcRenderer();
+      if (!ipc || !item) return;
+      const path = Array.isArray(item.path) ? item.path : [];
+      if (!path.length) return;
+      try {
+        await ipc.invoke("menu:run-path", { path });
+      } catch (e) {
+        //
+      } finally {
+        this.activeCustomMenuIndex = -1;
       }
     },
     windowControl(action) {
@@ -360,6 +517,16 @@ export default {
 };
 </script>
 <style>
+.app-top-toolbar {
+  background: #1e1e1e !important;
+}
+
+.app-top-toolbar .v-toolbar__content {
+  background: #1e1e1e !important;
+  padding-left: 8px !important;
+  padding-right: 8px !important;
+}
+
 .app-top-toolbar .v-btn.v-btn--icon {
   width: 40px !important;
   height: 40px !important;
@@ -395,16 +562,18 @@ export default {
 /* Reserve space for Windows caption buttons when titleBarOverlay is enabled. */
 .app-top-toolbar.app-top-toolbar--custom-frame {
   position: relative !important;
-  min-height: 92px !important;
-  height: 92px !important;
+  min-height: 112px !important;
+  height: 112px !important;
+  background: #1e1e1e !important;
 }
 
 .app-top-toolbar.app-top-toolbar--custom-frame .v-toolbar__content {
-  margin-top: 28px !important;
+  margin-top: 48px !important;
   height: 64px !important;
   min-height: 64px !important;
-  padding-left: 0 !important;
-  padding-right: 0 !important;
+  padding-left: 8px !important;
+  padding-right: 8px !important;
+  background: #1e1e1e !important;
 }
 
 .app-top-toolbar .window-frame-row {
@@ -412,14 +581,22 @@ export default {
   top: 0;
   left: 0;
   right: 0;
-  height: 28px;
+  height: 48px;
   display: flex;
-  align-items: center;
+  align-items: flex-start;
   justify-content: space-between;
-  padding: 0 4px 0 10px;
-  background: #0c2246;
+  padding: 2px 4px 0 10px;
+  background: #1e1e1e;
   -webkit-app-region: drag;
   z-index: 4;
+}
+
+.app-top-toolbar .window-frame-left {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  min-width: 0;
+  gap: 0;
 }
 
 .app-top-toolbar .window-overlay-caption {
@@ -427,10 +604,89 @@ export default {
   align-items: center;
   gap: 6px;
   min-width: 0;
-  max-width: calc(100% - 130px);
+  max-width: 300px;
   color: rgba(234, 241, 255, 0.96);
   pointer-events: none;
   user-select: none;
+}
+
+.app-top-toolbar .window-menubar {
+  display: inline-flex;
+  align-items: stretch;
+  min-width: 0;
+  margin-top: 1px;
+  -webkit-app-region: no-drag;
+}
+
+.app-top-toolbar .window-menubar__item-wrap {
+  position: relative;
+  display: inline-flex;
+}
+
+.app-top-toolbar .window-menubar__item {
+  height: 24px;
+  padding: 0 8px;
+  border: 0;
+  background: transparent;
+  color: #e7eefb;
+  font-size: 12px;
+  line-height: 24px;
+  border-radius: 4px;
+  cursor: pointer;
+}
+
+.app-top-toolbar .window-menubar__item:hover,
+.app-top-toolbar .window-menubar__item--active {
+  background: rgba(86, 131, 201, 0.28);
+}
+
+.app-top-toolbar .window-menubar__dropdown {
+  position: absolute;
+  top: 100%;
+  left: 0;
+  min-width: 220px;
+  padding: 6px 0;
+  border-radius: 8px;
+  border: 1px solid rgba(132, 170, 228, 0.35);
+  background: #102a54;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.34);
+  z-index: 20;
+}
+
+.app-top-toolbar .window-menubar__separator {
+  height: 1px;
+  margin: 6px 10px;
+  background: rgba(153, 188, 230, 0.24);
+}
+
+.app-top-toolbar .window-menubar__subitem {
+  width: 100%;
+  height: 28px;
+  border: 0;
+  background: transparent;
+  color: #ecf3ff;
+  padding: 0 10px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 12px;
+  cursor: pointer;
+  text-align: left;
+}
+
+.app-top-toolbar .window-menubar__subitem:hover:not(:disabled) {
+  background: rgba(86, 131, 201, 0.28);
+}
+
+.app-top-toolbar .window-menubar__subitem:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.app-top-toolbar .window-menubar__subitem-accel {
+  color: rgba(214, 227, 248, 0.76);
+  font-size: 11px;
+  padding-left: 8px;
 }
 
 .app-top-toolbar .window-overlay-caption-sr {
@@ -445,39 +701,51 @@ export default {
 .app-top-toolbar .window-controls {
   display: inline-flex;
   align-items: center;
-  gap: 2px;
+  gap: 0;
+  margin-top: 2px;
   -webkit-app-region: no-drag;
 }
 
 .app-top-toolbar .window-control-btn.v-btn.v-btn--icon {
-  width: 30px !important;
-  height: 22px !important;
-  min-width: 30px !important;
-  border-radius: 6px !important;
-  border: 1px solid rgba(145, 175, 224, 0.28) !important;
-  background: rgba(9, 27, 56, 0.7) !important;
+  width: 40px !important;
+  height: 30px !important;
+  min-width: 40px !important;
+  margin: 0 !important;
+  border-radius: 0 !important;
+  border: none !important;
+  background: transparent !important;
   box-shadow: none !important;
   color: #e7eefb !important;
+  transition: color 120ms ease, opacity 120ms ease;
+}
+
+.app-top-toolbar .window-control-btn.v-btn.v-btn--icon::before {
+  border-radius: 0 !important;
 }
 
 .app-top-toolbar .window-control-btn.v-btn.v-btn--icon:hover {
   transform: none !important;
-  filter: brightness(1.08);
+  filter: none;
+  background: transparent !important;
   box-shadow: none !important;
+  opacity: 0.9;
+}
+
+.app-top-toolbar .window-control-btn.v-btn.v-btn--icon:active {
+  box-shadow: none !important;
+  background: transparent !important;
+  opacity: 0.75;
 }
 
 .app-top-toolbar .window-control-btn .v-icon {
-  font-size: 16px !important;
+  font-size: 18px !important;
   color: #e7eefb !important;
 }
 
-.app-top-toolbar .window-control-btn--close.v-btn.v-btn--icon {
-  border-color: rgba(255, 138, 138, 0.4) !important;
-}
-
 .app-top-toolbar .window-control-btn--close.v-btn.v-btn--icon:hover {
-  background: rgba(205, 52, 68, 0.86) !important;
-  border-color: rgba(255, 174, 174, 0.5) !important;
+  background: transparent !important;
+  box-shadow: none !important;
+  opacity: 0.9;
 }
 
 .app-top-toolbar .window-overlay-caption__text {

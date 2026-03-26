@@ -7,6 +7,7 @@ const path = require("path");
 const request = require("request");
 const request_promise = require("request-promise");
 const progress = require("request-progress");
+const { pathToFileURL } = require("url");
 let localBoardName = "";
 let localPlugins = {};
 
@@ -347,88 +348,203 @@ const plugins = function (boardInfo) {
   return lpg.categories;
 };
 
-const listOnlinePlugin = function () {
-  const jsonUrl = "https://woottinan.github.io/kbide-board-repo/plugins.json";
+const listOnlinePlugin = function (query = {}) {
+  const candidateUrls = [
+    "https://woottinan.github.io/kbide-board-repo/plugins.json",
+    "https://raw.githubusercontent.com/woottinan/kbide-board-repo/main/plugins.json",
+    "https://raw.githubusercontent.com/woottinan/kbide-board-repo/master/plugins.json",
+  ];
+  const localAppData = process && process.env ? process.env.LOCALAPPDATA : "";
+  const repoRoots = [
+    path.resolve(process.cwd(), "..", "kbide-board-repo"),
+    path.resolve(process.cwd(), "kbide-board-repo"),
+    localAppData
+      ? path.resolve(localAppData, "Programs", "kbide-board-repo")
+      : "",
+    localAppData
+      ? path.resolve(localAppData, "Programs", "KBProIDE", "..", "kbide-board-repo")
+      : "",
+  ].filter(Boolean);
+  const localPaths = [
+    path.resolve(process.cwd(), "plugins.json"),
+    ...repoRoots.map((root) => path.resolve(root, "plugins.json")),
+  ];
 
-  return new Promise(function (resolve, reject) {
-    fetch(jsonUrl)
-      .then(function (res) {
-        if (!res.ok) throw new Error("Network response was not ok");
-        return res.json();
-      })
-      .then(function (data) {
-        function normalizeName(text) {
-          return String(text || "")
-            .toLowerCase()
-            .replace(/[\s_\-]/g, "")
-            .trim();
-        }
+  const resolveMirrorPath = (rawUrl) => {
+    const url = String(rawUrl || "");
+    const m = url.match(
+      /^https?:\/\/woottinan\.github\.io\/kbide-board-repo\/(.+)$/i
+    );
+    if (!m || !m[1]) return null;
+    const rel = m[1].replace(/\//g, path.sep);
+    for (const root of [...new Set(repoRoots)]) {
+      const abs = path.resolve(root, rel);
+      if (fs.existsSync(abs)) {
+        return abs;
+      }
+    }
+    return null;
+  };
 
-        function normalizeVersion(v) {
-          return String(v || "")
-            .toLowerCase()
-            .replace(/^v/, "") // ตัด v ด้านหน้า
-            .replace(/\s/g, "") // ตัดช่องว่าง
-            .replace(/\./g, "") // 1.0.0 → 100
-            .trim();
-        }
+  const normalizeName = (text) =>
+    String(text || "")
+      .toLowerCase()
+      .replace(/[\s_\-]/g, "")
+      .trim();
 
-        const installedPluginsMap = {};
-        const allInstalled =
-          localPlugins && localPlugins.plugins
-            ? Object.values(localPlugins.plugins)
-            : [];
+  const normalizeVersion = (v) =>
+    String(v || "")
+      .toLowerCase()
+      .replace(/^v/, "")
+      .replace(/\s/g, "")
+      .replace(/\./g, "")
+      .trim();
 
-        allInstalled.forEach(function (p) {
-          var rawName =
-            p.category && p.category.name
-              ? p.category.name
-              : p.name
-              ? p.name
-              : p.title
-              ? p.title
-              : "";
+  const normalizePayload = (raw) => {
+    if (Array.isArray(raw)) return raw;
+    if (raw && Array.isArray(raw.plugins)) return raw.plugins;
+    if (raw && Array.isArray(raw.items)) return raw.items;
+    if (raw && raw.data && Array.isArray(raw.data)) return raw.data;
+    throw new Error("invalid plugins payload");
+  };
 
-          var rawVersion =
-            p.category && p.category.version
-              ? p.category.version
-              : p.version
-              ? p.version
-              : "";
+  const hydrateAssets = (plugins) =>
+    (Array.isArray(plugins) ? plugins : []).map((p) => {
+      const item = { ...p };
+      const localImage = resolveMirrorPath(item.image);
+      if (localImage) {
+        item.image = pathToFileURL(localImage).href;
+      }
+      const localZip = resolveMirrorPath(item.download_url);
+      if (localZip) {
+        item.__local_download_path = localZip;
+      }
+      return item;
+    });
 
-          const name = normalizeName(rawName);
-          const version = normalizeVersion(rawVersion);
-
-          if (name && version) {
-            installedPluginsMap[name] = version;
-          }
-        });
-
-        // ✅ DEBUG: แสดง plugins ที่ตรงกัน (จะไม่โชว์ใน online)
-        console.log("✅ Matched plugins (not shown):", installedPluginsMap);
-
-        const filtered = data.filter(function (op) {
-          const name = normalizeName(op.name);
-          const version = normalizeVersion(op.version);
-          if (!name || !version) return true;
-
-          const localVersion = installedPluginsMap[name];
-          return !localVersion || localVersion !== version;
-        });
-
-        resolve({ plugins: filtered, meta: {} });
-      })
-      .catch(function (err) {
-        console.error("❌ list online plugin error:", err.message || err);
-        reject(err);
+  const applyQuery = (plugins) => {
+    let result = Array.isArray(plugins) ? plugins.slice() : [];
+    const term =
+      query &&
+      query.filter &&
+      query.filter.filter2 &&
+      query.filter.filter2.title &&
+      typeof query.filter.filter2.title.contains === "string"
+        ? query.filter.filter2.title.contains.toLowerCase().trim()
+        : "";
+    if (term) {
+      result = result.filter((p) => {
+        const title = String(p.title || p.name || "").toLowerCase();
+        const keywords = String(p.keywords || "").toLowerCase();
+        return title.includes(term) || keywords.includes(term);
       });
+    }
+
+    const installedPluginsMap = {};
+    const allInstalled =
+      localPlugins && localPlugins.plugins
+        ? Object.values(localPlugins.plugins)
+        : [];
+    allInstalled.forEach((p) => {
+      const rawName =
+        p.category && p.category.name
+          ? p.category.name
+          : p.name
+          ? p.name
+          : p.title
+          ? p.title
+          : "";
+      const rawVersion =
+        p.category && p.category.version
+          ? p.category.version
+          : p.version
+          ? p.version
+          : "";
+      const name = normalizeName(rawName);
+      const version = normalizeVersion(rawVersion);
+      if (name && version) installedPluginsMap[name] = version;
+    });
+    result = result.filter((op) => {
+      const name = normalizeName(op.name);
+      const version = normalizeVersion(op.version);
+      if (!name || !version) return true;
+      const localVersion = installedPluginsMap[name];
+      return !localVersion || localVersion !== version;
+    });
+
+    const limit = Math.max(1, Number(query && query.limit) || result.length || 1);
+    const offsetRaw = Number(query && query.offset);
+    const offset = Number.isFinite(offsetRaw) ? Math.max(0, offsetRaw) : 0;
+    const pageRaw = Number(query && query.page);
+    const page =
+      Number.isFinite(pageRaw) && pageRaw > 0 ? Math.floor(pageRaw) : 1;
+    const sliced = result.slice(offset, offset + limit);
+    const nextOffset = offset + limit < result.length ? offset + limit : null;
+    return {
+      plugins: sliced,
+      meta: { page, next_offset: nextOffset, total: result.length },
+    };
+  };
+
+  return new Promise(async (resolve) => {
+    let lastError = null;
+
+    for (const p of [...new Set(localPaths)]) {
+      try {
+        if (!p || !fs.existsSync(p)) continue;
+        const raw = JSON.parse(fs.readFileSync(p, "utf8"));
+        return resolve(applyQuery(hydrateAssets(normalizePayload(raw))));
+      } catch (e) {
+        lastError = e;
+      }
+    }
+
+    for (const url of candidateUrls) {
+      try {
+        const controller = new AbortController();
+        const timer = setTimeout(() => controller.abort(), 7000);
+        const res = await fetch(url, {
+          cache: "no-store",
+          signal: controller.signal,
+        });
+        clearTimeout(timer);
+        if (!res.ok) {
+          lastError = new Error(`HTTP ${res.status} (${url})`);
+          continue;
+        }
+        const raw = await res.json();
+        return resolve(applyQuery(hydrateAssets(normalizePayload(raw))));
+      } catch (e) {
+        lastError = e;
+      }
+    }
+
+    console.warn(
+      "[PluginManager] list online plugin error, fallback to empty list:",
+      lastError && lastError.message ? lastError.message : String(lastError)
+    );
+    resolve({
+      plugins: [],
+      meta: {
+        page: Number(query && query.page) > 0 ? Math.floor(Number(query.page)) : 1,
+        next_offset: null,
+        total: 0,
+      },
+    });
   });
 };
-
 const installOnlinePlugin = function (info, cb) {
   let targetDir = util.pluginDir;
 
   return new Promise((resolve, reject) => {
+    const localDownload =
+      info.__local_download_path && fs.existsSync(info.__local_download_path)
+        ? info.__local_download_path
+        : null;
+    if (localDownload) {
+      return resolve(localDownload);
+    }
+
     let zipUrl = "";
 
     // ✅ ลองใช้ download_url ก่อน
@@ -603,3 +719,6 @@ export default {
   restorePlugin,
   publishPlugin,
 };
+
+
+

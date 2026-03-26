@@ -230,7 +230,7 @@
     <app-updater />
 
     <!-- Welcome dialog -->
-    <v-dialog persistent v-model="firstUseDialog" max-width="520">
+    <v-dialog persistent v-model="firstUseDialog" max-width="560" content-class="welcome-dialog">
       <v-card>
         <v-card-title>
           <span class="headline">Welcome to KBIDE</span>
@@ -307,17 +307,17 @@
           <v-spacer />
           <v-tooltip bottom>
             <template v-slot:activator="{ on }">
-              <v-btn v-on="on" color="blue darken-1" flat @click="skipTour">
+              <v-btn v-on="on" class="welcome-btn welcome-btn--success" style="color:#fff !important;background:linear-gradient(135deg,#22b455 0%,#1b9a47 100%) !important;border:1px solid rgba(41,171,92,.95) !important;box-shadow:0 5px 12px rgba(20,108,53,.28) !important;" @click="skipTour">
                 SKIP IT
               </v-btn>
             </template>
             <span>You can start again in Help > IDE Tour</span>
           </v-tooltip>
 
-          <v-btn color="blue darken-1" flat @click="startTour('en')">
+          <v-btn class="welcome-btn welcome-btn--primary" @click="startTour('en')">
             START TOUR
           </v-btn>
-          <v-btn color="blue darken-1" flat @click="startTour('th')">
+          <v-btn class="welcome-btn welcome-btn--secondary" @click="startTour('th')">
             แสดงคำแนะนำภาษาไทย
           </v-btn>
         </v-card-actions>
@@ -368,6 +368,8 @@ import AppEvents from "./event";
 import util from "@/engine/utils";
 import TourSteps from "./tour";
 const electron = require("electron");
+const fs = require("fs");
+const path = require("path");
 //========= updating =========//
 import AppUpdater from "@/engine/updater/AppUpdater";
 
@@ -388,6 +390,7 @@ export default {
     return {
       expanded: true,
       toolbarHeight: 64,
+      _toolbarHeightRaf: null,
 
       // เปิดครั้งแรกตามค่าที่บันทึก; ถ้ายังไม่เคยตั้ง ให้ถือว่า true = ให้โชว์
       firstUseDialog: this.$global.setting.firstUse !== false,
@@ -416,6 +419,15 @@ export default {
   },
   mounted() {
     this.toolbarHeight = this.detectToolbarHeight();
+    this.$nextTick(() => this.syncToolbarHeight());
+    window.addEventListener("resize", this.syncToolbarHeight);
+  },
+  beforeDestroy() {
+    window.removeEventListener("resize", this.syncToolbarHeight);
+    if (this._toolbarHeightRaf) {
+      cancelAnimationFrame(this._toolbarHeightRaf);
+      this._toolbarHeightRaf = null;
+    }
   },
   async created() {
     AppEvents.forEach((item) => {
@@ -484,15 +496,39 @@ export default {
           electron.ipcRenderer &&
           typeof electron.ipcRenderer.sendSync === "function"
         ) {
-          const mode = electron.ipcRenderer.sendSync("window-frame-mode");
+            const mode = electron.ipcRenderer.sendSync("window-frame-mode");
           if (mode && typeof mode.custom === "boolean") {
-            return mode.custom ? 92 : 64;
+            return mode.custom ? 112 : 64;
           }
         }
       } catch (e) {
         //
       }
       return 64;
+    },
+    syncToolbarHeight() {
+      if (this._toolbarHeightRaf) {
+        cancelAnimationFrame(this._toolbarHeightRaf);
+        this._toolbarHeightRaf = null;
+      }
+      this._toolbarHeightRaf = requestAnimationFrame(() => {
+        this._toolbarHeightRaf = null;
+        const tbComp = this.$refs && this.$refs.toolbar;
+        const tbEl = tbComp && tbComp.$el ? tbComp.$el : null;
+        if (tbEl && typeof tbEl.getBoundingClientRect === "function") {
+          const next = Math.round(tbEl.getBoundingClientRect().height || 0);
+          if (next > 0) {
+            this.toolbarHeight = next;
+            return;
+          }
+        }
+        const noToolbar =
+          (this.$route && this.$route.meta && this.$route.meta.public) ||
+          (this.$global &&
+            this.$global.editor &&
+            Number(this.$global.editor.mode) === 4);
+        this.toolbarHeight = noToolbar ? 0 : this.detectToolbarHeight();
+      });
     },
 
     /* ---------- Toolbar helpers (safe) ---------- */
@@ -517,6 +553,7 @@ export default {
 
     async renderComponents() {
       await this.createToolbar();
+      this.syncToolbarHeight();
     },
 
     async createToolbar(t) {
@@ -538,6 +575,7 @@ export default {
         tb.processToolbar(tb);
         await this.loadAppPackage();
         tb.processAppToolbar(tb);
+        this.$nextTick(() => this.syncToolbarHeight());
       } catch (e) {
         console.warn("[App] createToolbar error:", e);
       }
@@ -836,16 +874,70 @@ export default {
           "https://raw.githubusercontent.com/woottinan/kbide-board-repo/master/update.json",
         ];
         let json = null;
-        for (const u of urls) {
-          const res = await fetch(u, { cache: "no-store" });
-          if (res.ok) {
-            json = await res.json();
-            break;
+        let lastError = null;
+
+        const base = process.cwd ? process.cwd() : "";
+        const exeDir =
+          process && process.execPath ? path.dirname(process.execPath) : "";
+        const localAppData =
+          process && process.env ? process.env.LOCALAPPDATA : "";
+        const localPaths = [
+          path.resolve(base, "update.json"),
+          path.resolve(base, "..", "kbide-board-repo", "update.json"),
+          path.resolve(__dirname || "", "..", "..", "update.json"),
+          path.resolve(exeDir, "..", "kbide-board-repo", "update.json"),
+          localAppData
+            ? path.resolve(localAppData, "Programs", "kbide-board-repo", "update.json")
+            : "",
+          localAppData
+            ? path.resolve(localAppData, "Programs", "KBProIDE", "..", "kbide-board-repo", "update.json")
+            : "",
+        ].filter(Boolean);
+
+        for (const p of [...new Set(localPaths)]) {
+          try {
+            if (!p || !fs.existsSync(p)) continue;
+            const raw = fs.readFileSync(p, "utf8");
+            const parsed = JSON.parse(raw);
+            if (parsed) {
+              json = parsed;
+              break;
+            }
+          } catch (e) {
+            lastError = e;
           }
         }
-        if (!json) throw new Error("โหลด update.json ไม่สำเร็จ");
 
-        // ทำให้ description เป็น array เสมอ
+        if (!json) {
+          for (const u of urls) {
+            try {
+              const controller = new AbortController();
+              const timeout = setTimeout(() => controller.abort(), 5000);
+              const res = await fetch(u, {
+                cache: "no-store",
+                signal: controller.signal,
+              });
+              clearTimeout(timeout);
+              if (!res.ok) {
+                lastError = new Error(`HTTP ${res.status} (${u})`);
+                continue;
+              }
+              json = await res.json();
+              if (json) break;
+            } catch (e) {
+              lastError = e;
+            }
+          }
+        }
+
+        if (!json) {
+          throw new Error(
+            `��Ŵ update.json ��������${
+              lastError && lastError.message ? `: ${lastError.message}` : ""
+            }`
+          );
+        }
+
         this.updates = (json || []).map((x) => ({
           ...x,
           description: Array.isArray(x.description)
@@ -975,7 +1067,156 @@ export default {
   height: 26px !important;
 }
 #appRoot #inspire > .application--wrap > main.v-content {
-  padding-top: var(--kb-toolbar-height, 64px) !important;
+  padding-top: 0 !important;
 }
 /* อย่าใส่ .v-tour-highlight { pointer-events: none } เพราะจะกันคลิก */
+
+.welcome-dialog .v-card {
+  border-radius: 16px !important;
+  border: 1px solid rgba(118, 156, 210, 0.35) !important;
+  background: linear-gradient(180deg, #f6f9ff 0%, #edf3ff 100%) !important;
+  box-shadow: 0 18px 42px rgba(7, 22, 52, 0.35) !important;
+  overflow: hidden;
+}
+
+.welcome-dialog .v-card__title {
+  background: linear-gradient(135deg, #0f2449 0%, #132b55 100%) !important;
+  border-bottom: 1px solid rgba(157, 192, 245, 0.32) !important;
+  padding: 14px 18px !important;
+}
+
+.welcome-dialog .v-card__title .headline {
+  font-size: 33px !important;
+  font-weight: 800 !important;
+  letter-spacing: 0.3px;
+  color: #eef4ff !important;
+}
+
+.welcome-dialog .v-card__text {
+  padding: 16px 18px 10px !important;
+  color: #11274d;
+}
+
+.welcome-dialog .v-card__text .title {
+  margin-bottom: 10px !important;
+  font-size: 19px !important;
+  font-weight: 700 !important;
+  color: #153263 !important;
+}
+
+.welcome-dialog .update-block {
+  margin-top: 8px;
+  padding: 12px 14px;
+  border: 1px solid rgba(124, 166, 222, 0.48);
+  border-radius: 12px;
+  background: #ffffff;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.95),
+    0 6px 16px rgba(12, 34, 70, 0.08);
+  max-height: 225px;
+  overflow: auto;
+}
+
+.welcome-dialog .update-list {
+  margin: 6px 0 0 18px;
+}
+
+.welcome-dialog .all-versions-link {
+  color: #0d3c80;
+  font-weight: 700;
+}
+
+.welcome-dialog .v-card__actions {
+  padding: 10px 14px 14px !important;
+  gap: 6px;
+  border-top: 1px solid rgba(142, 176, 228, 0.35);
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.78), rgba(238, 245, 255, 0.78));
+}
+
+.welcome-dialog .v-card__actions .v-btn {
+  border-radius: 10px !important;
+  font-weight: 700 !important;
+  letter-spacing: 0.2px !important;
+  text-transform: none !important;
+  min-width: 96px;
+}
+
+.welcome-dialog .v-card__actions .v-btn:nth-child(2) {
+  color: #17396d !important;
+  border: 1px solid rgba(96, 136, 198, 0.55) !important;
+  background: #f6fbff !important;
+}
+
+.welcome-dialog .v-card__actions .v-btn:nth-child(3) {
+  color: #ffffff !important;
+  background: linear-gradient(135deg, #0f5ac7 0%, #1b6de0 100%) !important;
+  box-shadow: 0 6px 14px rgba(24, 93, 194, 0.3);
+}
+
+.welcome-dialog .v-card__actions .v-btn:nth-child(4) {
+  color: #0b3a73 !important;
+  border: 1px solid rgba(106, 150, 219, 0.55) !important;
+  background: #edf5ff !important;
+}
+
+.welcome-dialog .v-card__actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+.welcome-dialog .v-card__actions .welcome-btn {
+  min-width: 112px !important;
+  height: 38px !important;
+  border-radius: 10px !important;
+  font-weight: 700 !important;
+  letter-spacing: 0.2px !important;
+  text-transform: none !important;
+  box-shadow: none !important;
+  transition: all 0.15s ease;
+}
+
+.welcome-dialog .v-card__actions .welcome-btn .v-btn__content {
+  color: inherit !important;
+}
+
+.welcome-dialog .v-card__actions .welcome-btn--primary,
+.welcome-dialog .v-card__actions .welcome-btn--success {
+  color: #ffffff !important;
+  background: linear-gradient(135deg, #22b455 0%, #1b9a47 100%) !important;
+  border: 1px solid rgba(41, 171, 92, 0.95) !important;
+  box-shadow: 0 5px 12px rgba(20, 108, 53, 0.28) !important;
+}
+
+.welcome-dialog .v-card__actions .welcome-btn--primary:hover,
+.welcome-dialog .v-card__actions .welcome-btn--success:hover {
+  filter: brightness(1.05);
+}
+
+.welcome-dialog .v-card__actions .welcome-btn--ghost {
+  color: #ffffff !important;
+  background: linear-gradient(135deg, #163b72 0%, #0f2e5d 100%) !important;
+  border: 1px solid rgba(62, 106, 173, 0.9) !important;
+  box-shadow: 0 5px 12px rgba(10, 32, 68, 0.24) !important;
+}
+
+.welcome-dialog .v-card__actions .welcome-btn--ghost:hover {
+  filter: brightness(1.06);
+}
+
+.welcome-dialog .v-card__actions .welcome-btn--secondary {
+  color: #ffffff !important;
+  background: linear-gradient(135deg, #163b72 0%, #0f2e5d 100%) !important;
+  border: 1px solid rgba(62, 106, 173, 0.9) !important;
+  box-shadow: 0 5px 12px rgba(10, 32, 68, 0.24) !important;
+}
+
+.welcome-dialog .v-card__actions .welcome-btn--secondary:hover {
+  filter: brightness(1.06);
+}
 </style>
+
+
+
+
+

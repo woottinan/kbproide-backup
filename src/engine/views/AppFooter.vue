@@ -3,7 +3,7 @@
     height="23"
     style="z-index: 99999"
     min-height="10"
-    class="grey lighten-3"
+    class="kbide-status-footer"
   >
     <v-layout row wrap>
       <v-flex xs4>
@@ -119,3 +119,29 @@ export default {
   },
 };
 </script>
+<style scoped>
+.kbide-status-footer {
+  position: fixed !important;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  width: 100%;
+  z-index: 100000 !important;
+  background: #1e1e1e !important;
+  border-top: 1px solid rgba(148, 163, 184, 0.25);
+}
+
+.kbide-status-footer .v-card {
+  box-shadow: none !important;
+  background: transparent !important;
+}
+
+.kbide-status-footer .caption {
+  color: #e2e8f0 !important;
+  font-weight: 600;
+}
+
+.kbide-status-footer .v-icon {
+  color: #e2e8f0 !important;
+}
+</style>

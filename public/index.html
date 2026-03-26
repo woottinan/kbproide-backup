@@ -4,7 +4,7 @@
     <meta charset="utf-8">
     <meta http-equiv="X-UA-Compatible" content="IE=edge">
     <meta name="viewport" content="width=device-width,initial-scale=1.0">
-    <title>KBIDE </title>
+    <title>KBIDE 2.0.0</title>
     <!-- <link href='https://fonts.googleapis.com/css?family=Roboto:300,400,500,700%7CMaterial+Icons' rel="stylesheet"> -->
 
     <!-- Code snippet to speed up Google Fonts rendering: googlefonts.3perf.com -->
@@ -25,17 +25,7 @@
 
     <script>
       (function bootstrapAppTitle() {
-        let appVersion = "";
-        try {
-          const { ipcRenderer } = require("electron");
-          appVersion = ipcRenderer.sendSync("app-get-version") || "";
-        } catch (err) {
-          appVersion = "";
-        }
-
-        document.title += appVersion
-          ? "  v" + appVersion + " By Maker Asia | PRINCEBOT CO., LTD."
-          : " By Maker Asia | PRINCEBOT CO., LTD.";
+        document.title = "KBIDE 2.0.0";
 
         if (window.Tone && typeof window.Tone.start === "function") {
           window.Tone.start();
@@ -52,6 +42,10 @@
       html{
         overflow-x : hidden !important;
         overflow-y : hidden !important;
+        background: #1E1E1E !important;
+      }
+      body {
+        background: #1E1E1E !important;
       }
       .v-icon {
         font-size: inherit;
@@ -67,7 +61,7 @@
       <strong>We're sorry but vma doesn't work properly without JavaScript enabled. Please enable it to continue.</strong>
     </noscript>
     <div id="app" data-app>
-      <div style="background-color: #ffffff; display : flex; flex-direction: column; justify-content: center; align-items: center; text-align: center; min-height: 100vh;">
+      <div style="background-color: #1E1E1E; color: #E5E7EB; display : flex; flex-direction: column; justify-content: center; align-items: center; text-align: center; min-height: 100vh;">
         <p class="loading">Loading </p>
       </div>
     </div>

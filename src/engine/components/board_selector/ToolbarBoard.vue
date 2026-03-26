@@ -295,15 +295,8 @@
                           </h4>
                           <v-img
                             contain
-                            v-if="data.image.startsWith('http') === true"
                             class="board-image"
-                            :src="data.image"
-                          />
-                          <v-img
-                            contain
-                            v-else
-                            class="board-image"
-                            :src="`${data.git}raw/master/${data.image}`"
+                            :src="getOnlineBoardImagePath(data)"
                           />
                         </v-responsive>
                         <v-card-text>
@@ -453,6 +446,7 @@
 <script>
 const { shell } = require("electron");
 const fs = require("fs");
+const path = require("path");
 import bm from "@/engine/BoardManager";
 import util from "@/engine/utils";
 import { setTimeout } from "timers";
@@ -561,13 +555,63 @@ export default {
     },
     getBoardImagePath(data) {
       if (data.image && data.image.startsWith("http")) return data.image;
+      if (data.image && data.image.startsWith("file://")) return data.image;
 
       const baseDir = data.dir || ""; // absolute path
-      const imagePath = require("path").join(
+      const imagePath = path.join(
         baseDir,
         data.image || "static/display.jpg"
       );
       return "file://" + imagePath.replace(/\\/g, "/"); // for Windows path
+    },
+    getOnlineBoardImagePath(data) {
+      const image = String((data && data.image) || "").trim();
+      if (!image) {
+        return "/static/images/noimage.jpg";
+      }
+      if (image.startsWith("file://")) {
+        return image;
+      }
+      const localMirrorImage = this.resolveRepoMirrorAsset(image);
+      if (localMirrorImage) {
+        return localMirrorImage;
+      }
+      if (/^https?:\/\//i.test(image)) {
+        return image;
+      }
+      if (data && data.git) {
+        return `${data.git}raw/master/${image}`;
+      }
+      return "/static/images/noimage.jpg";
+    },
+    resolveRepoMirrorAsset(url) {
+      if (!/^https?:\/\//i.test(String(url || ""))) {
+        return null;
+      }
+      const m = String(url).match(
+        /^https?:\/\/woottinan\.github\.io\/kbide-board-repo\/(.+)$/i
+      );
+      if (!m || !m[1]) {
+        return null;
+      }
+      const localAppData = process && process.env ? process.env.LOCALAPPDATA : "";
+      const repoRoots = [
+        path.resolve(process.cwd(), "..", "kbide-board-repo"),
+        localAppData
+          ? path.resolve(localAppData, "Programs", "kbide-board-repo")
+          : "",
+        localAppData
+          ? path.resolve(localAppData, "Programs", "KBProIDE", "..", "kbide-board-repo")
+          : "",
+      ].filter(Boolean);
+      const relPath = m[1].replace(/\//g, path.sep);
+      for (const root of [...new Set(repoRoots)]) {
+        const abs = path.resolve(root, relPath);
+        if (fs.existsSync(abs)) {
+          return "file:///" + abs.replace(/\\/g, "/");
+        }
+      }
+      return null;
     },
 
     openLink(url) {

@@ -1,10 +1,12 @@
 <template>
   <div>
-    <v-divider></v-divider>
     <v-flex>
-      <v-subheader class="px-1 my-2">Editor Dark Mode</v-subheader>
-      <div class="my-3">
+      <v-subheader class="settings-subheader px-1 my-2"
+        >Editor Dark Mode</v-subheader
+      >
+      <div class="settings-switch-wrap my-3">
         <v-switch
+          class="settings-switch"
           v-model="$global.setting.editorDark"
           :label="`Enabled : ${$global.setting.editorDark ? 'ON' : 'OFF'}`"
         />
@@ -19,7 +21,7 @@ export default {
   mounted() {
     // ให้แน่ใจว่ามี key สำหรับ v-model
     if (typeof this.$global.setting.editorDark === "undefined") {
-      this.$set(this.$global.setting, "editorDark", false);
+      this.$set(this.$global.setting, "editorDark", true);
     }
     // โหลดค่าที่เคยบันทึกไว้
     const saved = localStorage.getItem("editorDark");

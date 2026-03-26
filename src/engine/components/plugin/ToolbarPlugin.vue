@@ -273,15 +273,7 @@
                     <v-list-tile-avatar size="60px">
                       <v-img
                         contain
-                        v-if="
-                          data.image && data.image.startsWith('http') === true
-                        "
-                        :src="data.image"
-                      />
-                      <v-img
-                        contain
-                        v-else
-                        :src="`${data.git}/raw/master/${data.image}`"
+                        :src="getOnlinePluginImagePath(data)"
                       />
                     </v-list-tile-avatar>
 
@@ -361,6 +353,7 @@ import PluginPublishForm from "./PluginPublishForm";
 
 const { shell } = require("electron");
 const fs = require("fs");
+const path = require("path");
 const request = require("request-promise");
 
 import util from "@/engine/utils";
@@ -458,6 +451,55 @@ export default {
 
     openLink(url) {
       if (url) shell.openExternal(url);
+    },
+    getOnlinePluginImagePath(data) {
+      const image = String((data && data.image) || "").trim();
+      if (!image) {
+        return "/static/images/noimage.jpg";
+      }
+      if (image.startsWith("file://")) {
+        return image;
+      }
+      const localMirrorImage = this.resolveRepoMirrorAsset(image);
+      if (localMirrorImage) {
+        return localMirrorImage;
+      }
+      if (/^https?:\/\//i.test(image)) {
+        return image;
+      }
+      if (data && data.git) {
+        return `${data.git}/raw/master/${image}`;
+      }
+      return "/static/images/noimage.jpg";
+    },
+    resolveRepoMirrorAsset(url) {
+      if (!/^https?:\/\//i.test(String(url || ""))) {
+        return null;
+      }
+      const m = String(url).match(
+        /^https?:\/\/woottinan\.github\.io\/kbide-board-repo\/(.+)$/i
+      );
+      if (!m || !m[1]) {
+        return null;
+      }
+      const localAppData = process && process.env ? process.env.LOCALAPPDATA : "";
+      const repoRoots = [
+        path.resolve(process.cwd(), "..", "kbide-board-repo"),
+        localAppData
+          ? path.resolve(localAppData, "Programs", "kbide-board-repo")
+          : "",
+        localAppData
+          ? path.resolve(localAppData, "Programs", "KBProIDE", "..", "kbide-board-repo")
+          : "",
+      ].filter(Boolean);
+      const relPath = m[1].replace(/\//g, path.sep);
+      for (const root of [...new Set(repoRoots)]) {
+        const abs = path.resolve(root, relPath);
+        if (fs.existsSync(abs)) {
+          return "file:///" + abs.replace(/\\/g, "/");
+        }
+      }
+      return null;
     },
 
     isOnline() {

@@ -56,7 +56,7 @@ Vue.use(VueTour);
 
 // ===== Boot Dark Mode ก่อนสร้างแอป =====
 const savedDark = localStorage.getItem("editorDark");
-const __BOOT_EDITOR_DARK__ = savedDark === "true";
+const __BOOT_EDITOR_DARK__ = savedDark === null ? true : savedDark === "true";
 document.body.classList.toggle("kbide-dark-page", __BOOT_EDITOR_DARK__);
 document.body.classList.toggle("kbide-dark-toolbar", __BOOT_EDITOR_DARK__);
 
@@ -113,7 +113,8 @@ try {
     await fs.writeFile(util.baseDir + "/INSTALLED", appVersion);
     localStorage.clear();
     // ค่าพื้นฐานหลังติดตั้งใหม่: ปิดดาร์กและลบคลาส
-    document.body.classList.remove("kbide-dark-page", "kbide-dark-toolbar");
+    localStorage.setItem("editorDark", "true");
+    document.body.classList.add("kbide-dark-page", "kbide-dark-toolbar");
   }
   //--------------------------------------//
   global.config = parseConfig();

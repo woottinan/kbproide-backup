@@ -13,10 +13,69 @@ const request = require("request");
 const progress = require("request-progress");
 //const db = Vue.prototype.$db;
 const request_promise = require("request-promise");
+const { pathToFileURL } = require("url");
 
 let listedBoards = [];
 let listedPackages = {};
 let listedPackagesBoard = "";
+
+const getLocalRepoRoots = () => {
+  const base = process.cwd ? process.cwd() : "";
+  const exeDir =
+    process && process.execPath ? path.dirname(process.execPath) : "";
+  const resourcesDir =
+    process && process.resourcesPath ? process.resourcesPath : "";
+  const localAppData = process && process.env ? process.env.LOCALAPPDATA : "";
+  return [
+    path.resolve(base, "..", "kbide-board-repo"),
+    path.resolve(base, "kbide-board-repo"),
+    path.resolve(exeDir, "..", "kbide-board-repo"),
+    path.resolve(exeDir, "..", "..", "kbide-board-repo"),
+    path.resolve(resourcesDir, "..", "kbide-board-repo"),
+    localAppData
+      ? path.resolve(localAppData, "Programs", "kbide-board-repo")
+      : "",
+    localAppData
+      ? path.resolve(
+          localAppData,
+          "Programs",
+          "KBProIDE",
+          "..",
+          "kbide-board-repo"
+        )
+      : "",
+  ].filter(Boolean);
+};
+
+const resolveMirrorFileFromUrl = (rawUrl) => {
+  const url = String(rawUrl || "");
+  const match = url.match(
+    /^https?:\/\/woottinan\.github\.io\/kbide-board-repo\/(.+)$/i
+  );
+  if (!match || !match[1]) return null;
+  const relativePath = match[1].replace(/\//g, path.sep);
+  for (const root of [...new Set(getLocalRepoRoots())]) {
+    const absPath = path.resolve(root, relativePath);
+    if (rfs.existsSync(absPath)) {
+      return absPath;
+    }
+  }
+  return null;
+};
+
+const hydrateOnlineBoardAssets = (boards) =>
+  (Array.isArray(boards) ? boards : []).map((board) => {
+    const item = { ...board };
+    const localImage = resolveMirrorFileFromUrl(item.image);
+    if (localImage) {
+      item.image = pathToFileURL(localImage).href;
+    }
+    const localZip = resolveMirrorFileFromUrl(item.download_url);
+    if (localZip) {
+      item.__local_download_path = localZip;
+    }
+    return item;
+  });
 
 const listBoard = async function () {
   let context = [];
@@ -177,22 +236,171 @@ const listPackage = async function (boardName, includePlatform = true) {
   return orderedContext;
 };
 
-const listOnlineBoard = function () {
-  const jsonUrl = "https://woottinan.github.io/kbide-board-repo/boards.json"; // ไฟล์ JSON ที่คุณอัปไว้บน GitHub
+const listOnlineBoard = function (query = {}) {
+  const candidateUrls = [
+    "https://woottinan.github.io/kbide-board-repo/boards.json",
+    "https://raw.githubusercontent.com/woottinan/kbide-board-repo/main/boards.json",
+    "https://raw.githubusercontent.com/woottinan/kbide-board-repo/master/boards.json",
+  ];
 
-  return new Promise((resolve, reject) => {
-    fetch(jsonUrl)
-      .then((res) => {
-        if (!res.ok) throw new Error("Network response was not ok");
-        return res.json();
-      })
-      .then((data) => {
-        resolve({ boards: data, meta: {} });
-      })
-      .catch((err) => {
-        console.error("❌ list online board error:", err.message || err);
-        reject(err);
-      });
+  const normalizePayload = (raw) => {
+    if (Array.isArray(raw)) {
+      return { boards: raw, meta: {} };
+    }
+    if (raw && Array.isArray(raw.boards)) {
+      return { boards: raw.boards, meta: raw.meta || {} };
+    }
+    if (raw && Array.isArray(raw.items)) {
+      return { boards: raw.items, meta: raw.meta || {} };
+    }
+    if (raw && raw.data && Array.isArray(raw.data)) {
+      return { boards: raw.data, meta: raw.meta || {} };
+    }
+    throw new Error("invalid boards payload");
+  };
+
+  const applyQuery = (boards, meta) => {
+    let result = Array.isArray(boards) ? boards.slice() : [];
+
+    const titleFilter =
+      query &&
+      query.filter &&
+      query.filter.title &&
+      typeof query.filter.title.contains === "string"
+        ? query.filter.title.contains.trim().toLowerCase()
+        : "";
+    if (titleFilter) {
+      result = result.filter((b) =>
+        String((b && (b.title || b.name)) || "")
+          .toLowerCase()
+          .includes(titleFilter)
+      );
+    }
+
+    const limit = Math.max(
+      1,
+      Number(query && query.limit) || result.length || 1
+    );
+    const offsetRaw = Number(query && query.offset);
+    const offset = Number.isFinite(offsetRaw) ? Math.max(0, offsetRaw) : 0;
+    const pageRaw = Number(query && query.page);
+    const page =
+      Number.isFinite(pageRaw) && pageRaw > 0 ? Math.floor(pageRaw) : 1;
+
+    const hasPagedMeta =
+      meta &&
+      (Number.isFinite(Number(meta.next_offset)) ||
+        Number.isFinite(Number(meta.page)) ||
+        Number.isFinite(Number(meta.total)));
+
+    if (!hasPagedMeta) {
+      const sliced = result.slice(offset, offset + limit);
+      const nextOffset = offset + limit < result.length ? offset + limit : null;
+      return {
+        boards: sliced,
+        meta: {
+          page,
+          next_offset: nextOffset,
+          total: result.length,
+        },
+      };
+    }
+
+    return {
+      boards: result,
+      meta: {
+        page: Number(meta.page) || page,
+        next_offset:
+          typeof meta.next_offset === "undefined" ? null : meta.next_offset,
+        total: Number(meta.total) || result.length,
+      },
+    };
+  };
+
+  return new Promise(async (resolve) => {
+    let lastError = null;
+    const base = process.cwd ? process.cwd() : "";
+    const localPaths = [
+      path.resolve(base, "boards.json"),
+      path.resolve(__dirname || "", "..", "..", "..", "boards.json"),
+      ...getLocalRepoRoots().map((root) => path.resolve(root, "boards.json")),
+    ].filter(Boolean);
+
+    const loadLocalBoards = () => {
+      for (const p of [...new Set(localPaths)]) {
+        try {
+          if (!p || !rfs.existsSync(p)) continue;
+          const rawText = rfs.readFileSync(p, "utf8");
+          const raw = JSON.parse(rawText);
+          const normalized = normalizePayload(raw);
+          return applyQuery(
+            hydrateOnlineBoardAssets(normalized.boards),
+            normalized.meta
+          );
+        } catch (e) {
+          lastError = e;
+        }
+      }
+      return null;
+    };
+
+    try {
+      // Prefer local mirror first to avoid noisy 404 logs when remote endpoint is down.
+      const localResult = loadLocalBoards();
+      if (localResult) {
+        return resolve(localResult);
+      }
+
+      for (const url of candidateUrls) {
+        try {
+          const controller = new AbortController();
+          const timer = setTimeout(() => controller.abort(), 7000);
+          const res = await fetch(url, {
+            cache: "no-store",
+            signal: controller.signal,
+          });
+          clearTimeout(timer);
+          if (!res.ok) {
+            lastError = new Error(`HTTP ${res.status} (${url})`);
+            continue;
+          }
+          const raw = await res.json();
+          const normalized = normalizePayload(raw);
+          return resolve(
+            applyQuery(hydrateOnlineBoardAssets(normalized.boards), normalized.meta)
+          );
+        } catch (e) {
+          lastError = e;
+        }
+      }
+
+      const fallbackLocalResult = loadLocalBoards();
+      if (fallbackLocalResult) {
+        return resolve(fallbackLocalResult);
+      }
+    } catch (e) {
+      lastError = e;
+    }
+
+    const msg =
+      lastError && lastError.message
+        ? lastError.message
+        : String(lastError || "list online board error");
+    console.warn(
+      "[BoardManager] list online board error, fallback to empty list:",
+      msg
+    );
+    resolve({
+      boards: [],
+      meta: {
+        page:
+          Number(query && query.page) > 0
+            ? Math.floor(Number(query.page))
+            : 1,
+        next_offset: null,
+        total: 0,
+      },
+    });
   });
 };
 
@@ -214,16 +422,33 @@ function validateZipFile(filePath) {
 
 const installOnlineBoard = function (info, cb) {
   return new Promise((resolve, reject) => {
-    let zipUrl = "";
+    const localDownloadFromMirror = resolveMirrorFileFromUrl(info.download_url);
+    const explicitLocalDownload =
+      typeof info.download_url === "string" &&
+      !/^https?:\/\//i.test(info.download_url) &&
+      rfs.existsSync(info.download_url)
+        ? info.download_url
+        : null;
+    const localDownload =
+      (info.__local_download_path && rfs.existsSync(info.__local_download_path)
+        ? info.__local_download_path
+        : null) ||
+      localDownloadFromMirror ||
+      explicitLocalDownload;
 
-    // ✅ ใช้ download_url เท่านั้น
+    if (localDownload) {
+      console.log("Installing board from local mirror:", localDownload);
+      return resolve(localDownload);
+    }
+
+    let zipUrl = "";
     if (info.download_url && /^https?:\/\//.test(info.download_url)) {
       zipUrl = info.download_url;
     } else {
-      return reject("❌ No valid download_url provided");
+      return reject("No valid download_url provided");
     }
 
-    console.log("📥 Downloading from:", zipUrl);
+    console.log("Downloading from:", zipUrl);
 
     let zipFile = os.tmpdir() + "/" + util.randomString(10) + ".zip";
     let file = rfs.createWriteStream(zipFile);
@@ -522,3 +747,5 @@ export default {
   restoreBoard,
   publishBoard,
 };
+
+
