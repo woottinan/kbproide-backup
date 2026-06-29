@@ -292,7 +292,9 @@ function clamp(value, min, max) {
 }
 
 function hexToRgb(input) {
-  const hex = String(input || "").trim().replace(/^#/, "");
+  const hex = String(input || "")
+    .trim()
+    .replace(/^#/, "");
   if (!/^[0-9a-fA-F]{3}$|^[0-9a-fA-F]{6}$/.test(hex)) return null;
   const full =
     hex.length === 3
@@ -310,9 +312,10 @@ function hexToRgb(input) {
 }
 
 function rgbStringToRgb(input) {
-  const m = /^\s*rgba?\s*\(\s*([0-9]{1,3})\s*,\s*([0-9]{1,3})\s*,\s*([0-9]{1,3})/i.exec(
-    String(input || "")
-  );
+  const m =
+    /^\s*rgba?\s*\(\s*([0-9]{1,3})\s*,\s*([0-9]{1,3})\s*,\s*([0-9]{1,3})/i.exec(
+      String(input || "")
+    );
   if (!m) return null;
   return {
     r: clamp(parseInt(m[1], 10), 0, 255),
@@ -446,8 +449,7 @@ function getThemeColorByIndex(_baseRgb, index, _total) {
 function getTextColorForBackground(hexColor) {
   const rgb = hexToRgb(hexColor);
   if (!rgb) return "#102a43";
-  const luminance =
-    (0.2126 * rgb.r + 0.7152 * rgb.g + 0.0722 * rgb.b) / 255;
+  const luminance = (0.2126 * rgb.r + 0.7152 * rgb.g + 0.0722 * rgb.b) / 255;
   return luminance < 0.55 ? "#ffffff" : "#102a43";
 }
 
@@ -459,7 +461,9 @@ export function resolveCategoryColor(
   options = {}
 ) {
   const explicitCategoryColorMap =
-    options && options.categoryColorMap && typeof options.categoryColorMap === "object"
+    options &&
+    options.categoryColorMap &&
+    typeof options.categoryColorMap === "object"
       ? options.categoryColorMap
       : null;
   if (
@@ -532,7 +536,11 @@ function applyToolboxIconFallback(row, doc, categoryName) {
   if ((iconEl.tagName || "").toUpperCase() === "IMG") {
     const src = String(iconEl.getAttribute("src") || "").trim();
     const invalidSrc = !src || src === "undefined" || src === "null";
-    if (isPluginsCategory || invalidSrc || (iconEl.complete && iconEl.naturalWidth === 0)) {
+    if (
+      isPluginsCategory ||
+      invalidSrc ||
+      (iconEl.complete && iconEl.naturalWidth === 0)
+    ) {
       iconEl.setAttribute("src", preferredIcon);
     }
     iconEl.style.filter = "none";
@@ -544,8 +552,7 @@ function applyToolboxIconFallback(row, doc, categoryName) {
   }
 
   const win =
-    (doc && doc.defaultView) ||
-    (typeof window !== "undefined" ? window : null);
+    (doc && doc.defaultView) || (typeof window !== "undefined" ? window : null);
   const cs =
     win && typeof win.getComputedStyle === "function"
       ? win.getComputedStyle(iconEl)
@@ -583,10 +590,16 @@ export function applyCategoryColors(boardName, doc = document, options = {}) {
       row.classList.toggle("kb-toolbox-row-plugins", isPluginsCategory);
     }
 
-    const color = resolveCategoryColor(boardName, name, visibleIndex, doc, {
-      ...options,
-      total: rows.length,
-    });
+    const isSubCategory =
+      !!row.parentElement &&
+      !!row.parentElement.closest(".blocklyTreeRow");
+    const color = resolveCategoryColor(
+      boardName,
+      isSubCategory ? null : name,
+      visibleIndex,
+      doc,
+      { ...options, total: rows.length }
+    );
     visibleIndex += 1;
     const textColor = getTextColorForBackground(color);
     row.style.setProperty("--kb-row-color", color, "important");

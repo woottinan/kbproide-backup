@@ -5,7 +5,7 @@ module.exports = [
             // 🔵 โซนสีน้ำเงิน (ESP32 Only) - BLE Setup
             {
                 xml:
-                    `<label text="ESP32 / ESP32-C3 Only - BLE Gamepad Setup"></label>
+                    `<label text="1. ESP32 / ESP32-C3 Only - BLE Gamepad Setup"></label>
                     <block type="pb_blegamepad_init">
                         <field name="NAME">PB-01</field>
                     </block>`
@@ -13,18 +13,25 @@ module.exports = [
 
             // 🟣 โซนสีม่วง - Read Data
             'pb_blegamepad_get_cmd',
-            'pb_blegamepad_get_drive_speed',
-            'pb_blegamepad_get_turn_speed',
-            'pb_blegamepad_get_speed_level',
+
             {
                 xml:
-                    `<label text="PuppyBot Receiver (Serial1)"></label>
-                    <block type="read_puppybot_receiver"></block>
-                    <block type="read_puppybot_receiver_low"></block>
-                    <block type="read_puppybot_receiver_high"></block>
-                    <block type="read_puppybot_packet"></block>`
+                    `<label text="1.1 Gamepad Mode Edit"></label>`
+            },
+            'pb_blegamepad_get_drive_speed',
+            'pb_blegamepad_get_turn_speed',
+
+            {
+                xml:
+                    `<label text="1.2 Gamepad(4 Button)"></label>`
             },
 
+            'pb_blegamepad_get_speed_level',
+
+             {
+                xml:
+                    `<label text="2.Joystick Mode"></label>`
+            },
             // 🟠 โซนสีส้ม (ESP32 Only) - Joystick
             'pb_joystick_dual_mode',
             {
@@ -35,7 +42,7 @@ module.exports = [
             },
             {
                 xml:
-                    `<label text="Joystick Modes (Pro)"></label>
+                    `<label text="2.1 Joystick Modes (Pro)"></label>
                     <block type="pb_ble_tankdrive_calc">
                         <value name="MINSPEED">
                             <shadow type="math_number">
@@ -79,6 +86,16 @@ module.exports = [
                             </shadow>
                         </value>
                     </block>`
+            },
+
+
+            {
+                xml:
+                    `<label text="3.PuppyBot Receiver (Serial1)"></label>
+                    <block type="read_puppybot_receiver"></block>
+                    <block type="read_puppybot_receiver_low"></block>
+                    <block type="read_puppybot_receiver_high"></block>
+                    <block type="read_puppybot_packet"></block>`
             },
 
             // 🟢 โซนสีเขียว - Serial (All Boards)

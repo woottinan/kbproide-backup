@@ -251,6 +251,17 @@ Blockly.JavaScript['BlockComment'] = function(block) {
   return code;
 };
 
+Blockly.JavaScript['FunctionTextDef'] = function(block) {
+  var funcName = block.getFieldValue('NAME') || 'doSomething';
+  var body = block.getFieldValue('CODE') || '';
+  return '#FUNCTION\nvoid ' + funcName + '() {\n' + body + '\n}\n#END\n';
+};
+
+Blockly.JavaScript['FunctionTextCall'] = function(block) {
+  var funcName = block.getFieldValue('NAME') || 'doSomething';
+  return funcName + '();\n';
+};
+
 Blockly.JavaScript['Back_readSum'] = function(block) {
     //var value_pin = block.getFieldValue('pin');
     //var code = `readline(${value_pin})`;  

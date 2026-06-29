@@ -58,4 +58,3 @@ if (electron && electron.ipcRenderer) {
     // ignore
   }
 }
-

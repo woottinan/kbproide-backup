@@ -361,13 +361,6 @@ module.exports = __webpack_require__("9e1e") ? Object.defineProperties : functio
 
 /***/ }),
 
-/***/ "1873":
-/***/ (function(module, exports, __webpack_require__) {
-
-// extracted by mini-css-extract-plugin
-
-/***/ }),
-
 /***/ "1912":
 /***/ (function(module, exports, __webpack_require__) {
 
@@ -1171,13 +1164,6 @@ module.exports = __webpack_require__("e0b8")(SET, function (get) {
 
 /***/ }),
 
-/***/ "4fc1":
-/***/ (function(module, exports, __webpack_require__) {
-
-// extracted by mini-css-extract-plugin
-
-/***/ }),
-
 /***/ "5147":
 /***/ (function(module, exports, __webpack_require__) {
 
@@ -1584,6 +1570,13 @@ var store = global[SHARED] || (global[SHARED] = {});
 
 /***/ }),
 
+/***/ "586d":
+/***/ (function(module, exports, __webpack_require__) {
+
+// extracted by mini-css-extract-plugin
+
+/***/ }),
+
 /***/ "58db":
 /***/ (function(module, exports, __webpack_require__) {
 
@@ -1769,6 +1762,13 @@ module.exports = Object('z').propertyIsEnumerable(0) ? Object : function (it) {
   return cof(it) == 'String' ? it.split('') : Object(it);
 };
 
+
+/***/ }),
+
+/***/ "632d":
+/***/ (function(module, exports, __webpack_require__) {
+
+// extracted by mini-css-extract-plugin
 
 /***/ }),
 
@@ -2199,6 +2199,13 @@ module.exports = __WEBPACK_EXTERNAL_MODULE__8bbf__;
 
 /***/ }),
 
+/***/ "96fa":
+/***/ (function(module, exports, __webpack_require__) {
+
+// extracted by mini-css-extract-plugin
+
+/***/ }),
+
 /***/ "97fb":
 /***/ (function(module, exports, __webpack_require__) {
 
@@ -2422,6 +2429,17 @@ __webpack_require__("214f")('replace', 2, function (defined, REPLACE, $replace, 
 
 /***/ }),
 
+/***/ "a4d1":
+/***/ (function(module, __webpack_exports__, __webpack_require__) {
+
+"use strict";
+/* harmony import */ var _node_modules_mini_css_extract_plugin_dist_loader_js_ref_6_oneOf_1_0_node_modules_css_loader_index_js_ref_6_oneOf_1_1_node_modules_vue_loader_lib_loaders_stylePostLoader_js_node_modules_postcss_loader_src_index_js_ref_6_oneOf_1_2_node_modules_cache_loader_dist_cjs_js_ref_0_0_node_modules_vue_loader_lib_index_js_vue_loader_options_ActionbarJustCompile_vue_vue_type_style_index_0_id_78f5887b_prod_scoped_true_lang_css__WEBPACK_IMPORTED_MODULE_0__ = __webpack_require__("632d");
+/* harmony import */ var _node_modules_mini_css_extract_plugin_dist_loader_js_ref_6_oneOf_1_0_node_modules_css_loader_index_js_ref_6_oneOf_1_1_node_modules_vue_loader_lib_loaders_stylePostLoader_js_node_modules_postcss_loader_src_index_js_ref_6_oneOf_1_2_node_modules_cache_loader_dist_cjs_js_ref_0_0_node_modules_vue_loader_lib_index_js_vue_loader_options_ActionbarJustCompile_vue_vue_type_style_index_0_id_78f5887b_prod_scoped_true_lang_css__WEBPACK_IMPORTED_MODULE_0___default = /*#__PURE__*/__webpack_require__.n(_node_modules_mini_css_extract_plugin_dist_loader_js_ref_6_oneOf_1_0_node_modules_css_loader_index_js_ref_6_oneOf_1_1_node_modules_vue_loader_lib_loaders_stylePostLoader_js_node_modules_postcss_loader_src_index_js_ref_6_oneOf_1_2_node_modules_cache_loader_dist_cjs_js_ref_0_0_node_modules_vue_loader_lib_index_js_vue_loader_options_ActionbarJustCompile_vue_vue_type_style_index_0_id_78f5887b_prod_scoped_true_lang_css__WEBPACK_IMPORTED_MODULE_0__);
+/* unused harmony reexport * */
+
+
+/***/ }),
+
 /***/ "a5b8":
 /***/ (function(module, exports, __webpack_require__) {
 
@@ -2571,10 +2589,32 @@ module.exports = function (it, TYPE) {
 
 /***/ }),
 
+/***/ "b7f2":
+/***/ (function(module, __webpack_exports__, __webpack_require__) {
+
+"use strict";
+/* harmony import */ var _node_modules_mini_css_extract_plugin_dist_loader_js_ref_6_oneOf_1_0_node_modules_css_loader_index_js_ref_6_oneOf_1_1_node_modules_vue_loader_lib_loaders_stylePostLoader_js_node_modules_postcss_loader_src_index_js_ref_6_oneOf_1_2_node_modules_cache_loader_dist_cjs_js_ref_0_0_node_modules_vue_loader_lib_index_js_vue_loader_options_ActionbarSetting_vue_vue_type_style_index_0_id_59d9a050_prod_scoped_true_lang_css__WEBPACK_IMPORTED_MODULE_0__ = __webpack_require__("96fa");
+/* harmony import */ var _node_modules_mini_css_extract_plugin_dist_loader_js_ref_6_oneOf_1_0_node_modules_css_loader_index_js_ref_6_oneOf_1_1_node_modules_vue_loader_lib_loaders_stylePostLoader_js_node_modules_postcss_loader_src_index_js_ref_6_oneOf_1_2_node_modules_cache_loader_dist_cjs_js_ref_0_0_node_modules_vue_loader_lib_index_js_vue_loader_options_ActionbarSetting_vue_vue_type_style_index_0_id_59d9a050_prod_scoped_true_lang_css__WEBPACK_IMPORTED_MODULE_0___default = /*#__PURE__*/__webpack_require__.n(_node_modules_mini_css_extract_plugin_dist_loader_js_ref_6_oneOf_1_0_node_modules_css_loader_index_js_ref_6_oneOf_1_1_node_modules_vue_loader_lib_loaders_stylePostLoader_js_node_modules_postcss_loader_src_index_js_ref_6_oneOf_1_2_node_modules_cache_loader_dist_cjs_js_ref_0_0_node_modules_vue_loader_lib_index_js_vue_loader_options_ActionbarSetting_vue_vue_type_style_index_0_id_59d9a050_prod_scoped_true_lang_css__WEBPACK_IMPORTED_MODULE_0__);
+/* unused harmony reexport * */
+
+
+/***/ }),
+
 /***/ "b847":
 /***/ (function(module, exports, __webpack_require__) {
 
 // extracted by mini-css-extract-plugin
+
+/***/ }),
+
+/***/ "baec":
+/***/ (function(module, __webpack_exports__, __webpack_require__) {
+
+"use strict";
+/* harmony import */ var _node_modules_mini_css_extract_plugin_dist_loader_js_ref_6_oneOf_1_0_node_modules_css_loader_index_js_ref_6_oneOf_1_1_node_modules_vue_loader_lib_loaders_stylePostLoader_js_node_modules_postcss_loader_src_index_js_ref_6_oneOf_1_2_node_modules_cache_loader_dist_cjs_js_ref_0_0_node_modules_vue_loader_lib_index_js_vue_loader_options_ActionbarBuild_vue_vue_type_style_index_0_id_2ad56d12_prod_scoped_true_lang_css__WEBPACK_IMPORTED_MODULE_0__ = __webpack_require__("586d");
+/* harmony import */ var _node_modules_mini_css_extract_plugin_dist_loader_js_ref_6_oneOf_1_0_node_modules_css_loader_index_js_ref_6_oneOf_1_1_node_modules_vue_loader_lib_loaders_stylePostLoader_js_node_modules_postcss_loader_src_index_js_ref_6_oneOf_1_2_node_modules_cache_loader_dist_cjs_js_ref_0_0_node_modules_vue_loader_lib_index_js_vue_loader_options_ActionbarBuild_vue_vue_type_style_index_0_id_2ad56d12_prod_scoped_true_lang_css__WEBPACK_IMPORTED_MODULE_0___default = /*#__PURE__*/__webpack_require__.n(_node_modules_mini_css_extract_plugin_dist_loader_js_ref_6_oneOf_1_0_node_modules_css_loader_index_js_ref_6_oneOf_1_1_node_modules_vue_loader_lib_loaders_stylePostLoader_js_node_modules_postcss_loader_src_index_js_ref_6_oneOf_1_2_node_modules_cache_loader_dist_cjs_js_ref_0_0_node_modules_vue_loader_lib_index_js_vue_loader_options_ActionbarBuild_vue_vue_type_style_index_0_id_2ad56d12_prod_scoped_true_lang_css__WEBPACK_IMPORTED_MODULE_0__);
+/* unused harmony reexport * */
+
 
 /***/ }),
 
@@ -3158,17 +3198,6 @@ module.exports = function (O, D) {
 /***/ (function(module, exports, __webpack_require__) {
 
 // extracted by mini-css-extract-plugin
-
-/***/ }),
-
-/***/ "f323":
-/***/ (function(module, __webpack_exports__, __webpack_require__) {
-
-"use strict";
-/* harmony import */ var _node_modules_mini_css_extract_plugin_dist_loader_js_ref_6_oneOf_1_0_node_modules_css_loader_index_js_ref_6_oneOf_1_1_node_modules_vue_loader_lib_loaders_stylePostLoader_js_node_modules_postcss_loader_src_index_js_ref_6_oneOf_1_2_node_modules_cache_loader_dist_cjs_js_ref_0_0_node_modules_vue_loader_lib_index_js_vue_loader_options_ActionbarJustCompile_vue_vue_type_style_index_0_id_a2f199aa_prod_scoped_true_lang_css__WEBPACK_IMPORTED_MODULE_0__ = __webpack_require__("4fc1");
-/* harmony import */ var _node_modules_mini_css_extract_plugin_dist_loader_js_ref_6_oneOf_1_0_node_modules_css_loader_index_js_ref_6_oneOf_1_1_node_modules_vue_loader_lib_loaders_stylePostLoader_js_node_modules_postcss_loader_src_index_js_ref_6_oneOf_1_2_node_modules_cache_loader_dist_cjs_js_ref_0_0_node_modules_vue_loader_lib_index_js_vue_loader_options_ActionbarJustCompile_vue_vue_type_style_index_0_id_a2f199aa_prod_scoped_true_lang_css__WEBPACK_IMPORTED_MODULE_0___default = /*#__PURE__*/__webpack_require__.n(_node_modules_mini_css_extract_plugin_dist_loader_js_ref_6_oneOf_1_0_node_modules_css_loader_index_js_ref_6_oneOf_1_1_node_modules_vue_loader_lib_loaders_stylePostLoader_js_node_modules_postcss_loader_src_index_js_ref_6_oneOf_1_2_node_modules_cache_loader_dist_cjs_js_ref_0_0_node_modules_vue_loader_lib_index_js_vue_loader_options_ActionbarJustCompile_vue_vue_type_style_index_0_id_a2f199aa_prod_scoped_true_lang_css__WEBPACK_IMPORTED_MODULE_0__);
-/* unused harmony reexport * */
-
 
 /***/ }),
 
@@ -7371,7 +7400,7 @@ function VTooltip_defineProperty(obj, key, value) { if (key in obj) { Object.def
     }
 });
 //# sourceMappingURL=VTooltip.js.map
-// CONCATENATED MODULE: ./node_modules/cache-loader/dist/cjs.js?{"cacheDirectory":"node_modules/.cache/vue-loader","cacheIdentifier":"256ed107-vue-loader-template"}!./node_modules/vuetify-loader/lib/loader.js??ref--4!./node_modules/cache-loader/dist/cjs.js??ref--12-0!./node_modules/babel-loader/lib!./node_modules/vue-loader/lib/loaders/templateLoader.js??ref--7!./node_modules/cache-loader/dist/cjs.js??ref--0-0!./node_modules/vue-loader/lib??vue-loader-options!./src/actionbar/ActionbarBuild.vue?vue&type=template&id=35ba244c&scoped=true
+// CONCATENATED MODULE: ./node_modules/cache-loader/dist/cjs.js?{"cacheDirectory":"node_modules/.cache/vue-loader","cacheIdentifier":"256ed107-vue-loader-template"}!./node_modules/vuetify-loader/lib/loader.js??ref--4!./node_modules/cache-loader/dist/cjs.js??ref--12-0!./node_modules/babel-loader/lib!./node_modules/vue-loader/lib/loaders/templateLoader.js??ref--7!./node_modules/cache-loader/dist/cjs.js??ref--0-0!./node_modules/vue-loader/lib??vue-loader-options!./src/actionbar/ActionbarBuild.vue?vue&type=template&id=2ad56d12&scoped=true
 
 
 
@@ -7391,7 +7420,7 @@ function VTooltip_defineProperty(obj, key, value) { if (key in obj) { Object.def
 
 
 
-var ActionbarBuildvue_type_template_id_35ba244c_scoped_true_render = function render() {
+var ActionbarBuildvue_type_template_id_2ad56d12_scoped_true_render = function render() {
   var _vm = this,
     _c = _vm._self._c;
   return _c('div', [_c(VTooltip, {
@@ -7522,9 +7551,6 @@ var ActionbarBuildvue_type_template_id_35ba244c_scoped_true_render = function re
     staticClass: "compile-dialog-actions"
   }, [_c(VSpacer), _c(VBtn, {
     staticClass: "compile-dialog-btn compile-dialog-btn--secondary",
-    attrs: {
-      "disabled": _vm.compileStep < 4 && _vm.failed === false
-    },
     on: {
       "click": function click($event) {
         _vm.compileDialog = false;
@@ -7534,7 +7560,7 @@ var ActionbarBuildvue_type_template_id_35ba244c_scoped_true_render = function re
 };
 var staticRenderFns = [];
 
-// CONCATENATED MODULE: ./src/actionbar/ActionbarBuild.vue?vue&type=template&id=35ba244c&scoped=true
+// CONCATENATED MODULE: ./src/actionbar/ActionbarBuild.vue?vue&type=template&id=2ad56d12&scoped=true
 
 // EXTERNAL MODULE: ./node_modules/core-js/modules/es6.function.name.js
 var es6_function_name = __webpack_require__("7f7f");
@@ -7547,8 +7573,13 @@ var es6_regexp_split = __webpack_require__("28a5");
 
 var engine = Vue.prototype.$engine;
 var G = Vue.prototype.$global;
-var ActionbarBuildvue_type_script_lang_js_path = "".concat(G.board.board_info.dir, "/compiler.js");
-var boardCompiler = engine.util.requireFunc(ActionbarBuildvue_type_script_lang_js_path);
+var getBoardCompiler = function getBoardCompiler() {
+  var boardDir = G && G.board && G.board.board_info && G.board.board_info.dir ? G.board.board_info.dir : "";
+  if (!boardDir) {
+    throw new Error("board directory is not ready");
+  }
+  return engine.util.requireFunc("".concat(boardDir, "/compiler.js"));
+};
 var comport = "";
 var baudrate = 230400;
 var mac = "";
@@ -7635,6 +7666,7 @@ var boardName = "";
         // Keep full compile details in console only.
         console.log("[compile] ".concat(status));
       };
+      var boardCompiler = getBoardCompiler();
       boardCompiler.compile(rawCode, boardName, compileConfig, compileCb).then(function () {
         G.$emit("compile-success"); //<<<<< fire event
         _this.stepResult["2"].msg = "Compile done!";
@@ -7715,8 +7747,8 @@ var boardName = "";
 });
 // CONCATENATED MODULE: ./src/actionbar/ActionbarBuild.vue?vue&type=script&lang=js
  /* harmony default export */ var actionbar_ActionbarBuildvue_type_script_lang_js = (ActionbarBuildvue_type_script_lang_js); 
-// EXTERNAL MODULE: ./src/actionbar/ActionbarBuild.vue?vue&type=style&index=0&id=35ba244c&prod&scoped=true&lang=css
-var ActionbarBuildvue_type_style_index_0_id_35ba244c_prod_scoped_true_lang_css = __webpack_require__("fe86");
+// EXTERNAL MODULE: ./src/actionbar/ActionbarBuild.vue?vue&type=style&index=0&id=2ad56d12&prod&scoped=true&lang=css
+var ActionbarBuildvue_type_style_index_0_id_2ad56d12_prod_scoped_true_lang_css = __webpack_require__("baec");
 
 // CONCATENATED MODULE: ./node_modules/vue-loader/lib/runtime/componentNormalizer.js
 /* globals __VUE_SSR_CONTEXT__ */
@@ -7827,17 +7859,17 @@ function normalizeComponent(
 
 var component = normalizeComponent(
   actionbar_ActionbarBuildvue_type_script_lang_js,
-  ActionbarBuildvue_type_template_id_35ba244c_scoped_true_render,
+  ActionbarBuildvue_type_template_id_2ad56d12_scoped_true_render,
   staticRenderFns,
   false,
   null,
-  "35ba244c",
+  "2ad56d12",
   null
   
 )
 
 /* harmony default export */ var ActionbarBuild = (component.exports);
-// CONCATENATED MODULE: ./node_modules/cache-loader/dist/cjs.js?{"cacheDirectory":"node_modules/.cache/vue-loader","cacheIdentifier":"256ed107-vue-loader-template"}!./node_modules/vuetify-loader/lib/loader.js??ref--4!./node_modules/cache-loader/dist/cjs.js??ref--12-0!./node_modules/babel-loader/lib!./node_modules/vue-loader/lib/loaders/templateLoader.js??ref--7!./node_modules/cache-loader/dist/cjs.js??ref--0-0!./node_modules/vue-loader/lib??vue-loader-options!./src/actionbar/ActionbarJustCompile.vue?vue&type=template&id=a2f199aa&scoped=true
+// CONCATENATED MODULE: ./node_modules/cache-loader/dist/cjs.js?{"cacheDirectory":"node_modules/.cache/vue-loader","cacheIdentifier":"256ed107-vue-loader-template"}!./node_modules/vuetify-loader/lib/loader.js??ref--4!./node_modules/cache-loader/dist/cjs.js??ref--12-0!./node_modules/babel-loader/lib!./node_modules/vue-loader/lib/loaders/templateLoader.js??ref--7!./node_modules/cache-loader/dist/cjs.js??ref--0-0!./node_modules/vue-loader/lib??vue-loader-options!./src/actionbar/ActionbarJustCompile.vue?vue&type=template&id=78f5887b&scoped=true
 
 
 
@@ -7856,7 +7888,7 @@ var component = normalizeComponent(
 
 
 
-var ActionbarJustCompilevue_type_template_id_a2f199aa_scoped_true_render = function render() {
+var ActionbarJustCompilevue_type_template_id_78f5887b_scoped_true_render = function render() {
   var _vm = this,
     _c = _vm._self._c;
   return _c('div', [_c(VTooltip, {
@@ -7977,9 +8009,6 @@ var ActionbarJustCompilevue_type_template_id_a2f199aa_scoped_true_render = funct
     }
   }, [_vm._v("Recompile\n        ")]), _c(VBtn, {
     staticClass: "compile-dialog-btn compile-dialog-btn--secondary",
-    attrs: {
-      "disabled": _vm.compileStep <= 2 && _vm.failed === false
-    },
     on: {
       "click": function click($event) {
         _vm.compileDialog = false;
@@ -7987,9 +8016,9 @@ var ActionbarJustCompilevue_type_template_id_a2f199aa_scoped_true_render = funct
     }
   }, [_vm._v("Close\n        ")])], 1)], 1)], 1)], 1);
 };
-var ActionbarJustCompilevue_type_template_id_a2f199aa_scoped_true_staticRenderFns = [];
+var ActionbarJustCompilevue_type_template_id_78f5887b_scoped_true_staticRenderFns = [];
 
-// CONCATENATED MODULE: ./src/actionbar/ActionbarJustCompile.vue?vue&type=template&id=a2f199aa&scoped=true
+// CONCATENATED MODULE: ./src/actionbar/ActionbarJustCompile.vue?vue&type=template&id=78f5887b&scoped=true
 
 // EXTERNAL MODULE: ./node_modules/core-js/modules/es6.promise.js
 var es6_promise = __webpack_require__("551c");
@@ -8000,8 +8029,13 @@ var es6_promise = __webpack_require__("551c");
 
 var ActionbarJustCompilevue_type_script_lang_js_engine = Vue.prototype.$engine;
 var ActionbarJustCompilevue_type_script_lang_js_G = Vue.prototype.$global;
-var ActionbarJustCompilevue_type_script_lang_js_path = "".concat(ActionbarJustCompilevue_type_script_lang_js_G.board.board_info.dir, "/compiler.js");
-var ActionbarJustCompilevue_type_script_lang_js_boardCompiler = ActionbarJustCompilevue_type_script_lang_js_engine.util.requireFunc(ActionbarJustCompilevue_type_script_lang_js_path);
+var ActionbarJustCompilevue_type_script_lang_js_getBoardCompiler = function ActionbarJustCompilevue_type_script_lang_js_getBoardCompiler() {
+  var boardDir = ActionbarJustCompilevue_type_script_lang_js_G && ActionbarJustCompilevue_type_script_lang_js_G.board && ActionbarJustCompilevue_type_script_lang_js_G.board.board_info && ActionbarJustCompilevue_type_script_lang_js_G.board.board_info.dir ? ActionbarJustCompilevue_type_script_lang_js_G.board.board_info.dir : "";
+  if (!boardDir) {
+    throw new Error("board directory is not ready");
+  }
+  return ActionbarJustCompilevue_type_script_lang_js_engine.util.requireFunc("".concat(boardDir, "/compiler.js"));
+};
 var ActionbarJustCompilevue_type_script_lang_js_mac = "";
 var ActionbarJustCompilevue_type_script_lang_js_boardName = "";
 /* harmony default export */ var ActionbarJustCompilevue_type_script_lang_js = ({
@@ -8088,6 +8122,7 @@ var ActionbarJustCompilevue_type_script_lang_js_boardName = "";
           isSourceCode: isSourceCode,
           comport: realComPort
         };
+        var ActionbarJustCompilevue_type_script_lang_js_boardCompiler = ActionbarJustCompilevue_type_script_lang_js_getBoardCompiler();
         return ActionbarJustCompilevue_type_script_lang_js_boardCompiler.compile(rawCode, ActionbarJustCompilevue_type_script_lang_js_boardName, config, function (status) {
           _this.updateCompileStep(2);
           // Keep full compile details in console only.
@@ -8145,8 +8180,8 @@ var ActionbarJustCompilevue_type_script_lang_js_boardName = "";
 });
 // CONCATENATED MODULE: ./src/actionbar/ActionbarJustCompile.vue?vue&type=script&lang=js
  /* harmony default export */ var actionbar_ActionbarJustCompilevue_type_script_lang_js = (ActionbarJustCompilevue_type_script_lang_js); 
-// EXTERNAL MODULE: ./src/actionbar/ActionbarJustCompile.vue?vue&type=style&index=0&id=a2f199aa&prod&scoped=true&lang=css
-var ActionbarJustCompilevue_type_style_index_0_id_a2f199aa_prod_scoped_true_lang_css = __webpack_require__("f323");
+// EXTERNAL MODULE: ./src/actionbar/ActionbarJustCompile.vue?vue&type=style&index=0&id=78f5887b&prod&scoped=true&lang=css
+var ActionbarJustCompilevue_type_style_index_0_id_78f5887b_prod_scoped_true_lang_css = __webpack_require__("a4d1");
 
 // CONCATENATED MODULE: ./src/actionbar/ActionbarJustCompile.vue
 
@@ -8159,11 +8194,11 @@ var ActionbarJustCompilevue_type_style_index_0_id_a2f199aa_prod_scoped_true_lang
 
 var ActionbarJustCompile_component = normalizeComponent(
   actionbar_ActionbarJustCompilevue_type_script_lang_js,
-  ActionbarJustCompilevue_type_template_id_a2f199aa_scoped_true_render,
-  ActionbarJustCompilevue_type_template_id_a2f199aa_scoped_true_staticRenderFns,
+  ActionbarJustCompilevue_type_template_id_78f5887b_scoped_true_render,
+  ActionbarJustCompilevue_type_template_id_78f5887b_scoped_true_staticRenderFns,
   false,
   null,
-  "a2f199aa",
+  "78f5887b",
   null
   
 )
@@ -12242,7 +12277,7 @@ var VAutocomplete_defaultMenuProps = VAutocomplete_extends({}, defaultMenuProps,
     }
 });
 //# sourceMappingURL=VCombobox.js.map
-// CONCATENATED MODULE: ./node_modules/cache-loader/dist/cjs.js?{"cacheDirectory":"node_modules/.cache/vue-loader","cacheIdentifier":"256ed107-vue-loader-template"}!./node_modules/vuetify-loader/lib/loader.js??ref--4!./node_modules/cache-loader/dist/cjs.js??ref--12-0!./node_modules/babel-loader/lib!./node_modules/vue-loader/lib/loaders/templateLoader.js??ref--7!./node_modules/cache-loader/dist/cjs.js??ref--0-0!./node_modules/vue-loader/lib??vue-loader-options!./src/actionbar/ActionbarSetting.vue?vue&type=template&id=6f0f765d
+// CONCATENATED MODULE: ./node_modules/cache-loader/dist/cjs.js?{"cacheDirectory":"node_modules/.cache/vue-loader","cacheIdentifier":"256ed107-vue-loader-template"}!./node_modules/vuetify-loader/lib/loader.js??ref--4!./node_modules/cache-loader/dist/cjs.js??ref--12-0!./node_modules/babel-loader/lib!./node_modules/vue-loader/lib/loaders/templateLoader.js??ref--7!./node_modules/cache-loader/dist/cjs.js??ref--0-0!./node_modules/vue-loader/lib??vue-loader-options!./src/actionbar/ActionbarSetting.vue?vue&type=template&id=59d9a050&scoped=true
 
 
 
@@ -12259,7 +12294,7 @@ var VAutocomplete_defaultMenuProps = VAutocomplete_extends({}, defaultMenuProps,
 
 
 
-var ActionbarSettingvue_type_template_id_6f0f765d_render = function render() {
+var ActionbarSettingvue_type_template_id_59d9a050_scoped_true_render = function render() {
   var _vm = this,
     _c = _vm._self._c;
   return _c('div', [_c(VTooltip, {
@@ -12324,7 +12359,10 @@ var ActionbarSettingvue_type_template_id_6f0f765d_render = function render() {
       "items": _vm.comports,
       "item-text": "text",
       "item-value": "value",
-      "label": "Select COM port"
+      "label": "Select COM port",
+      "menu-props": {
+        contentClass: 'setup-board-menu'
+      }
     },
     model: {
       value: _vm.currentPort,
@@ -12334,9 +12372,13 @@ var ActionbarSettingvue_type_template_id_6f0f765d_render = function render() {
       expression: "currentPort"
     }
   }), _c(VCombobox, {
+    staticClass: "setup-board-field",
     attrs: {
       "items": _vm.baudrates,
-      "label": "Serial upload baudrate"
+      "label": "Serial upload baudrate",
+      "menu-props": {
+        contentClass: 'setup-board-menu'
+      }
     },
     model: {
       value: _vm.baudrate,
@@ -12345,11 +12387,11 @@ var ActionbarSettingvue_type_template_id_6f0f765d_render = function render() {
       },
       expression: "baudrate"
     }
-  } )], 1)], 1)], 1)], 1)], 1), _c(VCardActions, {
+  })], 1)], 1)], 1)], 1)], 1), _c(VCardActions, {
     staticClass: "setup-board-actions"
   }, [_c(VSpacer), _c(VBtn, {
+    staticClass: "setup-board-close-btn",
     attrs: {
-      "color": "blue darken-1",
       "flat": ""
     },
     nativeOn: {
@@ -12359,9 +12401,9 @@ var ActionbarSettingvue_type_template_id_6f0f765d_render = function render() {
     }
   }, [_vm._v("Close")])], 1)], 1)], 1)], 1);
 };
-var ActionbarSettingvue_type_template_id_6f0f765d_staticRenderFns = [];
+var ActionbarSettingvue_type_template_id_59d9a050_scoped_true_staticRenderFns = [];
 
-// CONCATENATED MODULE: ./src/actionbar/ActionbarSetting.vue?vue&type=template&id=6f0f765d
+// CONCATENATED MODULE: ./src/actionbar/ActionbarSetting.vue?vue&type=template&id=59d9a050&scoped=true
 
 // EXTERNAL MODULE: ./node_modules/core-js/modules/es6.array.find.js
 var es6_array_find = __webpack_require__("7514");
@@ -12552,7 +12594,11 @@ var PACKAGE_KEY = "arduino-esp32-actionbar";
 });
 // CONCATENATED MODULE: ./src/actionbar/ActionbarSetting.vue?vue&type=script&lang=js
  /* harmony default export */ var actionbar_ActionbarSettingvue_type_script_lang_js = (ActionbarSettingvue_type_script_lang_js); 
+// EXTERNAL MODULE: ./src/actionbar/ActionbarSetting.vue?vue&type=style&index=0&id=59d9a050&prod&scoped=true&lang=css
+var ActionbarSettingvue_type_style_index_0_id_59d9a050_prod_scoped_true_lang_css = __webpack_require__("b7f2");
+
 // CONCATENATED MODULE: ./src/actionbar/ActionbarSetting.vue
+
 
 
 
@@ -12562,11 +12608,11 @@ var PACKAGE_KEY = "arduino-esp32-actionbar";
 
 var ActionbarSetting_component = normalizeComponent(
   actionbar_ActionbarSettingvue_type_script_lang_js,
-  ActionbarSettingvue_type_template_id_6f0f765d_render,
-  ActionbarSettingvue_type_template_id_6f0f765d_staticRenderFns,
+  ActionbarSettingvue_type_template_id_59d9a050_scoped_true_render,
+  ActionbarSettingvue_type_template_id_59d9a050_scoped_true_staticRenderFns,
   false,
   null,
-  null,
+  "59d9a050",
   null
   
 )
@@ -12591,17 +12637,6 @@ var ActionbarSetting_component = normalizeComponent(
 
 /* harmony default export */ var entry_lib = __webpack_exports__["default"] = (lib);
 
-
-
-/***/ }),
-
-/***/ "fe86":
-/***/ (function(module, __webpack_exports__, __webpack_require__) {
-
-"use strict";
-/* harmony import */ var _node_modules_mini_css_extract_plugin_dist_loader_js_ref_6_oneOf_1_0_node_modules_css_loader_index_js_ref_6_oneOf_1_1_node_modules_vue_loader_lib_loaders_stylePostLoader_js_node_modules_postcss_loader_src_index_js_ref_6_oneOf_1_2_node_modules_cache_loader_dist_cjs_js_ref_0_0_node_modules_vue_loader_lib_index_js_vue_loader_options_ActionbarBuild_vue_vue_type_style_index_0_id_35ba244c_prod_scoped_true_lang_css__WEBPACK_IMPORTED_MODULE_0__ = __webpack_require__("1873");
-/* harmony import */ var _node_modules_mini_css_extract_plugin_dist_loader_js_ref_6_oneOf_1_0_node_modules_css_loader_index_js_ref_6_oneOf_1_1_node_modules_vue_loader_lib_loaders_stylePostLoader_js_node_modules_postcss_loader_src_index_js_ref_6_oneOf_1_2_node_modules_cache_loader_dist_cjs_js_ref_0_0_node_modules_vue_loader_lib_index_js_vue_loader_options_ActionbarBuild_vue_vue_type_style_index_0_id_35ba244c_prod_scoped_true_lang_css__WEBPACK_IMPORTED_MODULE_0___default = /*#__PURE__*/__webpack_require__.n(_node_modules_mini_css_extract_plugin_dist_loader_js_ref_6_oneOf_1_0_node_modules_css_loader_index_js_ref_6_oneOf_1_1_node_modules_vue_loader_lib_loaders_stylePostLoader_js_node_modules_postcss_loader_src_index_js_ref_6_oneOf_1_2_node_modules_cache_loader_dist_cjs_js_ref_0_0_node_modules_vue_loader_lib_index_js_vue_loader_options_ActionbarBuild_vue_vue_type_style_index_0_id_35ba244c_prod_scoped_true_lang_css__WEBPACK_IMPORTED_MODULE_0__);
-/* unused harmony reexport * */
 
 
 /***/ })

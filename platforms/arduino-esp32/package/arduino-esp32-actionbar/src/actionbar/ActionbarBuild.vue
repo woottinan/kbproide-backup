@@ -71,7 +71,7 @@
                     <v-btn
                            class="compile-dialog-btn compile-dialog-btn--secondary"
                            @click="compileDialog = false"
-                           :disabled="compileStep < 4 && failed === false">Close
+                           >Close
                     </v-btn>
                 </v-card-actions>
             </v-card>

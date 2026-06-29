@@ -2,6 +2,7 @@
   <div>
     <v-tooltip bottom>
       <v-btn
+        id="kbide-tour-example-btn"
         color="primary darken-2"
         slot="activator"
         icon
@@ -21,7 +22,9 @@
     >
       <v-card>
         <v-card-title>
-          <span class="headline example-dialog-title">Examples & Tutorials</span>
+          <span class="headline example-dialog-title"
+            >Examples & Tutorials</span
+          >
           <v-spacer class="hidden-xs-only"></v-spacer>
         </v-card-title>
         <v-divider></v-divider>
@@ -151,9 +154,16 @@ export default {
     },
     openExample(type, file) {
       let mode = type === "block" ? "1" : "3";
+      const boardName =
+        this.$global &&
+        this.$global.board &&
+        this.$global.board.board_info &&
+        this.$global.board.board_info.name
+          ? this.$global.board.board_info.name
+          : "";
       const targetUrl = `${
         document.location.href.split("?")[0]
-      }?persistence=false&mode=${mode}&file=${file}`;
+      }?persistence=false&mode=${mode}&file=${encodeURIComponent(file)}&board=${encodeURIComponent(boardName)}`;
       if (electron && electron.ipcRenderer) {
         electron.ipcRenderer.send("open-example-window", {
           url: targetUrl,
@@ -244,4 +254,107 @@ export default {
 
 .kbide-example-dialog .example-dialog-actions .example-close-btn:focus
   box-shadow 0 0 0 2px rgba(109, 168, 245, 0.44), 0 1px 0 rgba(255, 255, 255, 0.12) inset, 0 3px 10px rgba(8, 27, 58, 0.28) !important
+
+/* ===== Dark mode overrides for example dialog ===== */
+.kbide-dark-page .kbide-example-dialog > .v-card
+  background #101721 !important
+  border 1px solid rgba(87, 117, 161, 0.32) !important
+  box-shadow 0 14px 34px rgba(0, 0, 0, 0.6) !important
+  color #d8e3f4 !important
+
+.kbide-dark-page .kbide-example-dialog .example-dialog-title
+  color #e8f0ff !important
+
+.kbide-dark-page .kbide-example-dialog > .v-card > .v-divider,
+.kbide-dark-page .kbide-example-dialog .v-divider
+  border-color rgba(87, 117, 161, 0.3) !important
+
+/* Section subheaders (Platform Examples, Board Examples, Plugin Examples) */
+.kbide-dark-page .kbide-example-dialog .v-subheader.title
+  color #7ab2e8 !important
+
+/* List items */
+.kbide-dark-page .kbide-example-dialog .v-list
+  background transparent !important
+
+.kbide-dark-page .kbide-example-dialog .v-list__tile
+  border-radius 8px
+
+.kbide-dark-page .kbide-example-dialog .v-list__tile:hover,
+.kbide-dark-page .kbide-example-dialog .v-list__tile--link:hover,
+.kbide-dark-page .kbide-example-dialog .v-list__tile--highlighted,
+.kbide-dark-page .kbide-example-dialog .v-list__group__header:hover
+  background rgba(87, 117, 161, 0.15) !important
+  box-shadow inset 0 0 0 1px rgba(87, 117, 161, 0.25) !important
+
+/* Inner tile inside group header must NOT get its own hover/ripple — looks like a ghost button */
+.kbide-dark-page .kbide-example-dialog .v-list__group__header .v-list__tile--link:hover,
+.kbide-dark-page .kbide-example-dialog .v-list__group__header .v-list__tile:hover
+  background transparent !important
+  box-shadow none !important
+
+.kbide-dark-page .kbide-example-dialog .v-list__group__header .v-ripple__container
+  display none !important
+
+.kbide-dark-page .kbide-example-dialog .v-list__group--active::before,
+.kbide-dark-page .kbide-example-dialog .v-list__group--active::after
+  background rgba(87, 117, 161, 0.12) !important
+
+.kbide-dark-page .kbide-example-dialog .v-list__group__items
+  background-color rgba(24, 32, 50, 0.8) !important
+
+.kbide-dark-page .kbide-example-dialog .v-list__tile__title
+  color #d8e3f4 !important
+
+.kbide-dark-page .kbide-example-dialog .v-list__tile__sub-title
+  color #7a9cc4 !important
+
+.kbide-dark-page .kbide-example-dialog .v-list__group__header .v-list__tile__title
+  color #c8dbf4 !important
+
+.kbide-dark-page .kbide-example-dialog .v-list__group__header .v-icon
+  color #7a9cc4 !important
+
+/* Expansion panel (sub-items) */
+.kbide-dark-page .kbide-example-dialog .v-expansion-panel
+  background #131e30 !important
+  box-shadow none !important
+  border 1px solid rgba(87, 117, 161, 0.2) !important
+
+.kbide-dark-page .kbide-example-dialog .v-expansion-panel__container
+  background #131e30 !important
+  border-top 1px solid rgba(87, 117, 161, 0.18) !important
+
+.kbide-dark-page .kbide-example-dialog .v-expansion-panel__header
+  background #182032 !important
+  color #d8e3f4 !important
+
+.kbide-dark-page .kbide-example-dialog .v-expansion-panel__header:hover
+  background #1e2d45 !important
+
+.kbide-dark-page .kbide-example-dialog .v-expansion-panel__header .v-icon
+  color #7a9cc4 !important
+
+.kbide-dark-page .kbide-example-dialog .v-expansion-panel__body
+  background #101721 !important
+
+.kbide-dark-page .kbide-example-dialog .v-expansion-panel__body .v-card
+  background #131e30 !important
+  border none !important
+  box-shadow none !important
+
+.kbide-dark-page .kbide-example-dialog .v-expansion-panel__body .v-card__text
+  color #94a3b8 !important
+  background #131e30 !important
+
+/* Row text inside expansion header */
+.kbide-dark-page .kbide-example-dialog .v-expansion-panel__header .v-icon.fa-play
+  color #7a9cc4 !important
+
+.kbide-dark-page .kbide-example-dialog .v-expansion-panel__header .v-layout
+  color #d8e3f4 !important
+
+/* Dividers between rows */
+.kbide-dark-page .kbide-example-dialog .v-expansion-panel__container + .v-expansion-panel__container
+  border-top 1px solid rgba(87, 117, 161, 0.18) !important
 </style>

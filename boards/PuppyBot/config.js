@@ -9,6 +9,6 @@ module.exports = {
   git: "https://github.com/PrinceBot-Ratthanin/kbpro-puppybot-board",
   download_url:
     "https://woottinan.github.io/kbide-board-repo/boards/PuppyBot/PuppyBot.zip",
-  image: "/static/cover.jpg",
-  version: "3.1.4",
+  image: "/static/cover.png",
+  version: "3.1.5",
 };

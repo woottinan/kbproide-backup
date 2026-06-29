@@ -13,105 +13,78 @@ const request = require("request");
 const progress = require("request-progress");
 //const db = Vue.prototype.$db;
 const request_promise = require("request-promise");
-const { pathToFileURL } = require("url");
+const REPO_OWNER = "woottinan";
+const REPO_NAME = "kbide-board-repo";
+const REPO_SLUG = `${REPO_OWNER}/${REPO_NAME}`;
+const LEGACY_REPO_BASE = "https://woottinan.github.io/kbide-board-repo/";
+const HOST_REPO_BASE = "https://www.princebot.co.th/downloads/kbide/";
 
 let listedBoards = [];
 let listedPackages = {};
 let listedPackagesBoard = "";
 
-const getLocalRepoRoots = () => {
-  const base = process.cwd ? process.cwd() : "";
-  const exeDir =
-    process && process.execPath ? path.dirname(process.execPath) : "";
-  const resourcesDir =
-    process && process.resourcesPath ? process.resourcesPath : "";
-  const localAppData = process && process.env ? process.env.LOCALAPPDATA : "";
-  return [
-    path.resolve(base, "..", "kbide-board-repo"),
-    path.resolve(base, "kbide-board-repo"),
-    path.resolve(exeDir, "..", "kbide-board-repo"),
-    path.resolve(exeDir, "..", "..", "kbide-board-repo"),
-    path.resolve(resourcesDir, "..", "kbide-board-repo"),
-    localAppData
-      ? path.resolve(localAppData, "Programs", "kbide-board-repo")
-      : "",
-    localAppData
-      ? path.resolve(
-          localAppData,
-          "Programs",
-          "KBProIDE",
-          "..",
-          "kbide-board-repo"
-        )
-      : "",
-  ].filter(Boolean);
-};
-
-const resolveMirrorFileFromUrl = (rawUrl) => {
-  const url = String(rawUrl || "");
-  const match = url.match(
-    /^https?:\/\/woottinan\.github\.io\/kbide-board-repo\/(.+)$/i
-  );
-  if (!match || !match[1]) return null;
-  const relativePath = match[1].replace(/\//g, path.sep);
-  for (const root of [...new Set(getLocalRepoRoots())]) {
-    const absPath = path.resolve(root, relativePath);
-    if (rfs.existsSync(absPath)) {
-      return absPath;
-    }
+const rewriteRepoUrl = (value) => {
+  const text = String(value || "").trim();
+  if (!text) return text;
+  if (text.startsWith(LEGACY_REPO_BASE)) {
+    return `${HOST_REPO_BASE}${text.slice(LEGACY_REPO_BASE.length)}`;
   }
-  return null;
+  return text;
 };
 
-const hydrateOnlineBoardAssets = (boards) =>
-  (Array.isArray(boards) ? boards : []).map((board) => {
-    const item = { ...board };
-    const localImage = resolveMirrorFileFromUrl(item.image);
-    if (localImage) {
-      item.image = pathToFileURL(localImage).href;
-    }
-    const localZip = resolveMirrorFileFromUrl(item.download_url);
-    if (localZip) {
-      item.__local_download_path = localZip;
-    }
-    return item;
-  });
-
-const listBoard = async function () {
-  let context = [];
-  // [FIX] กันกรณีโฟลเดอร์ไม่พร้อม
+// โหลด boards จาก rootDir (built-in หรือ extensions)
+async function _loadBoardsFromDir(boardsRoot, context) {
   let dirs = [];
   try {
-    dirs = await fs.readdir(util.boardDir);
-  } catch (e) {
-    console.warn("[BoardManager] boardDir not found:", util.boardDir);
-    return context;
+    dirs = await fs.readdir(boardsRoot);
+  } catch (_) {
+    return; // dir ไม่มี → ข้ามเงียบๆ
   }
-
-  for (let i in dirs) {
-    let dir = `${util.boardDir}/${dirs[i]}`;
+  for (const dirName of dirs) {
+    const dir = `${boardsRoot}/${dirName}`;
     try {
       if ((await fs.lstat(dir)).isFile()) continue;
     } catch (_) {
       continue;
     }
-
     let dirBoards = [];
     try {
       dirBoards = await fs.readdir(dir);
     } catch (_) {
       continue;
     }
-    if (!dirBoards.includes("config.js")) continue; // only folder that contain config.js
-
+    if (!dirBoards.includes("config.js")) continue;
     try {
-      let config = util.requireFunc(dir + "/config");
+      const config = util.requireFunc(dir + "/config");
       config["dir"] = dir;
-      context.push(config);
+      // extensions pack board เขียนทับ built-in board ที่ชื่อซ้ำ
+      const existing = context.findIndex((b) => b.name === config.name);
+      if (existing >= 0) {
+        context[existing] = config;
+      } else {
+        context.push(config);
+      }
     } catch (e) {
       console.warn("[BoardManager] cannot import board config:", dir, e);
     }
   }
+}
+
+const listBoard = async function () {
+  let context = [];
+
+  // 1. โหลด built-in boards
+  await _loadBoardsFromDir(util.boardDir, context);
+
+  // 2. merge boards จาก extensions pack (ถ้ามี)
+  try {
+    const extBoardsDir = `${util.extensionsDir}/boards`;
+    await _loadBoardsFromDir(extBoardsDir, context);
+    if (context.length > 0) {
+      console.log(`[BoardManager] merged extensions boards from: ${extBoardsDir}`);
+    }
+  } catch (_) {}
+
   return context;
 };
 
@@ -176,8 +149,17 @@ const listPackage = async function (boardName, includePlatform = true) {
       // ไม่มี platform → ข้ามส่วน platform ไป
       // (ยังคงคืน context ของ board ตามปกติ)
     } else {
-      let platformPackageDir = `${util.platformDir}/${platformName}/package`;
-      if (await fileExists(platformPackageDir)) {
+      // ค้นหา platform package จากทั้ง extensionsDir และ baseDir
+      // เพื่อรองรับกรณีที่ extensionsDir/platforms มีอยู่แต่ยังไม่มี junction ของ bundled platform
+      const extPlatPackageDir = path.join(util.extensionsDir, "platforms", platformName, "package");
+      const basePlatPackageDir = path.join(util.baseDir, "platforms", platformName, "package");
+      let platformPackageDir = null;
+      if (await fileExists(extPlatPackageDir)) {
+        platformPackageDir = extPlatPackageDir;
+      } else if (await fileExists(basePlatPackageDir)) {
+        platformPackageDir = basePlatPackageDir;
+      }
+      if (platformPackageDir) {
         let platformPackageName = [];
         try {
           platformPackageName = await fs.readdir(platformPackageDir);
@@ -238,9 +220,12 @@ const listPackage = async function (boardName, includePlatform = true) {
 
 const listOnlineBoard = function (query = {}) {
   const candidateUrls = [
-    "https://woottinan.github.io/kbide-board-repo/boards.json",
-    "https://raw.githubusercontent.com/woottinan/kbide-board-repo/main/boards.json",
-    "https://raw.githubusercontent.com/woottinan/kbide-board-repo/master/boards.json",
+    "https://princebot-kbide.sgp1.cdn.digitaloceanspaces.com/boards.json",
+    "https://www.princebot.co.th/downloads/kbide/boards.json",
+    `https://${REPO_OWNER}.github.io/${REPO_NAME}/boards.json`,
+    `https://raw.githubusercontent.com/${REPO_SLUG}/main/boards.json`,
+    `https://raw.githubusercontent.com/${REPO_SLUG}/master/boards.json`,
+    `https://cdn.jsdelivr.net/gh/${REPO_SLUG}@main/boards.json`,
   ];
 
   const normalizePayload = (raw) => {
@@ -319,38 +304,8 @@ const listOnlineBoard = function (query = {}) {
 
   return new Promise(async (resolve) => {
     let lastError = null;
-    const base = process.cwd ? process.cwd() : "";
-    const localPaths = [
-      path.resolve(base, "boards.json"),
-      path.resolve(__dirname || "", "..", "..", "..", "boards.json"),
-      ...getLocalRepoRoots().map((root) => path.resolve(root, "boards.json")),
-    ].filter(Boolean);
-
-    const loadLocalBoards = () => {
-      for (const p of [...new Set(localPaths)]) {
-        try {
-          if (!p || !rfs.existsSync(p)) continue;
-          const rawText = rfs.readFileSync(p, "utf8");
-          const raw = JSON.parse(rawText);
-          const normalized = normalizePayload(raw);
-          return applyQuery(
-            hydrateOnlineBoardAssets(normalized.boards),
-            normalized.meta
-          );
-        } catch (e) {
-          lastError = e;
-        }
-      }
-      return null;
-    };
 
     try {
-      // Prefer local mirror first to avoid noisy 404 logs when remote endpoint is down.
-      const localResult = loadLocalBoards();
-      if (localResult) {
-        return resolve(localResult);
-      }
-
       for (const url of candidateUrls) {
         try {
           const controller = new AbortController();
@@ -366,17 +321,15 @@ const listOnlineBoard = function (query = {}) {
           }
           const raw = await res.json();
           const normalized = normalizePayload(raw);
-          return resolve(
-            applyQuery(hydrateOnlineBoardAssets(normalized.boards), normalized.meta)
-          );
+          const rewrittenBoards = (normalized.boards || []).map((row) => ({
+            ...row,
+            image: rewriteRepoUrl(row && row.image),
+            download_url: rewriteRepoUrl(row && row.download_url),
+          }));
+          return resolve(applyQuery(rewrittenBoards, normalized.meta));
         } catch (e) {
           lastError = e;
         }
-      }
-
-      const fallbackLocalResult = loadLocalBoards();
-      if (fallbackLocalResult) {
-        return resolve(fallbackLocalResult);
       }
     } catch (e) {
       lastError = e;
@@ -394,9 +347,7 @@ const listOnlineBoard = function (query = {}) {
       boards: [],
       meta: {
         page:
-          Number(query && query.page) > 0
-            ? Math.floor(Number(query.page))
-            : 1,
+          Number(query && query.page) > 0 ? Math.floor(Number(query.page)) : 1,
         next_offset: null,
         total: 0,
       },
@@ -422,28 +373,9 @@ function validateZipFile(filePath) {
 
 const installOnlineBoard = function (info, cb) {
   return new Promise((resolve, reject) => {
-    const localDownloadFromMirror = resolveMirrorFileFromUrl(info.download_url);
-    const explicitLocalDownload =
-      typeof info.download_url === "string" &&
-      !/^https?:\/\//i.test(info.download_url) &&
-      rfs.existsSync(info.download_url)
-        ? info.download_url
-        : null;
-    const localDownload =
-      (info.__local_download_path && rfs.existsSync(info.__local_download_path)
-        ? info.__local_download_path
-        : null) ||
-      localDownloadFromMirror ||
-      explicitLocalDownload;
-
-    if (localDownload) {
-      console.log("Installing board from local mirror:", localDownload);
-      return resolve(localDownload);
-    }
-
     let zipUrl = "";
     if (info.download_url && /^https?:\/\//.test(info.download_url)) {
-      zipUrl = info.download_url;
+      zipUrl = rewriteRepoUrl(info.download_url);
     } else {
       return reject("No valid download_url provided");
     }
@@ -747,5 +679,3 @@ export default {
   restoreBoard,
   publishBoard,
 };
-
-

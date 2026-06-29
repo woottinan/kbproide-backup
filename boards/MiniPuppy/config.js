@@ -9,8 +9,10 @@ module.exports = {
   git: "https://github.com/PrinceBot-Ratthanin/kbpro-puppybot-board",
   download_url:
     "https://woottinan.github.io/kbide-board-repo/boards/PuppyBot6/PuppyBot6.zip",
-  image: "/static/cover.jpg",
-  version: "3.4.3",
+  image: "/static/cover.png",
+  version: "3.4.4",
+  recommended: "ilovekbide",
+  order: 1,
   fqbn: "rp2040:rp2040:puppybot6",
   corePath: "arduino-rp2350",
 };

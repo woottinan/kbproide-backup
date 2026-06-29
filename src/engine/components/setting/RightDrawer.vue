@@ -1,7 +1,9 @@
 <template>
   <div id="themeSetting" class="settings-shell">
     <v-toolbar color="primary" dark class="settings-toolbar">
-      <v-toolbar-title class="settings-toolbar-title"> Settings </v-toolbar-title>
+      <v-toolbar-title class="settings-toolbar-title">
+        Settings
+      </v-toolbar-title>
     </v-toolbar>
     <v-container class="settings-container" fluid>
       <v-layout column class="settings-layout">
@@ -83,9 +85,7 @@
                   <input
                     type="color"
                     :value="functionMutatorColorPicker"
-                    @input="
-                      onPickMutatorColor('function', $event.target.value)
-                    "
+                    @input="onPickMutatorColor('function', $event.target.value)"
                   />
                   <span
                     class="mutator-color-chip"
@@ -104,6 +104,52 @@
                   Auto
                 </v-btn>
               </div>
+            </div>
+          </div>
+        </v-flex>
+        <v-flex class="settings-card">
+          <v-subheader class="settings-subheader px-1 my-2">
+            Workspace background image
+          </v-subheader>
+          <div class="workspace-bg-group">
+            <input
+              ref="workspaceBgInput"
+              class="workspace-bg-input"
+              type="file"
+              accept="image/*"
+              @change="onWorkspaceBgFileChange"
+            />
+            <div
+              class="workspace-bg-preview"
+              :class="{ 'workspace-bg-preview--empty': !workspaceBgPreview }"
+              :style="workspaceBgPreviewStyle"
+            >
+              <span v-if="!workspaceBgPreview">No background image</span>
+            </div>
+            <div class="workspace-bg-actions">
+              <v-btn
+                small
+                depressed
+                class="workspace-bg-btn"
+                @click="openWorkspaceBgPicker"
+              >
+                Import image
+              </v-btn>
+              <v-btn
+                small
+                depressed
+                class="workspace-bg-clear-btn"
+                :disabled="!workspaceBgPreview"
+                @click="clearWorkspaceBgImage"
+              >
+                Clear
+              </v-btn>
+            </div>
+            <div v-if="workspaceBgStatus" class="workspace-bg-status">
+              {{ workspaceBgStatus }}
+            </div>
+            <div class="workspace-bg-hint">
+              Auto resize to workspace (max import 10MB)
             </div>
           </div>
         </v-flex>
@@ -165,10 +211,13 @@ export default {
     ],
     logicMutatorColorPicker: "#9c3f7d",
     functionMutatorColorPicker: "#e03131",
+    workspaceBgPreview: "",
+    workspaceBgStatus: "",
   }),
   mounted: function () {
     if (this.$global && this.$global.setting) {
       this.$delete(this.$global.setting, "performanceMode");
+      this.$delete(this.$global.setting, "lowSpecAggressive");
     }
     Object.keys(this.colors).forEach((key) => {
       if (this.colors[key].base == this.$vuetify.theme.primary) {
@@ -177,6 +226,7 @@ export default {
     });
     this.syncMutatorColorPickerFromSetting();
     this.emitMutatorColorChange();
+    this.syncWorkspaceBgFromSetting();
   },
   methods: {
     normalizeHexColor(value) {
@@ -230,6 +280,179 @@ export default {
       this.syncMutatorColorPickerFromSetting();
       this.emitMutatorColorChange();
     },
+    normalizeWorkspaceBgImage(value) {
+      const raw = String(value || "").trim();
+      if (!raw) return "";
+      if (/^data:image\/[a-zA-Z0-9.+-]+;base64,/.test(raw)) return raw;
+      if (/^(https?:\/\/|file:\/\/|\/|\.\/|\.\.\/)/.test(raw)) return raw;
+      return "";
+    },
+    syncWorkspaceBgFromSetting() {
+      const setting =
+        this.$global && this.$global.setting ? this.$global.setting : {};
+      const normalized = this.normalizeWorkspaceBgImage(
+        setting.workspaceBgImage || ""
+      );
+      if (setting.workspaceBgImage !== normalized) {
+        this.$set(this.$global.setting, "workspaceBgImage", normalized);
+      }
+      this.workspaceBgPreview = normalized;
+    },
+    emitWorkspaceBgChange() {
+      const image = this.normalizeWorkspaceBgImage(
+        this.$global && this.$global.setting
+          ? this.$global.setting.workspaceBgImage || ""
+          : ""
+      );
+      this.$global.$emit("workspace-bg-change", { image });
+    },
+    openWorkspaceBgPicker() {
+      this.workspaceBgStatus = "";
+      if (!this.$refs.workspaceBgInput) return;
+      this.$refs.workspaceBgInput.value = "";
+      this.$refs.workspaceBgInput.click();
+    },
+    readFileAsDataURL(file) {
+      return new Promise((resolve, reject) => {
+        try {
+          const reader = new FileReader();
+          reader.onload = () => resolve(String(reader.result || ""));
+          reader.onerror = () => reject(new Error("read-failed"));
+          reader.readAsDataURL(file);
+        } catch (error) {
+          reject(error);
+        }
+      });
+    },
+    loadImageFromDataURL(dataURL) {
+      return new Promise((resolve, reject) => {
+        try {
+          const img = new Image();
+          img.onload = () => resolve(img);
+          img.onerror = () => reject(new Error("image-load-failed"));
+          img.src = dataURL;
+        } catch (error) {
+          reject(error);
+        }
+      });
+    },
+    getWorkspaceViewportSize() {
+      const el = document.getElementById("blocklyDiv");
+      const width = Math.max(
+        320,
+        Math.round((el && el.clientWidth) || window.innerWidth || 1280)
+      );
+      const height = Math.max(
+        240,
+        Math.round((el && el.clientHeight) || window.innerHeight || 720)
+      );
+      return { width, height };
+    },
+    async resizeWorkspaceBgImage(file) {
+      const srcDataURL = this.normalizeWorkspaceBgImage(
+        await this.readFileAsDataURL(file)
+      );
+      if (!srcDataURL) return null;
+      const img = await this.loadImageFromDataURL(srcDataURL);
+      const sourceWidth = Number(img.naturalWidth || img.width || 0);
+      const sourceHeight = Number(img.naturalHeight || img.height || 0);
+      if (sourceWidth <= 0 || sourceHeight <= 0) return null;
+
+      const viewport = this.getWorkspaceViewportSize();
+      const scale = Math.min(
+        1,
+        viewport.width / sourceWidth,
+        viewport.height / sourceHeight
+      );
+      const width = Math.max(1, Math.round(sourceWidth * scale));
+      const height = Math.max(1, Math.round(sourceHeight * scale));
+      const resized = width !== sourceWidth || height !== sourceHeight;
+
+      if (!resized) {
+        return {
+          image: srcDataURL,
+          resized: false,
+          sourceWidth,
+          sourceHeight,
+          width,
+          height,
+        };
+      }
+
+      const canvas = document.createElement("canvas");
+      canvas.width = width;
+      canvas.height = height;
+      const ctx = canvas.getContext("2d");
+      if (!ctx) return null;
+      ctx.imageSmoothingEnabled = true;
+      ctx.imageSmoothingQuality = "high";
+      ctx.drawImage(img, 0, 0, width, height);
+
+      const sourceType = String(file.type || "").toLowerCase();
+      const allowed = ["image/png", "image/jpeg", "image/webp"];
+      const outputType = allowed.includes(sourceType)
+        ? sourceType
+        : "image/png";
+      let image =
+        outputType === "image/png"
+          ? canvas.toDataURL(outputType)
+          : canvas.toDataURL(outputType, 0.9);
+      image = this.normalizeWorkspaceBgImage(image);
+      if (!image) return null;
+
+      return {
+        image,
+        resized: true,
+        sourceWidth,
+        sourceHeight,
+        width,
+        height,
+      };
+    },
+    async onWorkspaceBgFileChange(event) {
+      const file =
+        event &&
+        event.target &&
+        event.target.files &&
+        event.target.files.length > 0
+          ? event.target.files[0]
+          : null;
+      if (!file) return;
+      if (!String(file.type || "").startsWith("image/")) {
+        this.workspaceBgStatus = "Please select an image file.";
+        return;
+      }
+      const maxBytes = 10 * 1024 * 1024;
+      if (Number(file.size || 0) > maxBytes) {
+        this.workspaceBgStatus = "Image is too large. Please use file <= 10MB.";
+        return;
+      }
+      this.workspaceBgStatus = "Processing image...";
+      try {
+        const result = await this.resizeWorkspaceBgImage(file);
+        if (!result || !result.image) {
+          this.workspaceBgStatus = "Unable to process this image file.";
+          return;
+        }
+        this.workspaceBgPreview = result.image;
+        this.workspaceBgStatus = result.resized
+          ? `Workspace background updated (${result.sourceWidth}x${result.sourceHeight} -> ${result.width}x${result.height}).`
+          : `Workspace background updated (${result.width}x${result.height}).`;
+        this.$set(this.$global.setting, "workspaceBgImage", result.image);
+        this.emitWorkspaceBgChange();
+      } catch (_) {
+        this.workspaceBgStatus = "Unable to process this image file.";
+      }
+    },
+    clearWorkspaceBgImage() {
+      this.workspaceBgPreview = "";
+      this.workspaceBgStatus = "Workspace background image cleared.";
+      if (this.$refs.workspaceBgInput) {
+        this.$refs.workspaceBgInput.value = "";
+      }
+      this.$set(this.$global.setting, "workspaceBgImage", "");
+      this.emitWorkspaceBgChange();
+    },
     cssTextLight() {
       let elements = document.getElementsByClassName("blocklyTreeLabel");
       for (let i in elements) {
@@ -248,6 +471,26 @@ export default {
     },
   },
   computed: {
+    blocklyBrightness: {
+      get() {
+        const v = this.$global && this.$global.setting
+          ? this.$global.setting.blocklyBrightness
+          : 100;
+        return (v == null || isNaN(v)) ? 100 : Number(v);
+      },
+      set(val) {
+        if (this.$global && this.$global.setting) {
+          this.$global.setting.blocklyBrightness = val;
+        }
+        this.$global.$emit("blockly-brightness-change", val);
+      },
+    },
+    workspaceBgPreviewStyle() {
+      if (!this.workspaceBgPreview) return {};
+      return {
+        backgroundImage: `url("${this.workspaceBgPreview}")`,
+      };
+    },
     themeColorOptions() {
       return [
         {
@@ -347,6 +590,9 @@ export default {
     },
     "$global.setting.functionMutatorColor"() {
       this.syncMutatorColorPickerFromSetting();
+    },
+    "$global.setting.workspaceBgImage"() {
+      this.syncWorkspaceBgFromSetting();
     },
     themeColor: {
       handler(val) {
@@ -485,6 +731,32 @@ export default {
 .kbide-navy
   background-color: #041634 !important
 
+.blockly-brightness-group
+  padding: 0 4px
+
+.blockly-brightness-row
+  display: flex
+  align-items: center
+  gap: 6px
+
+.blockly-brightness-icon
+  color: rgba(255, 255, 255, 0.5) !important
+  flex-shrink: 0
+
+.blockly-brightness-slider
+  flex: 1
+
+.blockly-brightness-value
+  font-size: 12px
+  color: rgba(255, 255, 255, 0.7)
+  min-width: 38px
+  text-align: right
+
+.blockly-brightness-reset
+  margin-top: 2px
+  font-size: 11px !important
+  color: rgba(255, 255, 255, 0.5) !important
+
 .mutator-color-group
   display: flex
   flex-direction: column
@@ -540,4 +812,99 @@ export default {
 .mutator-color-auto-btn
   min-width: 48px !important
   margin: 0 !important
+
+.workspace-bg-group
+  display: flex
+  flex-direction: column
+  gap: 8px
+  padding: 2px 2px 4px
+
+.workspace-bg-input
+  display: none
+
+.workspace-bg-preview
+  min-height: 92px
+  border-radius: 10px
+  border: 1px solid rgba(4, 22, 52, 0.18)
+  background-color: rgba(240, 246, 255, 0.92)
+  background-size: cover
+  background-repeat: no-repeat
+  background-position: center center
+  display: flex
+  align-items: center
+  justify-content: center
+  padding: 8px
+  color: #4b628a
+  font-size: 12px
+  font-weight: 600
+  text-align: center
+
+.workspace-bg-preview--empty
+  background-image: linear-gradient(135deg, #edf4ff 0%, #dde8fa 100%)
+
+.workspace-bg-actions
+  display: flex
+  align-items: center
+  gap: 8px
+  width: 100%
+
+.workspace-bg-btn
+  flex: 1 1 0
+  min-width: 0 !important
+  min-height: 32px !important
+  height: 32px !important
+  margin: 0 !important
+  border-radius: 8px !important
+  border: 1px solid rgba(144, 196, 255, 0.68) !important
+  background: linear-gradient(135deg, #1b4e97 0%, #256fcb 100%) !important
+  color: #f1f7ff !important
+  box-shadow: 0 4px 10px rgba(6, 26, 58, 0.28) !important
+  text-transform: uppercase !important
+  letter-spacing: 0.35px !important
+  font-weight: 700 !important
+
+.workspace-bg-btn:hover
+  filter: brightness(1.06)
+
+.workspace-bg-btn:active
+  transform: translateY(1px)
+
+.workspace-bg-clear-btn
+  flex: 0 0 auto
+  min-width: 72px !important
+  min-height: 32px !important
+  height: 32px !important
+  margin: 0 !important
+  border-radius: 8px !important
+  border: 1px solid rgba(119, 153, 201, 0.62) !important
+  background: rgba(9, 26, 52, 0.44) !important
+  color: #d1e1ff !important
+  box-shadow: 0 3px 8px rgba(4, 17, 36, 0.2) !important
+  text-transform: uppercase !important
+  letter-spacing: 0.3px !important
+  font-weight: 700 !important
+
+.workspace-bg-clear-btn:hover
+  background: rgba(15, 39, 73, 0.58) !important
+  border-color: rgba(136, 174, 228, 0.78) !important
+
+.workspace-bg-clear-btn.v-btn--disabled
+  opacity: 1 !important
+  color: rgba(165, 184, 213, 0.7) !important
+  border-color: rgba(92, 119, 157, 0.42) !important
+  background: rgba(25, 38, 60, 0.4) !important
+
+/deep/ .workspace-bg-btn .v-btn__content,
+/deep/ .workspace-bg-clear-btn .v-btn__content
+  font-size: 11.5px !important
+  line-height: 1 !important
+
+.workspace-bg-status
+  color: #2f4f85
+  font-size: 12px
+  font-weight: 600
+
+.workspace-bg-hint
+  color: #5f759b
+  font-size: 11px
 </style>

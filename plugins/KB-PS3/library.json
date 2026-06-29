@@ -7,10 +7,10 @@
   "author": "Block by PrinceBot",
   "email": "Print081@gmail.com",
   "url": "https://github.com/PrinceBot-Ratthanin/KB-PS3/",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "board" : "",
   "platform": ["arduino-esp32"],
   "license": "MIT",
-  "image" : "/static/display.jpg",
+  "image" : "/static/display.png",
   "homepage": "https://github.com/PrinceBot-Ratthanin/PS3-KBIDE/"
 }

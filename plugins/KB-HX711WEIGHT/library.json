@@ -12,5 +12,5 @@
   "version": "0.7.2",
   "board" : "",
   "platform": ["arduino-avr","arduino-esp32"],
-  "image" : "/static/display.jpg"
+  "image" : "/static/display.png"
 }

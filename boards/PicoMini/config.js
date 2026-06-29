@@ -9,6 +9,6 @@ module.exports = {
   git: "https://github.com/PrinceBot-Ratthanin/PicoMini-IDE/",
   download_url:
     "https://woottinan.github.io/kbide-board-repo/boards/PicoMini/PicoMini.zip",
-  image: "/static/PicoMini.jpg",
-  version: "3.5.0",
+  image: "/static/PicoMini.png",
+  version: "3.5.1",
 };

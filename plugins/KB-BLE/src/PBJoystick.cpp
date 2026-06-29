@@ -50,6 +50,14 @@ static float g_LY = 0.0f;
 static float g_RX = 0.0f;
 static float g_RY = 0.0f;
 
+static void PBJD_resetAxes(void)
+{
+    g_LX = 0.0f;
+    g_LY = 0.0f;
+    g_RX = 0.0f;
+    g_RY = 0.0f;
+}
+
 // ============================================================================
 //  Parser : "J:lx,ly;rx,ry" (optional extra stuff after '|' or space)
 // ============================================================================
@@ -138,6 +146,11 @@ static void PBJD_parseJoystick(String s)
 
 void PB_JoystickDual_updateAxes(void)
 {
+    if (!PBGamepad_isConnected() || !PBGamepad_isControlFresh()) {
+        PBJD_resetAxes();
+        return;
+    }
+
     if (PBGamepad_hasBinary()) {
         g_LX = PBGamepad_getLX();
         g_LY = PBGamepad_getLY();
@@ -149,6 +162,10 @@ void PB_JoystickDual_updateAxes(void)
     String cmd = PBGamepad_getCommand();
     cmd.trim();
     if (cmd.length() == 0) {
+        return;
+    }
+    if (cmd == "0") {
+        PBJD_resetAxes();
         return;
     }
 
@@ -211,6 +228,14 @@ static int pb_ble_minSpeed = 0;     // ค่าต่ำสุดที่ใ�
 static int pb_ble_maxSpeed = 100;   // ค่าสูงสุดที่อนุญาต
 
 // ตั้งช่วงความเร็ว (0..100) ถ้า min > max จะสลับให้เอง
+static void PB_BLE_TankDrive_resetState(void)
+{
+    pb_ble_leftLevel = 0;
+    pb_ble_rightLevel = 0;
+    PB_BLE_driveLeft(0);
+    PB_BLE_driveRight(0);
+}
+
 void PB_BLE_TankDrive_setSpeedRange(int minSpeed, int maxSpeed)
 {
     // clamp ให้อยู่ใน 0..100
@@ -258,6 +283,10 @@ void PB_BLE_TankDrive_update(void)
 {
     // 1) อ่าน packet BLE → อัปเดตแกน LX/LY/RX/RY
     PB_JoystickDual_updateAxes();
+    if (!PBGamepad_isControlFresh()) {
+        PB_BLE_TankDrive_resetState();
+        return;
+    }
 
     // 2) อ่านค่า power จากจอย (-100..100)
     int leftPower  = PB_JoystickDual_getLY100();
@@ -297,6 +326,14 @@ static int pb_ble_single_rightLevel = 0;
 // ช่วงความเร็ว (0..100) สำหรับโหมด single-stick
 static int pb_ble_single_minSpeed = 0;
 static int pb_ble_single_maxSpeed = 100;
+
+static void PB_BLE_SingleStick_resetState(void)
+{
+    pb_ble_single_leftLevel = 0;
+    pb_ble_single_rightLevel = 0;
+    PB_BLE_driveLeft(0);
+    PB_BLE_driveRight(0);
+}
 
 void PB_BLE_SingleStick_setSpeedRange(int minSpeed, int maxSpeed)
 {
@@ -339,6 +376,10 @@ void PB_BLE_SingleStick_update(void)
 {
     // 1) อ่านแพ็กเก็ต BLE → อัปเดตแกน LX/LY/RX/RY
     PB_JoystickDual_updateAxes();
+    if (!PBGamepad_isControlFresh()) {
+        PB_BLE_SingleStick_resetState();
+        return;
+    }
 
     // 2) ใช้เฉพาะจอยซ้าย
     int forward = PB_JoystickDual_getLY100(); // -100..100 (ขึ้น = บวก)

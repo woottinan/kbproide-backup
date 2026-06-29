@@ -72,14 +72,29 @@ Blockly.Blocks['PuppyBot_PID_setline_color_front'] = {
 };
 Blockly.Blocks['PuppyBot_PID_setmode_sensor'] = {
   init: function() {
-    this.appendDummyInput()
-      .appendField("2.1 Front Mode Mux_Sensor: Out=A8 CH1=A9 CH2=A10 CH3=A11 ");
-
-    this.setInputsInline(true);
+    this.appendDummyInput('HEADER_MUX_F')
+      .appendField("LineSonic SetPIN Front 8 Sensors");
+    this.appendDummyInput('HEADER_MUX_F2')
+      .appendField("Out:40 S0:41 S1:42 S2:43");
+    for (var i = 0; i < 8; i++) {
+      this.appendDummyInput('SENSOR_MF' + i)
+        .appendField('Sensor ' + i + ' Min:')
+        .appendField(new Blockly.FieldNumber(0, 0, 4095), 'MIN_MF' + i)
+        .appendField('Max:')
+        .appendField(new Blockly.FieldNumber(1023, 0, 4095), 'MAX_MF' + i);
+    }
+    this.appendDummyInput('LINE_COLOR_MF')
+      .appendField("Set line color:")
+      .appendField(new Blockly.FieldDropdown([["Black", "0"], ["White", "1"]]), "line_color_mf");
+    this.appendDummyInput('CALIBRATE_MF')
+      .appendField("Calibrate")
+      .appendField(new Blockly.FieldCheckbox('FALSE'), "use_calibrate_mf")
+      .appendField("round:")
+      .appendField(new Blockly.FieldNumber(2000, 0), "calibrate_round_mf");
     this.setPreviousStatement(true, null);
     this.setNextStatement(true, null);
     this.setColour(330);
-    this.setTooltip("Set Line color");
+    this.setTooltip("ตั้งค่าเซ็นเซอร์หน้า 8 ช่อง | Out:40 S0:41 S1:42 S2:43 | กำหนดค่า Min/Max แต่ละช่อง | เลือกสีเส้น และ Calibrate");
   }
 };
 Blockly.Blocks['PID_readLine'] = {
@@ -417,14 +432,29 @@ Blockly.Blocks['PuppyBot_PID_setline_color_Black'] = {
 };
 Blockly.Blocks['PuppyBot_PID_setmode_sensor_B'] = {
   init: function() {
-    this.appendDummyInput()
-      .appendField("2.1 Back Mode Mux_Sensor: Out=A12 CH1=A13 CH2=A14 CH3=A15");
-
-    this.setInputsInline(true);
+    this.appendDummyInput('HEADER_MUX_B')
+      .appendField("LineSonic SetPIN Back 8 Sensors");
+    this.appendDummyInput('HEADER_MUX_B2')
+      .appendField("Out:44 S0:45 S1:46 S2:47");
+    for (var i = 0; i < 8; i++) {
+      this.appendDummyInput('SENSOR_MB' + i)
+        .appendField('Sensor ' + i + ' Min:')
+        .appendField(new Blockly.FieldNumber(0, 0, 4095), 'MIN_MB' + i)
+        .appendField('Max:')
+        .appendField(new Blockly.FieldNumber(1023, 0, 4095), 'MAX_MB' + i);
+    }
+    this.appendDummyInput('LINE_COLOR_MB')
+      .appendField("Set line color:")
+      .appendField(new Blockly.FieldDropdown([["Black", "0"], ["White", "1"]]), "line_color_mb");
+    this.appendDummyInput('CALIBRATE_MB')
+      .appendField("Calibrate")
+      .appendField(new Blockly.FieldCheckbox('FALSE'), "use_calibrate_mb")
+      .appendField("round:")
+      .appendField(new Blockly.FieldNumber(2000, 0), "calibrate_round_mb");
     this.setPreviousStatement(true, null);
     this.setNextStatement(true, null);
     this.setColour(280);
-    this.setTooltip("Set Line color");
+    this.setTooltip("ตั้งค่าเซ็นเซอร์หลัง 8 ช่อง | Out:44 S0:45 S1:46 S2:47 | กำหนดค่า Min/Max แต่ละช่อง | เลือกสีเส้น และ Calibrate");
   }
 };
 
@@ -839,6 +869,477 @@ Blockly.Blocks['PID_follow_line_cross'] = {
   }
 };
 
+Blockly.Blocks['PuppyGathering_print_sensor_mux'] = {
+  init: function() {
+    this.appendDummyInput()
+      .appendField("LineSonic 8 Sensor(Front/Back) Display");
+    this.setPreviousStatement(true, null);
+    this.setNextStatement(true, null);
+    this.setColour(330);
+    this.setTooltip("แสดงค่าเซ็นเซอร์หน้าและหลัง (รวม 16 ช่อง) บน OLED สำหรับตรวจสอบ");
+  }
+};
 
+Blockly.Blocks['PuppyGathering_mux16_display'] = {
+  init: function() {
+    this.appendDummyInput()
+      .appendField("LineSonic 16 Sensor Display")
+      .appendField(new Blockly.FieldDropdown([["Front","F"],["Back","B"]]), "side");
+    this.setPreviousStatement(true, null);
+    this.setNextStatement(true, null);
+    this.setColour(330);
+    this.setTooltip("แสดงค่าเซ็นเซอร์ 16 ช่อง (Front หรือ Back) บน OLED | กด SW1 ค้างไว้เพื่อดูค่า");
+  }
+};
+
+Blockly.Blocks['PuppyGathering_debug_readline'] = {
+  init: function() {
+    this.appendDummyInput()
+      .appendField("Debug PID readline Display")
+      .appendField(new Blockly.FieldDropdown([["Front","F"],["Back","B"]]), "Sensor")
+      .appendField(new Blockly.FieldDropdown([["8 sensors","8"],["16 sensors","16"]]), "NumSensor")
+      .appendField(new Blockly.FieldDropdown([["Black","0"],["White","1"]]), "LineColor")
+      .appendField("Calibrate:")
+      .appendField(new Blockly.FieldNumber(500, 0, 60000), "CalibMs")
+      .appendField("ms");
+    this.setPreviousStatement(true, null);
+    this.setNextStatement(true, null);
+    this.setColour(330);
+    this.setTooltip("กด SW1 ค้างเพื่อดูกราฟ readline บน OLED | ปัดเซ็นเซอร์ข้ามเส้นหลายครั้งระหว่าง Calibrate");
+  }
+};
+
+Blockly.Blocks['PuppyBot_Calibrate_Print'] = {
+  init: function() {
+    this.appendValueInput("rounds")
+      .setCheck("Number")
+      .appendField("Calibrate & Print")
+      .appendField(new Blockly.FieldDropdown([["Front","F"],["Back","B"],["Front&Back","FB"]]), "Side")
+      .appendField(new Blockly.FieldDropdown([["8 sensors","8"],["16 sensors","16"]]), "NumSensor")
+      .appendField("Rounds:");
+    this.setInputsInline(true);
+    this.setPreviousStatement(true, null);
+    this.setNextStatement(true, null);
+    this.setColour(330);
+    this.setTooltip("คาลิเบทเซ็นเซอร์แล้ว Print ค่า Min/Max ออก Serial");
+  }
+};
+
+Blockly.Blocks['PuppyBot_PID_setPin16'] = {
+  init: function() {
+    this.appendDummyInput('HEADER_F16')
+      .appendField("LineSonic SetPIN Front 16 sensors");
+    this.appendDummyInput('HEADER_F16_PINS')
+      .appendField("Out:40 S0:41 S1:42 S2:43 S3:44");
+    for (var i = 0; i < 16; i++) {
+      this.appendDummyInput('SENSOR_F' + i)
+        .appendField('Sensor ' + i + ' Min:')
+        .appendField(new Blockly.FieldNumber(0, 0, 4095), 'MIN_F' + i)
+        .appendField('Max:')
+        .appendField(new Blockly.FieldNumber(1023, 0, 4095), 'MAX_F' + i);
+    }
+    this.appendDummyInput('LINE_COLOR_F16')
+      .appendField("Set line color:")
+      .appendField(new Blockly.FieldDropdown([["Black", "0"], ["White", "1"]]), "line_color_f16");
+    this.appendDummyInput('CALIBRATE_F16')
+      .appendField("Calibrate")
+      .appendField(new Blockly.FieldCheckbox('FALSE'), "use_calibrate_f16")
+      .appendField("round:")
+      .appendField(new Blockly.FieldNumber(2000, 0), "calibrate_round_f16");
+    this.setPreviousStatement(true, null);
+    this.setNextStatement(true, null);
+    this.setColour(330);
+    this.setTooltip("ตั้งค่าเซ็นเซอร์หน้า 16 ช่อง ผ่าน MUX CD74HC4067 | กำหนด Min/Max แต่ละช่อง");
+  }
+};
+
+Blockly.Blocks['PuppyBot_PID_setPin16_B'] = {
+  init: function() {
+    this.appendDummyInput('HEADER_B16')
+      .appendField("LineSonic SetPIN Back 16 sensors");
+    this.appendDummyInput('HEADER_B16_PINS')
+      .appendField("Out:46 S0:9 S1:11 S2:13 S3:47");
+    for (var i = 0; i < 16; i++) {
+      this.appendDummyInput('SENSOR_B' + i)
+        .appendField('Sensor ' + i + ' Min:')
+        .appendField(new Blockly.FieldNumber(0, 0, 4095), 'MIN_B' + i)
+        .appendField('Max:')
+        .appendField(new Blockly.FieldNumber(1023, 0, 4095), 'MAX_B' + i);
+    }
+    this.appendDummyInput('LINE_COLOR_B16')
+      .appendField("Set line color:")
+      .appendField(new Blockly.FieldDropdown([["Black", "0"], ["White", "1"]]), "line_color_b16");
+    this.appendDummyInput('CALIBRATE_B16')
+      .appendField("Calibrate")
+      .appendField(new Blockly.FieldCheckbox('FALSE'), "use_calibrate_b16")
+      .appendField("round:")
+      .appendField(new Blockly.FieldNumber(2000, 0), "calibrate_round_b16");
+    this.setPreviousStatement(true, null);
+    this.setNextStatement(true, null);
+    this.setColour(330);
+    this.setTooltip("ตั้งค่าเซ็นเซอร์หลัง 16 ช่อง ผ่าน MUX CD74HC4067 | กำหนด Min/Max แต่ละช่อง");
+  }
+};
+
+Blockly.Blocks['PuppyBot_PID_stop'] = {
+  init: function() {
+    this.appendDummyInput()
+      .appendField("Stop Moving");
+    this.setPreviousStatement(true, null);
+    this.setNextStatement(true, null);
+    this.setColour(330);
+    this.setTooltip("หยุดมอเตอร์ทั้งหมด ao()");
+  }
+};
+
+Blockly.Blocks['PuppyBot_Run_PID_ramp'] = {
+  init: function() {
+    this.appendDummyInput()
+      .appendField("")
+      .appendField(new Blockly.FieldDropdown([["2WD", "0"],["4WD", "1"]]), "Driver")
+      .appendField(new Blockly.FieldDropdown([["Black","0"],["White","1"]]), "line_color");
+    this.appendValueInput("speed_start")
+      .setCheck("Number")
+      .appendField("Front_Run_PD_Ramp Speed:");
+    this.appendValueInput("speed_max")
+      .setCheck("Number")
+      .appendField("Max:");
+    this.appendValueInput("duration")
+      .setCheck("Number")
+      .appendField("Time(ms):");
+    this.appendValueInput("KP")
+      .setCheck("Number")
+      .appendField("KP:");
+    this.appendValueInput("KD")
+      .setCheck("Number")
+      .appendField("KD:");
+    this.setInputsInline(true);
+    this.setPreviousStatement(true, null);
+    this.setNextStatement(true, null);
+    this.setColour(330);
+    this.setTooltip("วิ่งตามเส้นหน้า เร่งความเร็วจากค่าต้น→Max ใน Time(ms) แล้วหยุด");
+  }
+};
+
+Blockly.Blocks['PuppyBot_Run_PID_timer'] = {
+  init: function() {
+    this.appendDummyInput()
+      .appendField("")
+      .appendField(new Blockly.FieldDropdown([["2WD", "0"],["4WD", "1"]]), "Driver")
+      .appendField(new Blockly.FieldDropdown([["Black","0"],["White","1"]]), "line_color");
+    this.appendValueInput("speed")
+      .setCheck("Number")
+      .appendField("Front_Run_PD_Timer Speed:");
+    this.appendValueInput("duration")
+      .setCheck("Number")
+      .appendField("Time(ms):");
+    this.appendValueInput("KP")
+      .setCheck("Number")
+      .appendField("KP:");
+    this.appendValueInput("KD")
+      .setCheck("Number")
+      .appendField("KD:");
+    this.setInputsInline(true);
+    this.setPreviousStatement(true, null);
+    this.setNextStatement(true, null);
+    this.setColour(330);
+    this.setTooltip("วิ่งตามเส้นหน้าด้วย PD เป็นเวลา Time(ms) แล้วหยุด");
+  }
+};
+
+Blockly.Blocks['PuppyBot_Run_PID_gap'] = {
+  init: function() {
+    this.appendDummyInput()
+      .appendField("")
+      .appendField(new Blockly.FieldDropdown([["2WD", "0"],["4WD", "1"]]), "Driver")
+      .appendField(new Blockly.FieldDropdown([["8 sensors","8"],["16 sensors","16"]]), "NumSensor")
+      .appendField(new Blockly.FieldDropdown([["Black","0"],["White","1"]]), "line_color");
+    this.appendValueInput("speed")
+      .setCheck("Number")
+      .appendField("Front_Run_PD_Gap Speed:");
+    this.appendValueInput("duration")
+      .setCheck("Number")
+      .appendField("Time(ms):");
+    this.appendValueInput("gap_time")
+      .setCheck("Number")
+      .appendField("GapTime(ms):");
+    this.appendValueInput("sum_threshold")
+      .setCheck("Number")
+      .appendField("SumMin:");
+    this.appendValueInput("KP")
+      .setCheck("Number")
+      .appendField("KP:");
+    this.appendValueInput("KD")
+      .setCheck("Number")
+      .appendField("KD:");
+    this.setInputsInline(true);
+    this.setPreviousStatement(true, null);
+    this.setNextStatement(true, null);
+    this.setColour(330);
+    this.setTooltip("วิ่งตามเส้นหน้า ข้ามช่องว่างอัตโนมัติ | ถ้า sumSensor < SumMin เกิน GapTime(ms) ถือว่าหมดเส้น แล้วหยุด");
+  }
+};
+
+Blockly.Blocks['PuppyBot_Run_PID_cross'] = {
+  init: function() {
+    this.appendDummyInput()
+      .appendField("")
+      .appendField(new Blockly.FieldDropdown([["2WD", "0"],["4WD", "1"]]), "Driver")
+      .appendField(new Blockly.FieldDropdown([["8 sensors","8"],["16 sensors","16"]]), "NumSensor")
+      .appendField(new Blockly.FieldDropdown([["Black","0"],["White","1"]]), "line_color");
+    this.appendValueInput("speed")
+      .setCheck("Number")
+      .appendField("Front_Run_PD_Cross Speed:");
+    this.appendValueInput("KP")
+      .setCheck("Number")
+      .appendField("KP:");
+    this.appendValueInput("KD")
+      .setCheck("Number")
+      .appendField("KD:");
+    this.appendValueInput("sum_min")
+      .setCheck("Number")
+      .appendField("SumMin:");
+    this.appendValueInput("cross_count")
+      .setCheck("Number")
+      .appendField("Crosses:");
+    this.appendValueInput("stop_delay")
+      .setCheck("Number")
+      .appendField("StopDelay(ms):");
+    this.setInputsInline(true);
+    this.setPreviousStatement(true, null);
+    this.setNextStatement(true, null);
+    this.setColour(330);
+    this.setTooltip("วิ่งตามเส้นหน้า นับทางแยก Crosses ครั้ง (sumSensor ≥ SumMin) แล้วหยุด StopDelay(ms)");
+  }
+};
+
+Blockly.Blocks['PuppyBot_Run_PID_adaptive'] = {
+  init: function() {
+    this.appendDummyInput()
+      .appendField("")
+      .appendField(new Blockly.FieldDropdown([["2WD", "0"],["4WD", "1"]]), "Driver")
+      .appendField(new Blockly.FieldDropdown([["8 sensors","8"],["16 sensors","16"]]), "NumSensor")
+      .appendField(new Blockly.FieldDropdown([["Black","0"],["White","1"]]), "line_color");
+    this.appendValueInput("speed_min")
+      .setCheck("Number")
+      .appendField("Front_Run_PD_Adaptive Min:");
+    this.appendValueInput("speed_max")
+      .setCheck("Number")
+      .appendField("Max:");
+    this.appendValueInput("duration")
+      .setCheck("Number")
+      .appendField("Time(ms):");
+    this.appendValueInput("KP")
+      .setCheck("Number")
+      .appendField("KP:");
+    this.appendValueInput("KD")
+      .setCheck("Number")
+      .appendField("KD:");
+    this.setInputsInline(true);
+    this.setPreviousStatement(true, null);
+    this.setNextStatement(true, null);
+    this.setColour(330);
+    this.setTooltip("วิ่งตามเส้นหน้าแบบ Adaptive ปรับความเร็วอัตโนมัติ | Min-Max=ช่วงความเร็ว | Time(ms)=เวลา");
+  }
+};
+
+Blockly.Blocks['PuppyBot_spin_find_line'] = {
+  init: function() {
+    this.appendDummyInput()
+      .appendField("SpinFindLine:")
+      .appendField(new Blockly.FieldDropdown([["2WD","0"],["4WD","1"]]), "Driver")
+      .appendField(new Blockly.FieldDropdown([["Left", "L"],["Right", "R"]]), "Dir")
+      .appendField(new Blockly.FieldDropdown([["Black","0"],["White","1"]]), "line_color");
+    this.appendValueInput("speed")
+      .setCheck("Number")
+      .appendField("Speed:");
+    this.appendValueInput("sum_min")
+      .setCheck("Number")
+      .appendField("SumMin:");
+    this.appendValueInput("timeout")
+      .setCheck("Number")
+      .appendField("Timeout(ms):");
+    this.setInputsInline(true);
+    this.setPreviousStatement(true, null);
+    this.setNextStatement(true, null);
+    this.setColour(330);
+    this.setTooltip("หมุนหาเส้น (Front) ซ้ายหรือขวา จนกว่า sumSensor ≥ SumMin หรือหมดเวลา Timeout(ms)");
+  }
+};
+
+Blockly.Blocks['PuppyBot_Run_PID_B_ramp'] = {
+  init: function() {
+    this.appendDummyInput()
+      .appendField("")
+      .appendField(new Blockly.FieldDropdown([["2WD", "0"],["4WD", "1"]]), "Driver")
+      .appendField(new Blockly.FieldDropdown([["Black","0"],["White","1"]]), "line_color");
+    this.appendValueInput("speed_start")
+      .setCheck("Number")
+      .appendField("Back_Run_PD_Ramp Speed:");
+    this.appendValueInput("speed_max")
+      .setCheck("Number")
+      .appendField("Max:");
+    this.appendValueInput("duration")
+      .setCheck("Number")
+      .appendField("Time(ms):");
+    this.appendValueInput("KP")
+      .setCheck("Number")
+      .appendField("KP:");
+    this.appendValueInput("KD")
+      .setCheck("Number")
+      .appendField("KD:");
+    this.setInputsInline(true);
+    this.setPreviousStatement(true, null);
+    this.setNextStatement(true, null);
+    this.setColour(280);
+    this.setTooltip("วิ่งตามเส้นหลัง เร่งความเร็วจากค่าต้น→Max ใน Time(ms) แล้วหยุด");
+  }
+};
+
+Blockly.Blocks['PuppyBot_Run_PID_B_timer'] = {
+  init: function() {
+    this.appendDummyInput()
+      .appendField("")
+      .appendField(new Blockly.FieldDropdown([["2WD", "0"],["4WD", "1"]]), "Driver")
+      .appendField(new Blockly.FieldDropdown([["Black","0"],["White","1"]]), "line_color");
+    this.appendValueInput("speed")
+      .setCheck("Number")
+      .appendField("Back_Run_PD_Timer Speed:");
+    this.appendValueInput("duration")
+      .setCheck("Number")
+      .appendField("Time(ms):");
+    this.appendValueInput("KP")
+      .setCheck("Number")
+      .appendField("KP:");
+    this.appendValueInput("KD")
+      .setCheck("Number")
+      .appendField("KD:");
+    this.setInputsInline(true);
+    this.setPreviousStatement(true, null);
+    this.setNextStatement(true, null);
+    this.setColour(280);
+    this.setTooltip("วิ่งตามเส้นหลังด้วย PD เป็นเวลา Time(ms) แล้วหยุด");
+  }
+};
+
+Blockly.Blocks['PuppyBot_Run_PID_B_gap'] = {
+  init: function() {
+    this.appendDummyInput()
+      .appendField("")
+      .appendField(new Blockly.FieldDropdown([["2WD", "0"],["4WD", "1"]]), "Driver")
+      .appendField(new Blockly.FieldDropdown([["8 sensors","8"],["16 sensors","16"]]), "NumSensor")
+      .appendField(new Blockly.FieldDropdown([["Black","0"],["White","1"]]), "line_color");
+    this.appendValueInput("speed")
+      .setCheck("Number")
+      .appendField("Back_Run_PD_Gap Speed:");
+    this.appendValueInput("duration")
+      .setCheck("Number")
+      .appendField("Time(ms):");
+    this.appendValueInput("gap_time")
+      .setCheck("Number")
+      .appendField("GapTime(ms):");
+    this.appendValueInput("sum_threshold")
+      .setCheck("Number")
+      .appendField("SumMin:");
+    this.appendValueInput("KP")
+      .setCheck("Number")
+      .appendField("KP:");
+    this.appendValueInput("KD")
+      .setCheck("Number")
+      .appendField("KD:");
+    this.setInputsInline(true);
+    this.setPreviousStatement(true, null);
+    this.setNextStatement(true, null);
+    this.setColour(280);
+    this.setTooltip("วิ่งตามเส้นหลัง ข้ามช่องว่างอัตโนมัติ | ถ้า sumSensor_B < SumMin เกิน GapTime(ms) ถือว่าหมดเส้น แล้วหยุด");
+  }
+};
+
+Blockly.Blocks['PuppyBot_Run_PID_B_cross'] = {
+  init: function() {
+    this.appendDummyInput()
+      .appendField("")
+      .appendField(new Blockly.FieldDropdown([["2WD", "0"],["4WD", "1"]]), "Driver")
+      .appendField(new Blockly.FieldDropdown([["8 sensors","8"],["16 sensors","16"]]), "NumSensor")
+      .appendField(new Blockly.FieldDropdown([["Black","0"],["White","1"]]), "line_color");
+    this.appendValueInput("speed")
+      .setCheck("Number")
+      .appendField("Back_Run_PD_Cross Speed:");
+    this.appendValueInput("KP")
+      .setCheck("Number")
+      .appendField("KP:");
+    this.appendValueInput("KD")
+      .setCheck("Number")
+      .appendField("KD:");
+    this.appendValueInput("sum_min")
+      .setCheck("Number")
+      .appendField("SumMin:");
+    this.appendValueInput("cross_count")
+      .setCheck("Number")
+      .appendField("Crosses:");
+    this.appendValueInput("stop_delay")
+      .setCheck("Number")
+      .appendField("StopDelay(ms):");
+    this.setInputsInline(true);
+    this.setPreviousStatement(true, null);
+    this.setNextStatement(true, null);
+    this.setColour(280);
+    this.setTooltip("วิ่งตามเส้นหลัง นับทางแยก Crosses ครั้ง (sumSensor_B ≥ SumMin) แล้วหยุด StopDelay(ms)");
+  }
+};
+
+Blockly.Blocks['PuppyBot_Run_PID_B_adaptive'] = {
+  init: function() {
+    this.appendDummyInput()
+      .appendField("")
+      .appendField(new Blockly.FieldDropdown([["2WD", "0"],["4WD", "1"]]), "Driver")
+      .appendField(new Blockly.FieldDropdown([["8 sensors","8"],["16 sensors","16"]]), "NumSensor")
+      .appendField(new Blockly.FieldDropdown([["Black","0"],["White","1"]]), "line_color");
+    this.appendValueInput("speed_min")
+      .setCheck("Number")
+      .appendField("Back_Run_PD_Adaptive Min:");
+    this.appendValueInput("speed_max")
+      .setCheck("Number")
+      .appendField("Max:");
+    this.appendValueInput("duration")
+      .setCheck("Number")
+      .appendField("Time(ms):");
+    this.appendValueInput("KP")
+      .setCheck("Number")
+      .appendField("KP:");
+    this.appendValueInput("KD")
+      .setCheck("Number")
+      .appendField("KD:");
+    this.setInputsInline(true);
+    this.setPreviousStatement(true, null);
+    this.setNextStatement(true, null);
+    this.setColour(280);
+    this.setTooltip("วิ่งตามเส้นหลังแบบ Adaptive ปรับความเร็วอัตโนมัติ | Min-Max=ช่วงความเร็ว | Time(ms)=เวลา");
+  }
+};
+
+Blockly.Blocks['PuppyBot_spin_find_line_B'] = {
+  init: function() {
+    this.appendDummyInput()
+      .appendField("SpinFindLine_B:")
+      .appendField(new Blockly.FieldDropdown([["2WD","0"],["4WD","1"]]), "Driver")
+      .appendField(new Blockly.FieldDropdown([["Left", "L"],["Right", "R"]]), "Dir")
+      .appendField(new Blockly.FieldDropdown([["Black","0"],["White","1"]]), "line_color");
+    this.appendValueInput("speed")
+      .setCheck("Number")
+      .appendField("Speed:");
+    this.appendValueInput("sum_min")
+      .setCheck("Number")
+      .appendField("SumMin:");
+    this.appendValueInput("timeout")
+      .setCheck("Number")
+      .appendField("Timeout(ms):");
+    this.setInputsInline(true);
+    this.setPreviousStatement(true, null);
+    this.setNextStatement(true, null);
+    this.setColour(280);
+    this.setTooltip("หมุนหาเส้น (Back) ซ้ายหรือขวา จนกว่า sumSensor_B ≥ SumMin หรือหมดเวลา Timeout(ms)");
+  }
+};
 
 }

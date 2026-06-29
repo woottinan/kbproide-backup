@@ -11,6 +11,6 @@
   "version": "1.0.0",
   "board" : "",
   "platform": ["arduino-esp32"],
-  "image" : "/static/KB_ExtenV2.PNG",
+  "image" : "/static/KB_ExtenV2.png",
   "homepage": "http://www.PrinceBot.net"
 }

@@ -11,6 +11,6 @@
   "board" : "",
   "platform": ["arduino-esp32"],
   "license": "MIT",
-  "image" : "/static/display.jpg",
+  "image" : "/static/display.png",
   "homepage": "https://github.com/adafruit/DHT-sensor-library/"
 }

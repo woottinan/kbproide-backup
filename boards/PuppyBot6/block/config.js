@@ -1,12 +1,17 @@
-const dirIcon = Vue.prototype.$global.board.board_info.dir;
+const dirIcon = (Vue.prototype.$global.board.board_info.dir || '').replace(/\\/g, '/');
 module.exports = {
     base_blocks: [ // use "blocks : [ " in normally situation but this need to override base block from esp-idf platforms
         {
             name: 'PuppyBot',
             index: 1,
             color: '230',
-            icon: `file:///${dirIcon}/static/cover.jpg`,
+            icon: `file:///${dirIcon}/static/cover.png`,
             blocks: [
+                {
+                    type: 'category',
+                    name: 'Sensor',
+                    icon: '/static/icons/icons8_thermometer_96px.png',
+                    blocks: [
                 'sw1_press',
                 'sw1_press_one',
                 'sw1_press_select',
@@ -52,6 +57,13 @@ module.exports = {
                     </block>`
                 },
                 'Ultrasonic_sensor',
+                    ]
+                },
+                {
+                    type: 'category',
+                    name: 'IMU',
+                    icon: '/static/icons/icons8_gyroscope_96px.png',
+                    blocks: [
                 {
                     xml: `<sep gap="25"></sep><label text="ใช้งาน IMU รุ่นใหม่ " web-class="main-content"></label>`
                 },
@@ -484,9 +496,8 @@ module.exports = {
     <field name="n">1</field>
     </block>
 `},
-
-
-
+                    ]
+                },
             ]
         },
         //display
@@ -951,6 +962,29 @@ module.exports = {
             icon: `file:///${dirIcon}/static/PID.png`,
             blocks: [
                 {
+                    type: 'category',
+                    name: 'Monitor',
+                    color: '230',
+                    blocks: [
+                        'PuppyGathering_print_sensor_mux',
+                        'PuppyGathering_mux16_display',
+                        'PuppyGathering_debug_readline',
+                        {
+                            xml:
+                                `<block type="PuppyBot_Calibrate_Print">
+                                    <value name="rounds">
+                                        <shadow type="math_number"><field name="NUM">2000</field></shadow>
+                                    </value>
+                                </block>`
+                        },
+                    ]
+                },
+                {
+                    type: 'category',
+                    name: 'Front',
+                    color: '230',
+                    blocks: [
+                {
                     xml: `<sep gap="25"></sep><label text="1.ตั้งค่าการเชื่อมต่อเซ็นเซอร์ เริ่มจากซ้ายไปขวา" web-class="headline"></label>`
                 },
                 {
@@ -961,7 +995,6 @@ module.exports = {
                 },
                 { xml: `<block type="PuppyBot_PID_setPin"></block>` },
                 'PuppyBot_PID_setline_color_front',
-                'PuppyBot_PID_setmode_sensor',
                 //   {xml:
                 //         `<block type="set_Sensitive_Front_sensor">
                 //               <value name="Sensitive">
@@ -1073,9 +1106,62 @@ module.exports = {
                                     <field name="NUM">2000</field>
                                 </shadow>
                             </value>
-                            
+
                         </block>`
                 },
+                // {
+                //     xml:
+                //         `<block type="PuppyBot_Run_PID_color">
+                //             <field name="SIDE">FRONT</field>
+                //             <field name="LINE_COLOR">0</field>
+                //             <field name="Driver">0</field>
+                //             <value name="speed">
+                //                 <shadow type="math_number">
+                //                     <field name="NUM">30</field>
+                //                 </shadow>
+                //             </value>
+                //             <value name="KP">
+                //                 <shadow type="math_number">
+                //                     <field name="NUM">0.2</field>
+                //                 </shadow>
+                //             </value>
+                //             <value name="KD">
+                //                 <shadow type="math_number">
+                //                     <field name="NUM">0</field>
+                //                 </shadow>
+                //             </value>
+                //         </block>`
+                // },
+                // {
+                //     xml:
+                //         `<block type="PuppyBot_Run_PID_until_sensor_color">
+                //             <field name="SIDE">FRONT</field>
+                //             <field name="LINE_COLOR">0</field>
+                //             <field name="Driver">0</field>
+                //             <value name="speed">
+                //                 <shadow type="math_number">
+                //                     <field name="NUM">30</field>
+                //                 </shadow>
+                //             </value>
+                //             <value name="KP">
+                //                 <shadow type="math_number">
+                //                     <field name="NUM">0.2</field>
+                //                 </shadow>
+                //             </value>
+                //             <value name="KD">
+                //                 <shadow type="math_number">
+                //                     <field name="NUM">0</field>
+                //                 </shadow>
+                //             </value>
+                //             <value name="sumSensor">
+                //                 <shadow type="math_number">
+                //                     <field name="NUM">200</field>
+                //                 </shadow>
+                //             </value>
+                //         </block>`
+                // },
+                'PuppyBot_PID_setmode_sensor',
+                { xml: `<block type="PuppyBot_PID_setPin16"></block>` },
 
                 {
                     xml:
@@ -1096,57 +1182,6 @@ module.exports = {
 	                            </shadow>
 	                        </value>
 	                    </block>`
-                },
-                {
-                    xml:
-                        `<block type="PuppyBot_Run_PID_color">
-                            <field name="SIDE">FRONT</field>
-                            <field name="LINE_COLOR">0</field>
-                            <field name="Driver">0</field>
-	                        <value name="speed">
-	                            <shadow type="math_number">
-	                                <field name="NUM">30</field>
-	                            </shadow>
-	                        </value>
-	                        <value name="KP">
-	                            <shadow type="math_number">
-	                                <field name="NUM">0.2</field>
-	                            </shadow>
-	                        </value>
-	                        <value name="KD">
-	                            <shadow type="math_number">
-	                                <field name="NUM">0</field>
-	                            </shadow>
-	                        </value>
-	                    </block>`
-                },
-                {
-                    xml:
-                        `<block type="PuppyBot_Run_PID_until_sensor_color">
-                            <field name="SIDE">FRONT</field>
-                            <field name="LINE_COLOR">0</field>
-                            <field name="Driver">0</field>
-                            <value name="speed">
-                                <shadow type="math_number">
-                                    <field name="NUM">30</field>
-                                </shadow>
-                            </value>
-                            <value name="KP">
-                                <shadow type="math_number">
-                                    <field name="NUM">0.2</field>
-                                </shadow>
-                            </value>
-                            <value name="KD">
-                                <shadow type="math_number">
-                                    <field name="NUM">0</field>
-                                </shadow>
-                            </value>
-                            <value name="sumSensor">
-                                <shadow type="math_number">
-                                    <field name="NUM">200</field>
-                                </shadow>
-                            </value>
-                        </block>`
                 },
                 {
                     xml:
@@ -1173,18 +1208,139 @@ module.exports = {
                             </value>
                         </block>`
                 },
+                'PuppyBot_PID_stop',
+                {
+                    xml:
+                        `<block type="PuppyBot_Run_PID_ramp">
+                            <value name="speed_start">
+                                <shadow type="math_number"><field name="NUM">30</field></shadow>
+                            </value>
+                            <value name="speed_max">
+                                <shadow type="math_number"><field name="NUM">50</field></shadow>
+                            </value>
+                            <value name="duration">
+                                <shadow type="math_number"><field name="NUM">5000</field></shadow>
+                            </value>
+                            <value name="KP">
+                                <shadow type="math_number"><field name="NUM">0.2</field></shadow>
+                            </value>
+                            <value name="KD">
+                                <shadow type="math_number"><field name="NUM">0</field></shadow>
+                            </value>
+                        </block>`
+                },
+                {
+                    xml:
+                        `<block type="PuppyBot_Run_PID_timer">
+                            <value name="speed">
+                                <shadow type="math_number"><field name="NUM">30</field></shadow>
+                            </value>
+                            <value name="duration">
+                                <shadow type="math_number"><field name="NUM">5000</field></shadow>
+                            </value>
+                            <value name="KP">
+                                <shadow type="math_number"><field name="NUM">0.2</field></shadow>
+                            </value>
+                            <value name="KD">
+                                <shadow type="math_number"><field name="NUM">0</field></shadow>
+                            </value>
+                        </block>`
+                },
+                {
+                    xml:
+                        `<block type="PuppyBot_Run_PID_gap">
+                            <value name="speed">
+                                <shadow type="math_number"><field name="NUM">30</field></shadow>
+                            </value>
+                            <value name="duration">
+                                <shadow type="math_number"><field name="NUM">500</field></shadow>
+                            </value>
+                            <value name="gap_time">
+                                <shadow type="math_number"><field name="NUM">300</field></shadow>
+                            </value>
+                            <value name="sum_threshold">
+                                <shadow type="math_number"><field name="NUM">100</field></shadow>
+                            </value>
+                            <value name="KP">
+                                <shadow type="math_number"><field name="NUM">0.2</field></shadow>
+                            </value>
+                            <value name="KD">
+                                <shadow type="math_number"><field name="NUM">0</field></shadow>
+                            </value>
+                        </block>`
+                },
+                {
+                    xml:
+                        `<block type="PuppyBot_Run_PID_cross">
+                            <value name="speed">
+                                <shadow type="math_number"><field name="NUM">30</field></shadow>
+                            </value>
+                            <value name="KP">
+                                <shadow type="math_number"><field name="NUM">0.2</field></shadow>
+                            </value>
+                            <value name="KD">
+                                <shadow type="math_number"><field name="NUM">0</field></shadow>
+                            </value>
+                            <value name="sum_min">
+                                <shadow type="math_number"><field name="NUM">300</field></shadow>
+                            </value>
+                            <value name="cross_count">
+                                <shadow type="math_number"><field name="NUM">1</field></shadow>
+                            </value>
+                            <value name="stop_delay">
+                                <shadow type="math_number"><field name="NUM">100</field></shadow>
+                            </value>
+                        </block>`
+                },
+                {
+                    xml:
+                        `<block type="PuppyBot_Run_PID_adaptive">
+                            <value name="speed_min">
+                                <shadow type="math_number"><field name="NUM">20</field></shadow>
+                            </value>
+                            <value name="speed_max">
+                                <shadow type="math_number"><field name="NUM">50</field></shadow>
+                            </value>
+                            <value name="duration">
+                                <shadow type="math_number"><field name="NUM">5000</field></shadow>
+                            </value>
+                            <value name="KP">
+                                <shadow type="math_number"><field name="NUM">0.2</field></shadow>
+                            </value>
+                            <value name="KD">
+                                <shadow type="math_number"><field name="NUM">0</field></shadow>
+                            </value>
+                        </block>`
+                },
+                {
+                    xml:
+                        `<block type="PuppyBot_spin_find_line">
+                            <value name="speed">
+                                <shadow type="math_number"><field name="NUM">30</field></shadow>
+                            </value>
+                            <value name="sum_min">
+                                <shadow type="math_number"><field name="NUM">100</field></shadow>
+                            </value>
+                            <value name="timeout">
+                                <shadow type="math_number"><field name="NUM">2000</field></shadow>
+                            </value>
+                        </block>`
+                },
                 // {xml:`<block type="Read_Min_Front_Sensor"></block>`},
-
 
                 'Read_Status_Front_Sensor',
                 "Read_Ref_Front_Sensor",
-
                 'PID_readSumSensor',
                 "PID_readLine",
-
+                    ]
+                },
+                {
+                    type: 'category',
+                    name: 'Back',
+                    color: '230',
+                    blocks: [
                 { xml: `<block type="PuppyBot_PID_setPin_B"></block>` },
                 'PuppyBot_PID_setline_color_Black',
-                'PuppyBot_PID_setmode_sensor_B',
 
                 {
                     xml:
@@ -1286,9 +1442,11 @@ module.exports = {
                                     <field name="NUM">2000</field>
                                 </shadow>
                             </value>
-                            
+
                         </block>`
                 },
+                'PuppyBot_PID_setmode_sensor_B',
+                { xml: `<block type="PuppyBot_PID_setPin16_B"></block>` },
                 {
                     xml:
                         `<block type="PuppyBot_Run_PID_B">
@@ -1334,6 +1492,123 @@ module.exports = {
                             </value>
                         </block>`
                 },
+                {
+                    xml:
+                        `<block type="PuppyBot_Run_PID_B_ramp">
+                            <value name="speed_start">
+                                <shadow type="math_number"><field name="NUM">30</field></shadow>
+                            </value>
+                            <value name="speed_max">
+                                <shadow type="math_number"><field name="NUM">50</field></shadow>
+                            </value>
+                            <value name="duration">
+                                <shadow type="math_number"><field name="NUM">5000</field></shadow>
+                            </value>
+                            <value name="KP">
+                                <shadow type="math_number"><field name="NUM">0.2</field></shadow>
+                            </value>
+                            <value name="KD">
+                                <shadow type="math_number"><field name="NUM">0</field></shadow>
+                            </value>
+                        </block>`
+                },
+                {
+                    xml:
+                        `<block type="PuppyBot_Run_PID_B_timer">
+                            <value name="speed">
+                                <shadow type="math_number"><field name="NUM">30</field></shadow>
+                            </value>
+                            <value name="duration">
+                                <shadow type="math_number"><field name="NUM">5000</field></shadow>
+                            </value>
+                            <value name="KP">
+                                <shadow type="math_number"><field name="NUM">0.2</field></shadow>
+                            </value>
+                            <value name="KD">
+                                <shadow type="math_number"><field name="NUM">0</field></shadow>
+                            </value>
+                        </block>`
+                },
+                {
+                    xml:
+                        `<block type="PuppyBot_Run_PID_B_gap">
+                            <value name="speed">
+                                <shadow type="math_number"><field name="NUM">30</field></shadow>
+                            </value>
+                            <value name="duration">
+                                <shadow type="math_number"><field name="NUM">500</field></shadow>
+                            </value>
+                            <value name="gap_time">
+                                <shadow type="math_number"><field name="NUM">300</field></shadow>
+                            </value>
+                            <value name="sum_threshold">
+                                <shadow type="math_number"><field name="NUM">100</field></shadow>
+                            </value>
+                            <value name="KP">
+                                <shadow type="math_number"><field name="NUM">0.2</field></shadow>
+                            </value>
+                            <value name="KD">
+                                <shadow type="math_number"><field name="NUM">0</field></shadow>
+                            </value>
+                        </block>`
+                },
+                {
+                    xml:
+                        `<block type="PuppyBot_Run_PID_B_cross">
+                            <value name="speed">
+                                <shadow type="math_number"><field name="NUM">30</field></shadow>
+                            </value>
+                            <value name="KP">
+                                <shadow type="math_number"><field name="NUM">0.2</field></shadow>
+                            </value>
+                            <value name="KD">
+                                <shadow type="math_number"><field name="NUM">0</field></shadow>
+                            </value>
+                            <value name="sum_min">
+                                <shadow type="math_number"><field name="NUM">300</field></shadow>
+                            </value>
+                            <value name="cross_count">
+                                <shadow type="math_number"><field name="NUM">1</field></shadow>
+                            </value>
+                            <value name="stop_delay">
+                                <shadow type="math_number"><field name="NUM">100</field></shadow>
+                            </value>
+                        </block>`
+                },
+                {
+                    xml:
+                        `<block type="PuppyBot_Run_PID_B_adaptive">
+                            <value name="speed_min">
+                                <shadow type="math_number"><field name="NUM">20</field></shadow>
+                            </value>
+                            <value name="speed_max">
+                                <shadow type="math_number"><field name="NUM">50</field></shadow>
+                            </value>
+                            <value name="duration">
+                                <shadow type="math_number"><field name="NUM">5000</field></shadow>
+                            </value>
+                            <value name="KP">
+                                <shadow type="math_number"><field name="NUM">0.2</field></shadow>
+                            </value>
+                            <value name="KD">
+                                <shadow type="math_number"><field name="NUM">0</field></shadow>
+                            </value>
+                        </block>`
+                },
+                {
+                    xml:
+                        `<block type="PuppyBot_spin_find_line_B">
+                            <value name="speed">
+                                <shadow type="math_number"><field name="NUM">30</field></shadow>
+                            </value>
+                            <value name="sum_min">
+                                <shadow type="math_number"><field name="NUM">100</field></shadow>
+                            </value>
+                            <value name="timeout">
+                                <shadow type="math_number"><field name="NUM">2000</field></shadow>
+                            </value>
+                        </block>`
+                },
                 // {xml:
                 //            `<block type="set_Sensitive_Back_sensor">
                 //                  <value name="Sensitive">
@@ -1349,8 +1624,13 @@ module.exports = {
                 "Read_Ref_Back_Sensor",
                 'PID_readSumSensor_B',
                 "PID_readLine_B",
-
-
+                    ]
+                },
+                {
+                    type: 'category',
+                    name: 'Encoder',
+                    color: '230',
+                    blocks: [
                 //เพิ่มใหม่ 17/09/2025
                 {
                     xml: `
@@ -1386,7 +1666,6 @@ module.exports = {
     </block>
   `
                 },
-
                 {
                     xml: `
     <block type="PID_follow_line_cross">
@@ -1421,8 +1700,8 @@ module.exports = {
       </block>
     `
                 },
-
-
+                    ]
+                },
             ]
         },
         // //GPIO
@@ -1924,7 +2203,14 @@ module.exports = {
                                     <shadow type="basic_string">
                                         <field name="VALUE">comment here </field>
                                     </shadow>
-                                </value>                                    
+                                </value>
+                            </block>`
+                        },
+                        { xml :
+                            `<block type="FunctionTextDef"></block>`
+                        },
+                        { xml :
+                            `<block type="FunctionTextCall">
                             </block>`
                         },
                     ]

@@ -9,6 +9,6 @@ module.exports = {
   git: "https://github.com/PrinceBot-Ratthanin/kbpro-puppybot-board",
   download_url:
     "https://woottinan.github.io/kbide-board-repo/boards/TitanBot/TitanBot.zip",
-  image: "/static/cover.jpg",
+  image: "/static/cover.png",
   version: "1.1.1",
 };

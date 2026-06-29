@@ -57,9 +57,9 @@ Adafruit_MCP3008 adc;
 
 int PID_NumPin = 3;
 int Front_color = 0;
-int PID_SetupPin[] = {0,0,0,0,0,0,0,0};
-int PID_Min[] = {10,10,10,10,10,10,10,10};
-int PID_Max[] = {4000,4000,4000,4000,4000,4000,4000,4000};
+int PID_SetupPin[] = {0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0};
+int PID_Min[] = {10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10};
+int PID_Max[] = {4000,4000,4000,4000,4000,4000,4000,4000,4000,4000,4000,4000,4000,4000,4000,4000};
 float errors = 0;
 float output = 0;
 float integral = 0;
@@ -71,9 +71,9 @@ bool first_state_for_calribrate = 0;
 
 int PID_NumPin_B = 3;
 int Back_color = 0;
-int PID_SetupPin_B[] = {0,0,0,0,0,0,0,0};
-int PID_Min_B[] = {10,10,10,10,10,10,10,10};
-int PID_Max_B[] = {4000,4000,4000,4000,4000,4000,4000,4000};
+int PID_SetupPin_B[] = {0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0};
+int PID_Min_B[] = {10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10};
+int PID_Max_B[] = {4000,4000,4000,4000,4000,4000,4000,4000,4000,4000,4000,4000,4000,4000,4000,4000};
 float errors_B = 0;
 float output_B = 0;
 float integral_B = 0;
@@ -104,8 +104,8 @@ int Sensor_mode_F = 0;
 int Sensor_mode_B = 0;
 
 int servoPins[SERVO_COUNT] = {34, 35, 36, 37, 38, 39};
-// int swpin = 3;
-int swpin = 27;
+int swpin = 3;
+// int swpin = 27;
 
 uint16_t angleToLevel(int angle) {
   int pulse = map(angle, 0, 180, 300, 3000); // 1000–2000 µs
@@ -220,16 +220,19 @@ int ADC_F(int analog_CH) {
     }  
    }
    else if(Sensor_mode_F == 1){
-        pinMode(41, OUTPUT);
-        pinMode(42, OUTPUT);
-        pinMode(43, OUTPUT);
-        int muxChannel[8][3] = {{1, 1, 1},{1, 1, 0}, {1, 0, 1}, {1, 0, 0}, {0, 1, 1}, {0, 1, 0}, {0, 0, 1}, {0, 0, 0}};
-        // int muxChannel[8][3] = {{0, 1, 0}, {1, 0, 0}, {0, 0, 0}, {1, 1, 0}, {0, 0, 1}, {0, 1, 1}, {1, 1, 1}, {1, 0, 1}};
-        digitalWrite(43, muxChannel[analog_CH][0]);
-        digitalWrite(42, muxChannel[analog_CH][1]);
-        digitalWrite(41, muxChannel[analog_CH][2]);
+        // S0=41 S1=42 S2=43 S3=44  Out=40  (CD74HC4067, up to 16ch)
+        // reversed mapping: sensor 0 = highest MUX address
+        static const int _selF[4] = {41, 42, 43, 44};
+        int numCh = (PID_NumPin >= 9) ? 16 : 8;
+        int addr = constrain((numCh - 1) - analog_CH, 0, numCh - 1);
+        int numBits = (numCh >= 9) ? 4 : 3;
+        for(int _b = 0; _b < numBits; _b++){
+          gpio_init(_selF[_b]);
+          gpio_set_dir(_selF[_b], GPIO_OUT);
+          gpio_put(_selF[_b], (addr >> _b) & 1);
+        }
+        delayMicroseconds(200);
         val = analogRead(40);
-      
    }
   
 
@@ -246,15 +249,26 @@ int ADC_B(int analog_CH) {
     }  
    }
    else if(Sensor_mode_B == 1){
-        pinMode(45, OUTPUT);
-        pinMode(46, OUTPUT);
-        pinMode(47, OUTPUT);
-        int muxChannel[8][3] = {{1, 1, 1},{1, 1, 0}, {1, 0, 1}, {1, 0, 0}, {0, 1, 1}, {0, 1, 0}, {0, 0, 1}, {0, 0, 0}};
-        // int muxChannel[8][3] = {{0, 1, 0}, {1, 0, 0}, {0, 0, 0}, {1, 1, 0}, {0, 0, 1}, {0, 1, 1}, {1, 1, 1}, {1, 0, 1}};
-        digitalWrite(47, muxChannel[analog_CH][0]);
-        digitalWrite(46, muxChannel[analog_CH][1]);
-        digitalWrite(45, muxChannel[analog_CH][2]);
+        // 8-channel MUX: S2=47 S1=46 S0=45  Out=44
+        static const int _muxB8[8][3] = {{1,1,1},{1,1,0},{1,0,1},{1,0,0},{0,1,1},{0,1,0},{0,0,1},{0,0,0}};
+        int ch = constrain(analog_CH, 0, 7);
+        gpio_init(45); gpio_set_dir(45, GPIO_OUT); gpio_put(45, _muxB8[ch][2]);
+        gpio_init(46); gpio_set_dir(46, GPIO_OUT); gpio_put(46, _muxB8[ch][1]);
+        gpio_init(47); gpio_set_dir(47, GPIO_OUT); gpio_put(47, _muxB8[ch][0]);
+        delayMicroseconds(200);
         val = analogRead(44);
+   }
+   else if(Sensor_mode_B == 2){
+        // 16-channel MUX: S0=9 S1=11 S2=13 S3=47  Out=46
+        static const int _selB16[4] = {9, 11, 13, 47};
+        int addr = constrain(analog_CH, 0, 15);
+        for(int _b = 0; _b < 4; _b++){
+          gpio_init(_selB16[_b]);
+          gpio_set_dir(_selB16[_b], GPIO_OUT);
+          gpio_put(_selB16[_b], (addr >> _b) & 1);
+        }
+        delayMicroseconds(200);
+        val = analogRead(46);
    }
 
   return val;
@@ -932,6 +946,27 @@ void PID_set_Pin(int S0,int S1,int S2,int S3,int S4,int S5,int S6,int S7){
   PID_SetupPin[0] = S0;PID_SetupPin[1] = S1;PID_SetupPin[2] = S2;PID_SetupPin[3] = S3;
   PID_SetupPin[4] = S4;PID_SetupPin[5] = S5;PID_SetupPin[6] = S6;PID_SetupPin[7] = S7;
 }
+void PID_set_Min16(int S0,int S1,int S2,int S3,int S4,int S5,int S6,int S7,
+                   int S8,int S9,int S10,int S11,int S12,int S13,int S14,int S15){
+  PID_Min[0]=S0;PID_Min[1]=S1;PID_Min[2]=S2;PID_Min[3]=S3;
+  PID_Min[4]=S4;PID_Min[5]=S5;PID_Min[6]=S6;PID_Min[7]=S7;
+  PID_Min[8]=S8;PID_Min[9]=S9;PID_Min[10]=S10;PID_Min[11]=S11;
+  PID_Min[12]=S12;PID_Min[13]=S13;PID_Min[14]=S14;PID_Min[15]=S15;
+}
+void PID_set_Max16(int S0,int S1,int S2,int S3,int S4,int S5,int S6,int S7,
+                   int S8,int S9,int S10,int S11,int S12,int S13,int S14,int S15){
+  PID_Max[0]=S0;PID_Max[1]=S1;PID_Max[2]=S2;PID_Max[3]=S3;
+  PID_Max[4]=S4;PID_Max[5]=S5;PID_Max[6]=S6;PID_Max[7]=S7;
+  PID_Max[8]=S8;PID_Max[9]=S9;PID_Max[10]=S10;PID_Max[11]=S11;
+  PID_Max[12]=S12;PID_Max[13]=S13;PID_Max[14]=S14;PID_Max[15]=S15;
+}
+void PID_set_Pin16(int S0,int S1,int S2,int S3,int S4,int S5,int S6,int S7,
+                   int S8,int S9,int S10,int S11,int S12,int S13,int S14,int S15){
+  PID_SetupPin[0]=S0;PID_SetupPin[1]=S1;PID_SetupPin[2]=S2;PID_SetupPin[3]=S3;
+  PID_SetupPin[4]=S4;PID_SetupPin[5]=S5;PID_SetupPin[6]=S6;PID_SetupPin[7]=S7;
+  PID_SetupPin[8]=S8;PID_SetupPin[9]=S9;PID_SetupPin[10]=S10;PID_SetupPin[11]=S11;
+  PID_SetupPin[12]=S12;PID_SetupPin[13]=S13;PID_SetupPin[14]=S14;PID_SetupPin[15]=S15;
+}
 void setCalibrate(int round){
   buzzer(500,100);
   tft_.fillScreen(ST77XX_BLACK);
@@ -1124,6 +1159,27 @@ void PID_set_Max_B(int S0,int S1,int S2,int S3,int S4,int S5,int S6,int S7){
 void PID_set_Pin_B(int S0,int S1,int S2,int S3,int S4,int S5,int S6,int S7){
   PID_SetupPin_B[0] = S0;PID_SetupPin_B[1] = S1;PID_SetupPin_B[2] = S2;PID_SetupPin_B[3] = S3;
   PID_SetupPin_B[4] = S4;PID_SetupPin_B[5] = S5;PID_SetupPin_B[6] = S6;PID_SetupPin_B[7] = S7;
+}
+void PID_set_Min16_B(int S0,int S1,int S2,int S3,int S4,int S5,int S6,int S7,
+                     int S8,int S9,int S10,int S11,int S12,int S13,int S14,int S15){
+  PID_Min_B[0]=S0;PID_Min_B[1]=S1;PID_Min_B[2]=S2;PID_Min_B[3]=S3;
+  PID_Min_B[4]=S4;PID_Min_B[5]=S5;PID_Min_B[6]=S6;PID_Min_B[7]=S7;
+  PID_Min_B[8]=S8;PID_Min_B[9]=S9;PID_Min_B[10]=S10;PID_Min_B[11]=S11;
+  PID_Min_B[12]=S12;PID_Min_B[13]=S13;PID_Min_B[14]=S14;PID_Min_B[15]=S15;
+}
+void PID_set_Max16_B(int S0,int S1,int S2,int S3,int S4,int S5,int S6,int S7,
+                     int S8,int S9,int S10,int S11,int S12,int S13,int S14,int S15){
+  PID_Max_B[0]=S0;PID_Max_B[1]=S1;PID_Max_B[2]=S2;PID_Max_B[3]=S3;
+  PID_Max_B[4]=S4;PID_Max_B[5]=S5;PID_Max_B[6]=S6;PID_Max_B[7]=S7;
+  PID_Max_B[8]=S8;PID_Max_B[9]=S9;PID_Max_B[10]=S10;PID_Max_B[11]=S11;
+  PID_Max_B[12]=S12;PID_Max_B[13]=S13;PID_Max_B[14]=S14;PID_Max_B[15]=S15;
+}
+void PID_set_Pin16_B(int S0,int S1,int S2,int S3,int S4,int S5,int S6,int S7,
+                     int S8,int S9,int S10,int S11,int S12,int S13,int S14,int S15){
+  PID_SetupPin_B[0]=S0;PID_SetupPin_B[1]=S1;PID_SetupPin_B[2]=S2;PID_SetupPin_B[3]=S3;
+  PID_SetupPin_B[4]=S4;PID_SetupPin_B[5]=S5;PID_SetupPin_B[6]=S6;PID_SetupPin_B[7]=S7;
+  PID_SetupPin_B[8]=S8;PID_SetupPin_B[9]=S9;PID_SetupPin_B[10]=S10;PID_SetupPin_B[11]=S11;
+  PID_SetupPin_B[12]=S12;PID_SetupPin_B[13]=S13;PID_SetupPin_B[14]=S14;PID_SetupPin_B[15]=S15;
 }
 void setCalibrate_B(int round){
   buzzer(700,100);

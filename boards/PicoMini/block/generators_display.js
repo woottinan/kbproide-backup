@@ -54,13 +54,18 @@ Blockly.JavaScript['i2c128x64_display_image'] = function(block) {
   return code;
 };
 
-Blockly.JavaScript['i2c128x64_display_clear'] = function(block) {  
-  var code = 'display.clear();\n';
+var _DISPLAY_INIT_ = `#EXTINC#include "SSD1306Wire.h"#END
+#VARIABLESSD1306Wire display(0x3c, 21, 22);#END
+#SETUP display.init();#END
+`;
+
+Blockly.JavaScript['i2c128x64_display_clear'] = function(block) {
+  var code = _DISPLAY_INIT_ + 'display.clear();\n';
   return code;
 };
 
-Blockly.JavaScript['i2c128x64_display_display'] = function(block) {  
-  var code = 'display.display();\n';
+Blockly.JavaScript['i2c128x64_display_display'] = function(block) {
+  var code = _DISPLAY_INIT_ + 'display.display();\n';
   return code;
 };
 
@@ -68,8 +73,8 @@ Blockly.JavaScript['i2c128x64_display_print'] = function(block) {
   var value_text = Blockly.JavaScript.valueToCode(block, 'text', Blockly.JavaScript.ORDER_ATOMIC);
   var value_x = Blockly.JavaScript.valueToCode(block, 'x', Blockly.JavaScript.ORDER_ATOMIC);
   var value_y = Blockly.JavaScript.valueToCode(block, 'y', Blockly.JavaScript.ORDER_ATOMIC);
-  var dropdown_font = block.getFieldValue('font');  
-  var code = 
+  var dropdown_font = block.getFieldValue('font');
+  var code = _DISPLAY_INIT_ +
 `
 display.setFont(${dropdown_font});
 display.drawString(${value_x},${value_y},String(${value_text}));

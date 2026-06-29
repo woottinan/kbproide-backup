@@ -35,12 +35,14 @@
                     item-text="text"
                     item-value="value"
                     label="Select COM port"
+                    :menu-props="{ contentClass: 'setup-board-menu' }"
                   ></v-combobox>
                   <v-combobox
                     class="setup-board-field"
                     v-model="baudrate"
                     :items="baudrates"
                     label="Serial upload baudrate"
+                    :menu-props="{ contentClass: 'setup-board-menu' }"
                   ></v-combobox>
                 </div>
               </v-flex>
@@ -252,13 +254,13 @@ export default {
 }
 
 /deep/ .setup-board-dialog .setup-board-card {
-  background: #ffffff !important;
-  border: 1px solid rgba(126, 168, 220, 0.34) !important;
+  background: linear-gradient(180deg, #0a1b36 0%, #0b2346 100%) !important;
+  border: 1px solid rgba(74, 125, 196, 0.45) !important;
   border-radius: 12px !important;
   box-shadow:
-    0 14px 34px rgba(0, 0, 0, 0.35),
-    inset 0 1px 0 rgba(255, 255, 255, 0.08) !important;
-  color: #1f2937 !important;
+    0 16px 38px rgba(0, 0, 0, 0.45),
+    inset 0 1px 0 rgba(255, 255, 255, 0.06) !important;
+  color: #e8f0ff !important;
 }
 
 /deep/ .setup-board-dialog .setup-board-title {
@@ -267,7 +269,7 @@ export default {
 }
 
 /deep/ .setup-board-dialog .setup-board-title .headline {
-  color: #162d54 !important;
+  color: #e8f0ff !important;
   font-size: 24px !important;
   line-height: 32px !important;
   font-weight: 700 !important;
@@ -275,23 +277,23 @@ export default {
 }
 
 /deep/ .setup-board-dialog .v-divider {
-  border-color: rgba(153, 188, 230, 0.28) !important;
+  border-color: rgba(131, 165, 223, 0.3) !important;
 }
 
 /deep/ .setup-board-dialog .setup-board-body {
-  color: #223a62 !important;
+  color: #c6d9ff !important;
   padding-top: 18px !important;
   padding-bottom: 14px !important;
 }
 
 /deep/ .setup-board-dialog .setup-board-subheader {
-  color: #37507a !important;
+  color: #a9c7ff !important;
   font-weight: 700 !important;
 }
 
 /deep/ .setup-board-dialog .setup-board-field .v-input__slot {
-  background: #f2f6fc !important;
-  border: 1px solid rgba(167, 196, 236, 0.7) !important;
+  background: rgba(14, 40, 76, 0.95) !important;
+  border: 1px solid rgba(108, 154, 226, 0.62) !important;
   border-radius: 10px !important;
   min-height: 42px !important;
   padding: 0 10px !important;
@@ -303,13 +305,46 @@ export default {
 }
 
 /deep/ .setup-board-dialog .setup-board-field .v-label {
-  color: #4b628a !important;
+  color: #9eb8e6 !important;
+}
+
+/deep/ .setup-board-dialog .setup-board-field input,
+/deep/ .setup-board-dialog .setup-board-field .v-select__selection {
+  color: #e6f0ff !important;
+}
+
+/deep/ .setup-board-dialog .setup-board-field .v-input__append-inner .v-icon {
+  color: #9fc6ff !important;
 }
 
 /deep/ .setup-board-dialog .setup-board-field.v-input--is-focused .v-input__slot {
-  background: #ffffff !important;
-  border-color: #9dc9ff !important;
-  box-shadow: 0 0 0 2px rgba(123, 177, 245, 0.24) !important;
+  border-color: #81b7ff !important;
+  box-shadow: 0 0 0 2px rgba(81, 136, 216, 0.28) !important;
+}
+
+/deep/ .setup-board-menu {
+  background: #0d2446 !important;
+  border: 1px solid rgba(108, 154, 226, 0.52) !important;
+  border-radius: 10px !important;
+  box-shadow: 0 10px 24px rgba(4, 13, 28, 0.55) !important;
+}
+
+/deep/ .setup-board-menu .v-list {
+  background: transparent !important;
+  padding: 4px 0 !important;
+}
+
+/deep/ .setup-board-menu .v-list__tile {
+  color: #d9e8ff !important;
+}
+
+/deep/ .setup-board-menu .v-list__tile:hover {
+  background: rgba(91, 145, 219, 0.2) !important;
+}
+
+/deep/ .setup-board-menu .v-list__tile--active {
+  background: rgba(91, 145, 219, 0.32) !important;
+  color: #ffffff !important;
 }
 
 /deep/ .setup-board-dialog .setup-board-actions {
@@ -321,7 +356,7 @@ export default {
   height: 34px !important;
   border-radius: 8px !important;
   background: #0c2246 !important;
-  border: 1px solid #234170 !important;
+  border: 1px solid #325a95 !important;
   box-shadow:
     0 1px 0 rgba(255, 255, 255, 0.16) inset,
     0 3px 10px rgba(8, 27, 58, 0.28) !important;
@@ -334,8 +369,8 @@ export default {
 }
 
 /deep/ .setup-board-dialog .setup-board-close-btn:hover {
-  background: #15315f !important;
-  border-color: #2e548d !important;
+  background: #163765 !important;
+  border-color: #4d7ec5 !important;
 }
 </style>
 

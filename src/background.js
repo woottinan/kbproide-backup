@@ -1,5 +1,4 @@
 "use strict";
-console.log("🧪 background.js loaded");
 
 import {
   app,
@@ -10,6 +9,7 @@ import {
   MenuItem,
   globalShortcut,
   nativeTheme,
+  session,
 } from "electron";
 import createProtocol from "vue-cli-plugin-electron-builder/lib/createProtocol";
 const path = require("path");
@@ -460,7 +460,7 @@ function syncPackageMenu(senderWebContents, packages) {
 
 function createWindow() {
   console.log("🪟 createWindow เรียกแล้ว");
-  const mainTitle = "KBIDE 2.0.0";
+  const mainTitle = `KBIDE ${app.getVersion()}`;
 
   const isWindows = process.platform === "win32";
   const useCustomWindowControls = ENABLE_CUSTOM_WINDOW_FRAME;
@@ -670,18 +670,86 @@ ipcMain.on("open-file-dialog", async (event, payload = {}) => {
   }
 });
 
+// Electron stores zoom per-session (HostZoomMap per BrowserContext).
+// Example windows use a dedicated partition so their zoom is isolated from the main window.
+const EXAMPLE_PARTITION = "persist:kbide-example";
+let _exampleProtocolRegistered = false;
+function ensureExampleProtocol() {
+  if (_exampleProtocolRegistered) return;
+  if (process.env.WEBPACK_DEV_SERVER_URL) return; // dev: uses http://, no custom protocol needed
+  try {
+    const exSess = session.fromPartition(EXAMPLE_PARTITION);
+    if (
+      exSess &&
+      exSess.protocol &&
+      typeof exSess.protocol.registerBufferProtocol === "function" &&
+      !exSess.protocol.isProtocolRegistered("app")
+    ) {
+      const fsM = require("fs");
+      const pathM = require("path");
+      const { URL: URLL } = require("url");
+      exSess.protocol.registerBufferProtocol("app", (request, respond) => {
+        let pName;
+        try {
+          pName = new URLL(request.url).pathname;
+        } catch (_) {
+          pName = "/index.html";
+        }
+        pName = decodeURI(pName);
+        fsM.readFile(pathM.join(__dirname, pName), (err, data) => {
+          if (err) {
+            respond({ statusCode: 404, data: Buffer.alloc(0) });
+            return;
+          }
+          const ext = pathM.extname(pName).toLowerCase();
+          const mime =
+            ext === ".js" ? "text/javascript" :
+            ext === ".html" ? "text/html" :
+            ext === ".css" ? "text/css" :
+            ext === ".svg" || ext === ".svgz" ? "image/svg+xml" :
+            ext === ".json" ? "application/json" : "";
+          respond({ mimeType: mime, data });
+        });
+      });
+      _exampleProtocolRegistered = true;
+    }
+  } catch (err) {
+    console.warn("[example] ensureExampleProtocol failed:", err && err.message ? err.message : err);
+  }
+}
+
 ipcMain.on("open-example-window", (event, payload = {}) => {
   try {
+    ensureExampleProtocol();
     const targetWindow = getTargetWindow(event.sender);
+    const winWidth = payload.width || 800;
+    const winHeight = payload.height || 600;
+
+    // Position the example window offset from the main window so they don't overlap
+    let winX;
+    let winY;
+    try {
+      if (targetWindow && !targetWindow.isDestroyed()) {
+        const b = targetWindow.getBounds();
+        winX = Math.round(b.x + 60);
+        winY = Math.round(b.y + 60);
+      }
+    } catch (_) {}
+
     const childWin = new BrowserWindow({
       show: false,
-      width: payload.width || 800,
-      height: payload.height || 600,
+      width: winWidth,
+      height: winHeight,
+      x: winX,
+      y: winY,
       icon: path.join(__static, "icon.png"),
+      frame: !ENABLE_CUSTOM_WINDOW_FRAME,
       webPreferences: {
         webSecurity: false,
+        nodeIntegration: true,
+        contextIsolation: false,
+        partition: EXAMPLE_PARTITION,
       },
-      parent: targetWindow || undefined,
     });
     bindAutoUiScale(childWin);
     childWin.once("ready-to-show", () => {
@@ -1232,6 +1300,7 @@ ipcMain.on("serialport-open", (event, payload = {}) => {
     sessionId,
     port,
     paused: false,
+    calBuffer: '',
   };
   serialBridgeSessions.set(key, session);
 
@@ -1244,6 +1313,16 @@ ipcMain.on("serialport-open", (event, payload = {}) => {
         ? chunk.toString("utf8")
         : String(chunk || "");
     event.sender.send(`serialport-data:${sessionId}`, { data });
+
+    session.calBuffer += data;
+    const lines = session.calBuffer.split('\n');
+    session.calBuffer = lines[lines.length - 1];
+    for (let i = 0; i < lines.length - 1; i++) {
+      const line = lines[i].trim();
+      if (line.startsWith('CAL_F:') || line.startsWith('CAL_B:')) {
+        event.sender.send('kbide-calibration-data', { line, sessionId });
+      }
+    }
   });
 
   port.on("error", (err) => {
@@ -1400,6 +1479,39 @@ process.on("uncaughtException", (err) => {
 
 app.on("ready", async () => {
   console.log("Electron ready");
+
+  session.defaultSession.setUserAgent(
+    "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0.0.0 Safari/537.36"
+  );
+
+  // Make princebot.co.th requests look like browser navigation to pass Imunify360 WAF
+  session.defaultSession.webRequest.onBeforeSendHeaders(
+    { urls: ["https://www.princebot.co.th/*", "https://princebot.co.th/*"] },
+    (details, callback) => {
+      const headers = details.requestHeaders;
+      // Remove headers that signal this is an XHR/fetch, not browser navigation
+      delete headers["Origin"];
+      delete headers["Referer"];
+      delete headers["Sec-Fetch-Site"];
+      delete headers["Sec-Fetch-Mode"];
+      delete headers["Sec-Fetch-Dest"];
+      delete headers["Sec-Fetch-User"];
+      delete headers["Content-Type"];
+      delete headers["X-Requested-With"];
+      // Add headers that Chrome sends for browser navigation
+      headers["Accept"] = "text/html,application/xhtml+xml,application/xml;q=0.9,image/avif,image/webp,image/apng,*/*;q=0.8,application/signed-exchange;v=b3;q=0.7";
+      headers["Accept-Language"] = "th-TH,th;q=0.9,en-US;q=0.8,en;q=0.7";
+      headers["Accept-Encoding"] = "gzip, deflate, br, zstd";
+      headers["Cache-Control"] = "max-age=0";
+      headers["Upgrade-Insecure-Requests"] = "1";
+      headers["sec-ch-ua"] = '"Chromium";v="130", "Not?A_Brand";v="99", "Google Chrome";v="130"';
+      headers["sec-ch-ua-mobile"] = "?0";
+      headers["sec-ch-ua-platform"] = '"Windows"';
+      console.log("[webRequest] cleaned for", details.url, "| headers:", JSON.stringify(headers));
+      callback({ requestHeaders: headers });
+    }
+  );
+
   if (isDevelopment && !process.env.IS_TEST) {
     console.log(
       "[devtools] Skipping legacy installVueDevtools hook for modern Electron"

@@ -2,6 +2,7 @@
   <div>
     <v-tooltip bottom>
       <v-btn
+        id="kbide-tour-mode-btn"
         color="primary darken-2"
         slot="activator"
         icon
@@ -27,7 +28,6 @@
           <v-item-group>
             <v-container grid-list-md>
               <v-layout wrap>
-                <!-- วนลูปบน element จริง และใส่ key ที่นี่ -->
                 <v-flex
                   v-for="mode in visibleModes"
                   :key="mode.mode"
@@ -35,13 +35,14 @@
                   :class="`md${$global.setting.devMode ? '4' : '6'}`"
                 >
                   <v-hover>
-                    <!-- ถ้าใช้ Vuetify 2 ให้ใช้ v-slot แทน slot-scope -->
                     <template v-slot="{ hover }">
                       <v-card
                         light
                         :class="[
                           'mode-option-card',
-                          `elevation-${hover ? 12 : selectingMode == mode.mode ? 8 : 2}`
+                          `elevation-${
+                            hover ? 12 : selectingMode == mode.mode ? 8 : 2
+                          }`,
                         ]"
                         @click.native="selectingMode = mode.mode"
                         height="200"
@@ -175,14 +176,14 @@ export default {
     };
   },
   computed: {
-    // Hide Dual when devMode=false WITHOUT relying on v-for index
+    // Hide Dual (2) and Simulator (4) when devMode=false
     visibleModes() {
       const dev = !!(
         this.$global &&
         this.$global.setting &&
         this.$global.setting.devMode
       );
-      return dev ? this.modes : this.modes.filter((m) => m.mode !== 2);
+      return dev ? this.modes : this.modes.filter((m) => m.mode !== 2 && m.mode !== 4);
     },
   },
   methods: {
@@ -214,14 +215,12 @@ export default {
       this.$router
         .push({ name: "Simulator" })
         .catch((err) => {
-          // เงียบ error ซ้ำซ้อนการนำทาง
           const msg = (err && (err.message || err.toString())) || "";
           if (!/NavigationDuplicated|Avoided redundant navigation/i.test(msg)) {
-            // fallback (เผื่อกรณีพิเศษ เช่น ไม่มี router ทำงาน)
             try {
               const href = this.$router.resolve({ name: "Simulator" }).href;
               if (href)
-                window.location.href = href; // hash/ history จะถูกจัดการให้เอง
+                window.location.href = href;
               else window.location.href = "/#/simulator";
             } catch (_) {
               window.location.href = "/#/simulator";
@@ -255,14 +254,10 @@ export default {
         if (ed && typeof ed.layout === "function") {
           ed.layout();
           setTimeout(function () {
-            try {
-              ed.layout();
-            } catch (_) {}
+            try { ed.layout(); } catch (_) {}
           }, 60);
           setTimeout(function () {
-            try {
-              ed.layout();
-            } catch (_) {}
+            try { ed.layout(); } catch (_) {}
           }, 200);
         }
       } catch (e) {
@@ -288,7 +283,6 @@ export default {
       if (mode === 4) {
         this.openSimulator();
         this.selectingMode = this.$global.editor.mode;
-        // tracking
         try {
           if (this.$track && typeof this.$track.event === "function") {
             this.$track
@@ -533,5 +527,66 @@ export default {
 /deep/ .mode-select-dialog .v-card__actions .mode-action-btn:not(.mode-close-btn):not(.v-btn--disabled):hover {
   background: #1ab354 !important;
   border-color: #1b9f4e !important;
+}
+</style>
+
+<style>
+/* ===== Dark mode overrides for mode-select-dialog ===== */
+.kbide-dark-page .mode-select-dialog .v-card {
+  background: #101721 !important;
+  border: 1px solid rgba(87, 117, 161, 0.32) !important;
+  border-radius: 12px !important;
+  box-shadow: 0 14px 34px rgba(0, 0, 0, 0.6) !important;
+  color: #d8e3f4 !important;
+}
+
+.kbide-dark-page .mode-select-dialog .v-card__title,
+.kbide-dark-page .mode-select-dialog .v-card__text,
+.kbide-dark-page .mode-select-dialog .v-card__actions {
+  background: transparent !important;
+}
+
+.kbide-dark-page .mode-select-dialog .headline {
+  color: #e8f0ff !important;
+}
+
+.kbide-dark-page .mode-select-dialog .v-divider {
+  border-color: rgba(87, 117, 161, 0.3) !important;
+}
+
+/* Mode option cards */
+.kbide-dark-page .mode-select-dialog .mode-option-card {
+  background: #182032 !important;
+  border: 1px solid rgba(87, 117, 161, 0.22) !important;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.4) !important;
+}
+
+.kbide-dark-page .mode-select-dialog .mode-option-card:hover {
+  background: #1e2d45 !important;
+  border-color: rgba(87, 117, 161, 0.45) !important;
+}
+
+.kbide-dark-page .mode-select-dialog .mode-option-card.elevation-8,
+.kbide-dark-page .mode-select-dialog .mode-option-card.elevation-12 {
+  background: #1a3050 !important;
+  border-color: rgba(109, 168, 245, 0.5) !important;
+  box-shadow: 0 4px 16px rgba(59, 130, 246, 0.2) !important;
+}
+
+.kbide-dark-page .mode-select-dialog .mode-option-card .subheading {
+  color: #d8e3f4 !important;
+}
+
+.kbide-dark-page .mode-select-dialog .mode-option-card .caption {
+  color: #7a9cc4 !important;
+}
+
+/* Disabled button in dark mode */
+.kbide-dark-page .mode-select-dialog .v-card__actions .mode-action-btn.v-btn--disabled {
+  background: #1e2d3f !important;
+  border-color: rgba(87, 117, 161, 0.3) !important;
+  color: #4a6080 !important;
+  box-shadow: none !important;
+  text-shadow: none !important;
 }
 </style>

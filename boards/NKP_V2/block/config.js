@@ -209,29 +209,64 @@ module.exports = {
             color: '230',
             icon: '/static/icons/icons8_thermometer_96px.png',
             blocks: [
-                'sw1_press',
-                'button_1_status',
-                //'Knob_status',
-                'TCSensor_status',
-                'Ultrasonic_Sensor',
-                'NKP_beep',
-                //'Compass_getData',
-                //'Compass_Read',
-                'encoderA_status',
-                'encoderB_status',
-                'reset_encoderA',
-                'reset_encoderB',
-                //'Voltage_status',
                 {
-                    xml:
-                        `<block type="TCS_color_status">
-                        <value name="_color">
-                            <shadow type="math_number">
-                                <field name="NUM">500</field>
-                            </shadow>
-                        </value>
-                    </block>`
+                    type: 'category',
+                    name: 'Sensor',
+                    icon: '/static/icons/icons8_thermometer_96px.png',
+                    blocks: [
+                        'sw1_press',
+                        'button_1_status',
+                        'TCSensor_status',
+                        {
+                            xml:
+                                `<block type="TCS_color_status">
+                                <value name="_color">
+                                    <shadow type="math_number">
+                                        <field name="NUM">500</field>
+                                    </shadow>
+                                </value>
+                            </block>`
+                        },
+                        'Ultrasonic_Sensor',
+                        'NKP_beep',
+                        {
+                            xml:
+                                `<block type="NKP_beep_delay">
+                                <value name="_delay">
+                                    <shadow type="math_number">
+                                        <field name="NUM">500</field>
+                                    </shadow>
+                                </value>
+                            </block>`
+                        },
+                        'NKP_beep_on',
+                        'NKP_beep_off',
+                        'encoderA_status',
+                        'encoderB_status',
+                        'reset_encoderA',
+                        'reset_encoderB',
+                        {
+                            xml:
+                                `<block type="NKP_loop_end_when">
+                                <value name="START">
+                                    <shadow type="math_number">
+                                        <field name="NUM">0</field>
+                                    </shadow>
+                                </value>
+                                <value name="VALUE">
+                                    <shadow type="math_number">
+                                        <field name="NUM">1000</field>
+                                    </shadow>
+                                </value>
+                            </block>`
+                        },
+                    ]
                 },
+                {
+                    type: 'category',
+                    name: 'IMU',
+                    icon: '/static/icons/icons8_gyroscope_96px.png',
+                    blocks: [
                 'Init_IMU',
                 {
                     xml:
@@ -243,18 +278,6 @@ module.exports = {
                         </value>
                     </block>`
                 },
-                {
-                    xml:
-                        `<block type="NKP_beep_delay">
-                        <value name="_delay">
-                            <shadow type="math_number">
-                                <field name="NUM">500</field>
-                            </shadow>
-                        </value>
-                    </block>`
-                },
-                'NKP_beep_on',
-                'NKP_beep_off',
                 {
                     xml: `<sep gap="25"></sep><label text="ใช้งาน IMU รุ่นใหม่ " web-class="main-content"></label>`
                 },
@@ -592,23 +615,8 @@ module.exports = {
                         `
                 },
 
-                {
-                    xml:
-                        `<block type="NKP_loop_end_when">
-                        <value name="START">
-                            <shadow type="math_number">
-                                <field name="NUM">0</field>
-                            </shadow>
-                        </value>
-                        <value name="VALUE">
-                            <shadow type="math_number">
-                                <field name="NUM">1000</field>
-                            </shadow>
-                        </value>
-                    </block>`
+                    ]
                 },
-
-
             ]
         },
         {
@@ -1015,6 +1023,11 @@ module.exports = {
             icon: `file:///${dirIcon}/static/PID.png`,
             blocks: [
                 {
+                    type: 'category',
+                    name: 'Front',
+                    icon: `file:///${dirIcon}/static/PID.png`,
+                    blocks: [
+                {
                     xml: `<sep gap="32"></sep><label text="ขั้นตอนการใช้งาน" web-class="headline"></label>`
                 },
                 {
@@ -1168,7 +1181,13 @@ module.exports = {
                 'Read_Status_Front_Sensor',
                 "Read_Ref_Front_Sensor",
                 "Front_readSum",
-
+                    ]
+                },
+                {
+                    type: 'category',
+                    name: 'Back',
+                    icon: `file:///${dirIcon}/static/PID.png`,
+                    blocks: [
                 { xml: `<block type="NKP_ONE_PID_setPin_B"></block>` },
                 'NKP_ONE_PID_setline_color_Black',
 
@@ -1387,13 +1406,8 @@ module.exports = {
                         </value>
                     </block>`
                 },
-
-
-
-
-
-
-
+                    ]
+                },
             ]
         },
         {

@@ -3,13 +3,25 @@ import RealBlockly from "vue-blockly";
 
 const fs = require("fs");
 const os = require("os");
-const path = require("path");
 const request = require("request");
 const request_promise = require("request-promise");
 const progress = require("request-progress");
-const { pathToFileURL } = require("url");
+const REPO_OWNER = "woottinan";
+const REPO_NAME = "kbide-board-repo";
+const REPO_SLUG = `${REPO_OWNER}/${REPO_NAME}`;
+const LEGACY_REPO_BASE = "https://woottinan.github.io/kbide-board-repo/";
+const HOST_REPO_BASE = "https://www.princebot.co.th/downloads/kbide/";
 let localBoardName = "";
 let localPlugins = {};
+
+const rewriteRepoUrl = (value) => {
+  const text = String(value || "").trim();
+  if (!text || text === "#") return text;
+  if (text.startsWith(LEGACY_REPO_BASE)) {
+    return `${HOST_REPO_BASE}${text.slice(LEGACY_REPO_BASE.length)}`;
+  }
+  return text;
+};
 
 const decodeArduinoLibraryConfig = function (targetFile) {
   let tmpData = fs.readFileSync(targetFile, "utf8");
@@ -350,41 +362,13 @@ const plugins = function (boardInfo) {
 
 const listOnlinePlugin = function (query = {}) {
   const candidateUrls = [
-    "https://woottinan.github.io/kbide-board-repo/plugins.json",
-    "https://raw.githubusercontent.com/woottinan/kbide-board-repo/main/plugins.json",
-    "https://raw.githubusercontent.com/woottinan/kbide-board-repo/master/plugins.json",
+    "https://princebot-kbide.sgp1.cdn.digitaloceanspaces.com/plugins.json",
+    "https://www.princebot.co.th/downloads/kbide/plugins.json",
+    `https://${REPO_OWNER}.github.io/${REPO_NAME}/plugins.json`,
+    `https://raw.githubusercontent.com/${REPO_SLUG}/main/plugins.json`,
+    `https://raw.githubusercontent.com/${REPO_SLUG}/master/plugins.json`,
+    `https://cdn.jsdelivr.net/gh/${REPO_SLUG}@main/plugins.json`,
   ];
-  const localAppData = process && process.env ? process.env.LOCALAPPDATA : "";
-  const repoRoots = [
-    path.resolve(process.cwd(), "..", "kbide-board-repo"),
-    path.resolve(process.cwd(), "kbide-board-repo"),
-    localAppData
-      ? path.resolve(localAppData, "Programs", "kbide-board-repo")
-      : "",
-    localAppData
-      ? path.resolve(localAppData, "Programs", "KBProIDE", "..", "kbide-board-repo")
-      : "",
-  ].filter(Boolean);
-  const localPaths = [
-    path.resolve(process.cwd(), "plugins.json"),
-    ...repoRoots.map((root) => path.resolve(root, "plugins.json")),
-  ];
-
-  const resolveMirrorPath = (rawUrl) => {
-    const url = String(rawUrl || "");
-    const m = url.match(
-      /^https?:\/\/woottinan\.github\.io\/kbide-board-repo\/(.+)$/i
-    );
-    if (!m || !m[1]) return null;
-    const rel = m[1].replace(/\//g, path.sep);
-    for (const root of [...new Set(repoRoots)]) {
-      const abs = path.resolve(root, rel);
-      if (fs.existsSync(abs)) {
-        return abs;
-      }
-    }
-    return null;
-  };
 
   const normalizeName = (text) =>
     String(text || "")
@@ -407,20 +391,6 @@ const listOnlinePlugin = function (query = {}) {
     if (raw && raw.data && Array.isArray(raw.data)) return raw.data;
     throw new Error("invalid plugins payload");
   };
-
-  const hydrateAssets = (plugins) =>
-    (Array.isArray(plugins) ? plugins : []).map((p) => {
-      const item = { ...p };
-      const localImage = resolveMirrorPath(item.image);
-      if (localImage) {
-        item.image = pathToFileURL(localImage).href;
-      }
-      const localZip = resolveMirrorPath(item.download_url);
-      if (localZip) {
-        item.__local_download_path = localZip;
-      }
-      return item;
-    });
 
   const applyQuery = (plugins) => {
     let result = Array.isArray(plugins) ? plugins.slice() : [];
@@ -472,7 +442,10 @@ const listOnlinePlugin = function (query = {}) {
       return !localVersion || localVersion !== version;
     });
 
-    const limit = Math.max(1, Number(query && query.limit) || result.length || 1);
+    const limit = Math.max(
+      1,
+      Number(query && query.limit) || result.length || 1
+    );
     const offsetRaw = Number(query && query.offset);
     const offset = Number.isFinite(offsetRaw) ? Math.max(0, offsetRaw) : 0;
     const pageRaw = Number(query && query.page);
@@ -489,16 +462,6 @@ const listOnlinePlugin = function (query = {}) {
   return new Promise(async (resolve) => {
     let lastError = null;
 
-    for (const p of [...new Set(localPaths)]) {
-      try {
-        if (!p || !fs.existsSync(p)) continue;
-        const raw = JSON.parse(fs.readFileSync(p, "utf8"));
-        return resolve(applyQuery(hydrateAssets(normalizePayload(raw))));
-      } catch (e) {
-        lastError = e;
-      }
-    }
-
     for (const url of candidateUrls) {
       try {
         const controller = new AbortController();
@@ -513,7 +476,13 @@ const listOnlinePlugin = function (query = {}) {
           continue;
         }
         const raw = await res.json();
-        return resolve(applyQuery(hydrateAssets(normalizePayload(raw))));
+        const rewrittenPlugins = (normalizePayload(raw) || []).map((row) => ({
+          ...row,
+          image: rewriteRepoUrl(row && row.image),
+          download_url: rewriteRepoUrl(row && row.download_url),
+          git: rewriteRepoUrl(row && row.git),
+        }));
+        return resolve(applyQuery(rewrittenPlugins));
       } catch (e) {
         lastError = e;
       }
@@ -526,7 +495,8 @@ const listOnlinePlugin = function (query = {}) {
     resolve({
       plugins: [],
       meta: {
-        page: Number(query && query.page) > 0 ? Math.floor(Number(query.page)) : 1,
+        page:
+          Number(query && query.page) > 0 ? Math.floor(Number(query.page)) : 1,
         next_offset: null,
         total: 0,
       },
@@ -537,21 +507,27 @@ const installOnlinePlugin = function (info, cb) {
   let targetDir = util.pluginDir;
 
   return new Promise((resolve, reject) => {
-    const localDownload =
-      info.__local_download_path && fs.existsSync(info.__local_download_path)
-        ? info.__local_download_path
-        : null;
-    if (localDownload) {
-      return resolve(localDownload);
-    }
-
+    let completed = false;
+    const doneResolve = (value) => {
+      if (completed) return;
+      completed = true;
+      resolve(value);
+    };
+    const doneReject = (error) => {
+      if (completed) return;
+      completed = true;
+      reject(error);
+    };
     let zipUrl = "";
 
     // ✅ ลองใช้ download_url ก่อน
     if (info.download_url && /^https?:\/\//.test(info.download_url)) {
-      zipUrl = info.download_url;
+      zipUrl = rewriteRepoUrl(info.download_url);
     } else if (info.git && /^https?:\/\//.test(info.git)) {
-      zipUrl = `${info.git.replace(/\/$/, "")}/archive/master.zip`;
+      zipUrl = `${rewriteRepoUrl(info.git).replace(
+        /\/$/,
+        ""
+      )}/archive/HEAD.zip`;
     } else {
       return reject("❌ No valid download URL or git URL provided");
     }
@@ -560,24 +536,80 @@ const installOnlinePlugin = function (info, cb) {
 
     const zipFile = os.tmpdir() + "/" + util.randomString(10) + ".zip";
     const file = fs.createWriteStream(zipFile);
+    const req = request({
+      url: zipUrl,
+      followAllRedirects: true,
+      followRedirect: true,
+      timeout: 30000,
+      headers: {
+        "User-Agent": "KBIDE/2.0.0",
+        Accept: "application/zip,application/octet-stream,*/*",
+      },
+    });
+    let httpStatus = 0;
 
-    progress(request(zipUrl), {
+    progress(req, {
       throttle: 2000,
       delay: 1000,
-      followAllRedirects: true,
-      follow: true,
     })
+      .on("response", (res) => {
+        httpStatus = Number((res && res.statusCode) || 0);
+        if (httpStatus < 200 || httpStatus >= 300) {
+          try {
+            req.abort();
+          } catch (_) {}
+          doneReject(new Error(`HTTP ${httpStatus} (${zipUrl})`));
+        }
+      })
       .on("progress", (state) => {
         cb && cb({ process: "plugin", status: "DOWNLOAD", state: state });
       })
       .on("error", (err) => {
-        reject(err);
+        doneReject(err);
       })
       .on("end", () => {
-        file.end();
-        resolve(zipFile);
+        // wait for file flush via writeStream "finish"
       })
       .pipe(file);
+
+    file.on("error", (err) => {
+      doneReject(err);
+    });
+    file.on("finish", () => {
+      try {
+        if (httpStatus < 200 || httpStatus >= 300) {
+          doneReject(new Error(`HTTP ${httpStatus || 0} (${zipUrl})`));
+          return;
+        }
+        const stat = fs.statSync(zipFile);
+        if (!stat || stat.size < 4) {
+          doneReject(new Error("Downloaded file is empty or too small."));
+          return;
+        }
+        const fd = fs.openSync(zipFile, "r");
+        try {
+          const sig = Buffer.alloc(4);
+          fs.readSync(fd, sig, 0, 4, 0);
+          const isZip =
+            (sig[0] === 0x50 && sig[1] === 0x4b && sig[2] === 0x03 && sig[3] === 0x04) ||
+            (sig[0] === 0x50 && sig[1] === 0x4b && sig[2] === 0x05 && sig[3] === 0x06) ||
+            (sig[0] === 0x50 && sig[1] === 0x4b && sig[2] === 0x07 && sig[3] === 0x08);
+          if (!isZip) {
+            doneReject(
+              new Error(
+                "Downloaded file is not a ZIP archive (PK signature missing)."
+              )
+            );
+            return;
+          }
+        } finally {
+          fs.closeSync(fd);
+        }
+        doneResolve(zipFile);
+      } catch (e) {
+        doneReject(e);
+      }
+    });
   })
     .then((zipFile) => {
       return util.unzip(zipFile, { dir: targetDir }, (p) => {
@@ -619,13 +651,19 @@ const backupPlugin = function (pluginInfo) {
 };
 
 const restorePlugin = function (pluginInfo) {
-  let target = pluginInfo.directory;
-  if (target.endsWith("/")) {
-    target = target.substring(0, target.length - 1);
-  }
-  let newer = `${target}-backup-plugin`;
-  fs.renameSync(newer, target);
-  resolve();
+  return new Promise((resolve, reject) => {
+    let target = pluginInfo.directory;
+    if (target.endsWith("/")) {
+      target = target.substring(0, target.length - 1);
+    }
+    let newer = `${target}-backup-plugin`;
+    if (!fs.existsSync(newer)) {
+      reject("no backup directory");
+    } else {
+      fs.renameSync(newer, target);
+      resolve();
+    }
+  });
 };
 
 const publishPlugin = function (url) {
@@ -719,6 +757,3 @@ export default {
   restorePlugin,
   publishPlugin,
 };
-
-
-

@@ -1,6 +1,6 @@
 {
   "name": "kbide",
-  "version": "2.0.0b",
+  "version": "2.1.4",
   "private": true,
   "author": "Maker Asia",
   "scripts": {
@@ -15,12 +15,17 @@
     "build-macos": "electron-rebuild & vue-cli-service electron:build --mac",
     "build-win32": "electron-rebuild & vue-cli-service electron:build --win --ia32",
     "build-win64": "electron-rebuild & vue-cli-service electron:build --win --x64",
-    "electron:build": "npm run clean:electron & electron-rebuild & vue-cli-service electron:build",
-    "electron:build:dir": "npm run clean:electron & electron-rebuild & vue-cli-service electron:build --dir",
+    "electron:build": "npm run clean:electron && electron-rebuild && vue-cli-service electron:build --legacy",
+    "electron:build:dir": "npm run clean:electron && electron-rebuild && vue-cli-service electron:build --dir --legacy",
+    "electron:build:test": "vue-cli-service electron:build --dir --publish never --legacy",
+    "electron:build:installer": "vue-cli-service electron:build --publish never --legacy",
+    "electron:build:esp32": "set KBIDE_VARIANT=esp32 && npm run electron:build",
+    "electron:build:esp32c3": "set KBIDE_VARIANT=esp32c3 && npm run electron:build",
+    "electron:build:pico": "set KBIDE_VARIANT=pico && npm run electron:build",
     "electron:generate-icons": "electron-icon-builder --input=./public/icon.png --output=build --flatten",
     "electron:rebuild": "electron-rebuild",
     "electron:rebuild-serial": "electron-rebuild -f -w serialport",
-    "electron:serve": "vue-cli-service electron:serve",
+    "electron:serve": "set \"ELECTRON_RUN_AS_NODE=\" && vue-cli-service electron:serve",
     "postinstall": "electron-builder install-app-deps",
     "postuninstall": "electron-builder install-app-deps",
     "test:unit": "vue-cli-service test:unit"

@@ -1,4 +1,4 @@
-const util = require("util");
+﻿const util = require("util");
 const fs = require("fs");
 const path = require("path");
 const execPromise = util.promisify(require("child_process").exec);
@@ -346,7 +346,7 @@ function linkObject(ldflags, extarnal_libflags) {
     debug_opt += " -D" + G.board_context.board_macro; // เช่น ARDUINO_AVR_NANO
   }
 
-  let cmd = `"${G.COMPILER_GCC}" ${flags} ${debug_opt} -o ${G.ELF_FILE} ${obj_files} -L${G.app_dir} -lm`;
+  let cmd = `"${G.COMPILER_GCC}" ${flags} ${debug_opt} -o "${G.ELF_FILE}" ${obj_files} -L"${G.app_dir}" -lm`;
   return execPromise(ospath(cmd), { cwd: G.process_dir });
 }
 
@@ -375,7 +375,7 @@ function flash(port, baudrate, stdio) {
   const flashTimeoutMs = Number(G.board_context.flash_timeout_ms || 10000);
   let part = G.board_context.mcu || "atmega328p";
   let protocol = G.board_context.protocol || "arduino";
-  let cmd = `"${G.COMPILER_AVRDUDE}" -C "${G.AVRDUDE_CONFIG}" -p${part} -c${protocol} -P${port} -b${baudrate} -D -Uflash:w:${G.BIN_FILE}:i`;
+  let cmd = `"${G.COMPILER_AVRDUDE}" -C "${G.AVRDUDE_CONFIG}" -p${part} -c${protocol} -P${port} -b${baudrate} -D -Uflash:w:"${G.BIN_FILE}":i`;
   log(`Flashing ... ${G.BIN_FILE}`);
   return execPromise(ospath(cmd), {
     cwd: G.process_dir,

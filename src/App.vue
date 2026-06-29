@@ -221,13 +221,17 @@
       :vertical="$global.ui.snackbarConfig.mode === 'vertical'"
       v-model="$global.ui.snackbarStatus"
     >
-      {{ $global.ui.snackbarConfig.text }}
+      <span style="display:flex;align-items:center;gap:8px;color:#ffffff">
+        <v-icon v-if="$global.ui.snackbarConfig.icon" small style="color:#ffffff;flex-shrink:0">{{ $global.ui.snackbarConfig.icon }}</v-icon>
+        {{ $global.ui.snackbarConfig.text }}
+      </span>
       <v-btn @click.native="$global.ui.snackbarStatus = false" dark flat icon>
         <v-icon>close</v-icon>
       </v-btn>
     </v-snackbar>
 
     <app-updater />
+    <!-- <ai-explain-panel /> --> <!-- [AI disabled] -->
 
     <!-- Welcome dialog -->
     <v-dialog persistent v-model="firstUseDialog" max-width="560" content-class="welcome-dialog">
@@ -239,7 +243,7 @@
         <v-card-text>
           <p class="title">New IDE for everyone.</p>
 
-          <!-- ✅ ข้อมูลอัปเดตจาก GitHub -->
+          <!-- ✅ Update info from GitHub -->
           <div class="update-block">
             <template v-if="updateLoading">
               <p class="subtitle">กำลังโหลดข้อมูลอัปเดต…</p>
@@ -253,17 +257,16 @@
 
             <template v-else-if="updates.length">
               <div v-for="(u, idx) in updates" :key="idx" class="update-item">
-                <p class="subtitle" style="margin: 0 0 6px 0">
-                  {{ u.title || "รายละเอียดการอัปเดต" }}
-                </p>
-                <p class="subtitle" style="margin: 0 0 6px 0">
-                  เวอร์ชันล่าสุด: <strong>{{ u.new_version }}</strong>
-                </p>
-                <ul class="update-list">
-                  <li v-for="(line, i) in u.description" :key="i">
-                    {{ line }}
-                  </li>
-                </ul>
+                <p class="update-meta-title">{{ u.title || "รายละเอียดการอัปเดต" }}</p>
+                <p class="update-meta-version">เวอร์ชันล่าสุด: <strong>{{ u.new_version }}</strong></p>
+                <div class="update-desc">
+                  <template v-for="(line, i) in u.description">
+                    <div v-if="!line.startsWith('-')" :key="'h'+i" class="update-desc-head">{{ line }}</div>
+                    <div v-else :key="'l'+i" class="update-desc-line">
+                      <span class="update-desc-bullet">▸</span>{{ line.slice(1).trim() }}
+                    </div>
+                  </template>
+                </div>
 
                 <div class="mt-1" v-if="safeGitUrl(u.git)">
                   <a
@@ -282,44 +285,47 @@
             </template>
           </div>
 
-          <p style="color: #1565c0; margin-top: 10px">
+          <p class="welcome-note" style="margin-top: 10px">
             *Note : 'Click' are disabled until the tour end.
           </p>
 
-          <!-- ใช้สวิตช์แทนเช็กบ็อกซ์; คลิกได้เฉพาะตัวสวิตช์ -->
-          <v-switch
-            v-model="showAgain"
-            hide-details
-            class="welcome-switch mt-2"
-            :ripple="false"
-            color="teal darken-2"
-            :aria-label="'แสดงหน้าต่างนี้เมื่อเปิดครั้งถัดไป'"
+          <div
+            class="welcome-checkbox mt-2"
+            @click.stop="showAgain = !showAgain"
           >
-            <template v-slot:label>
-              <span class="welcome-switch__text" @mousedown.prevent @click.stop>
-                แสดงหน้าต่างนี้เมื่อเปิดครั้งถัดไป
-              </span>
-            </template>
-          </v-switch>
+            <v-icon
+              class="welcome-checkbox__icon"
+              :color="showAgain ? 'teal darken-2' : ''"
+              style="pointer-events: none"
+            >
+              {{ showAgain ? "check_box" : "check_box_outline_blank" }}
+            </v-icon>
+            <span class="welcome-checkbox__label">
+              แสดงหน้าต่างนี้เมื่อเปิดครั้งถัดไป
+            </span>
+          </div>
         </v-card-text>
 
         <v-card-actions>
           <v-spacer />
-          <v-tooltip bottom>
-            <template v-slot:activator="{ on }">
-              <v-btn v-on="on" class="welcome-btn welcome-btn--success" style="color:#fff !important;background:linear-gradient(135deg,#22b455 0%,#1b9a47 100%) !important;border:1px solid rgba(41,171,92,.95) !important;box-shadow:0 5px 12px rgba(20,108,53,.28) !important;" @click="skipTour">
-                SKIP IT
-              </v-btn>
-            </template>
-            <span>You can start again in Help > IDE Tour</span>
-          </v-tooltip>
+          <!-- prettier-ignore -->
+          <v-btn class="welcome-btn welcome-update-btn" :disabled="isUpdateCurrent" @click="openUpdateManager"><v-icon small left>fa-download</v-icon>UPDATE</v-btn>
 
-          <v-btn class="welcome-btn welcome-btn--primary" @click="startTour('en')">
+          <!-- <v-btn class="welcome-btn welcome-btn--primary" @click="startTour('en')">
             START TOUR
           </v-btn>
           <v-btn class="welcome-btn welcome-btn--secondary" @click="startTour('th')">
             แสดงคำแนะนำภาษาไทย
-          </v-btn>
+          </v-btn> -->
+          <v-tooltip bottom>
+            <template v-slot:activator="{ on }">
+              <!-- prettier-ignore -->
+              <v-btn v-on="on" class="welcome-btn welcome-btn--success" style="color:#fff !important;background:linear-gradient(135deg,#22b455 0%,#1b9a47 100%) !important;border:1px solid rgba(41,171,92,.95) !important;box-shadow:0 5px 12px rgba(20,108,53,.28) !important;" @click="skipTour">
+                CLOSE
+              </v-btn>
+            </template>
+            <span>You can start again in Help > IDE Tour</span>
+          </v-tooltip>
         </v-card-actions>
       </v-card>
     </v-dialog>
@@ -372,6 +378,7 @@ const fs = require("fs");
 const path = require("path");
 //========= updating =========//
 import AppUpdater from "@/engine/updater/AppUpdater";
+// import AIExplainPanel from "@/engine/components/AIExplainPanel"; // [AI disabled]
 
 require("vue-tour/dist/vue-tour.css");
 
@@ -385,6 +392,7 @@ export default {
     AsyncComponent: () => import("@/engine/AsyncComponent"),
     AppFooter: () => import("@/engine/views/AppFooter"),
     AppUpdater,
+    // AiExplainPanel: AIExplainPanel, // [AI disabled]
   },
   data() {
     return {
@@ -415,12 +423,14 @@ export default {
       updates: [],
       updateLoading: false,
       updateError: "",
+      currentAppVersion: "",
     };
   },
   mounted() {
     this.toolbarHeight = this.detectToolbarHeight();
     this.$nextTick(() => this.syncToolbarHeight());
     window.addEventListener("resize", this.syncToolbarHeight);
+    this._injectSerialDarkCSS();
   },
   beforeDestroy() {
     window.removeEventListener("resize", this.syncToolbarHeight);
@@ -434,6 +444,14 @@ export default {
       this.$on(item.name, item.callback);
     });
     window.getApp = this;
+
+    try {
+      this.currentAppVersion = String(
+        electron.ipcRenderer.sendSync("app-get-version") || ""
+      );
+    } catch (_) {
+      this.currentAppVersion = "";
+    }
 
     // theme
     const DEFAULT_THEME_COLOR = "#041634";
@@ -474,6 +492,77 @@ export default {
       }
     });
 
+    electron.ipcRenderer.on("kbide-calibration-data", (_, payload) => {
+      const line = payload && payload.line ? payload.line.trim() : "";
+      if (!line) return;
+      const isFront = line.startsWith("CAL_F:");
+      const raw = line.substring(6).split(",").map(Number);
+      const N = raw.length / 2;
+      const BlocklyLib = Vue.prototype.$global.editor && Vue.prototype.$global.editor.Blockly;
+      if (!BlocklyLib) return;
+      const workspace = BlocklyLib.mainWorkspace;
+      if (!workspace) return;
+      const blocks = workspace.getAllBlocks(false);
+      let found = false;
+      let foundBlk = null;
+      for (const blk of blocks) {
+        if (isFront && blk.type === "PuppyBot_PID_setmode_sensor" && N === 8) {
+          for (let i = 0; i < 8; i++) {
+            blk.setFieldValue(String(raw[i * 2]), "MIN_MF" + i);
+            blk.setFieldValue(String(raw[i * 2 + 1]), "MAX_MF" + i);
+          }
+          foundBlk = blk; found = true; break;
+        } else if (isFront && blk.type === "PuppyBot_PID_setPin" && N === 16) {
+          for (let i = 0; i < 16; i++) {
+            blk.setFieldValue(String(raw[i * 2]), "MIN_" + i);
+            blk.setFieldValue(String(raw[i * 2 + 1]), "MAX_" + i);
+          }
+          foundBlk = blk; found = true; break;
+        } else if (
+          !isFront &&
+          blk.type === "PuppyBot_PID_setmode_sensor_B" &&
+          N === 8
+        ) {
+          for (let i = 0; i < 8; i++) {
+            blk.setFieldValue(String(raw[i * 2]), "MIN_MB" + i);
+            blk.setFieldValue(String(raw[i * 2 + 1]), "MAX_MB" + i);
+          }
+          foundBlk = blk; found = true; break;
+        } else if (
+          !isFront &&
+          blk.type === "PuppyBot_PID_setPin16_B" &&
+          N === 16
+        ) {
+          for (let i = 0; i < 16; i++) {
+            blk.setFieldValue(String(raw[i * 2]), "MIN_B" + i);
+            blk.setFieldValue(String(raw[i * 2 + 1]), "MAX_B" + i);
+          }
+          foundBlk = blk; found = true; break;
+        }
+      }
+      if (foundBlk) {
+        try { foundBlk.render(); } catch (e) { /* ignore */ }
+        try { workspace.render(); } catch (e) { /* ignore */ }
+      }
+      if (found) {
+        Vue.prototype.$global.ui.snackbar(
+          "Calibration applied to SetPIN block",
+          "success",
+          "right",
+          "bottom",
+          4000
+        );
+      } else {
+        Vue.prototype.$global.ui.snackbar(
+          "Calibration received but no matching SetPIN block found",
+          "warning",
+          "right",
+          "bottom",
+          4000
+        );
+      }
+    });
+
     // analytics
     this.$track
       .pageview("/", "/home", document.title)
@@ -488,7 +577,57 @@ export default {
     this.fetchUpdates();
   },
 
+  watch: {
+    showAgain(val) {
+      this.$global.setting.firstUse = val;
+    },
+  },
+
+  computed: {
+    isUpdateCurrent() {
+      if (!this.updates || this.updates.length === 0) return false;
+      const normalize = (v) =>
+        String(v || "")
+          .trim()
+          .replace(/^v/i, "");
+      const compareVer = (a, b) => {
+        const pa = normalize(a).split(".").map(Number);
+        const pb = normalize(b).split(".").map(Number);
+        for (let i = 0; i < Math.max(pa.length, pb.length); i++) {
+          const d = (pa[i] || 0) - (pb[i] || 0);
+          if (d !== 0) return d;
+        }
+        return 0;
+      };
+      const appVer = normalize(this.currentAppVersion);
+      if (!appVer) return false;
+      // disable when no remote version is higher than the installed version
+      return !this.updates.some(
+        (u) => compareVer(normalize(u.new_version), appVer) > 0
+      );
+    },
+  },
+
   methods: {
+    _injectSerialDarkCSS() {
+      const id = "kbide-serial-dark-override";
+      if (document.getElementById(id)) return;
+      const style = document.createElement("style");
+      style.id = id;
+      // Use data-v attribute from compiled SerialMonitor scoped CSS to get
+      // higher specificity (0,5,0) vs scoped's (0,3,0) — wins regardless of inject order
+      const dv = "data-v-5f170220";
+      style.textContent = [
+        `.kbide-dark-page [${dv}].serial-console .serial-postfix-toggle .v-btn{background:#2c3f60!important;background-color:#2c3f60!important;color:#c8daf4!important;border:1px solid rgba(100,140,200,0.55)!important}`,
+        `.kbide-dark-page [${dv}].serial-console .serial-postfix-toggle .v-btn--active{background:#1a3a6e!important;background-color:#1a3a6e!important;color:#e8f0ff!important;border-color:#3468b0!important}`,
+        `.kbide-dark-page [${dv}].serial-console .serial-btn.serial-btn-primary{background:#1e50a0!important;background-color:#1e50a0!important;color:#fff!important;border:1px solid #2563c8!important}`,
+        `.kbide-dark-page [${dv}].serial-console .serial-btn.serial-btn-primary:not(.v-btn--disabled):hover{background:#2563eb!important;background-color:#2563eb!important}`,
+        `.kbide-dark-page [${dv}].serial-console .serial-message-input .v-label{color:#8aafd4!important;opacity:1!important}`,
+        `.kbide-dark-page [${dv}].serial-console .serial-message-input input::placeholder{color:#8aafd4!important;opacity:1!important}`,
+        `.kbide-dark-page [${dv}].serial-console .serial-btn.serial-btn-secondary{background:#243252!important;color:#c8daf4!important;border:1px solid rgba(100,140,200,0.5)!important}`,
+      ].join(" ");
+      document.head.appendChild(style);
+    },
     detectToolbarHeight() {
       try {
         if (
@@ -686,9 +825,96 @@ export default {
     },
 
     /* ---------- Welcome / Tour ---------- */
+    async openUpdateManager() {
+      const res = await this.$dialog.confirm({
+        title: "Save Before Update",
+        text: "The app will close and restart after the update is installed. Would you like to save your work before continuing?",
+        actions: [
+          { text: "Save & Update", key: "confirm" },
+          { text: "Cancel", key: "cancel", color: "red darken-1" },
+        ],
+      });
+      if (res !== "confirm") return;
+
+      const mode = this.$global && this.$global.editor ? this.$global.editor.mode : 3;
+      if (mode < 3) {
+        const saved = await this._saveBlockFileBeforeUpdate();
+        if (!saved) return;
+      } else {
+        this.$global.$emit("save-active-tab-as");
+        await new Promise((resolve) => setTimeout(resolve, 300));
+      }
+
+      this.$global.$emit("editor-force-sync");
+      await new Promise((resolve) => setTimeout(resolve, 100));
+      this.firstUseDialog = false;
+      this.$nextTick(() => {
+        electron.ipcRenderer.emit("help-update");
+      });
+    },
+
+    _saveBlockFileBeforeUpdate() {
+      return new Promise((resolve) => {
+        const ipc = electron && electron.ipcRenderer;
+        if (!ipc) return resolve(false);
+        const requestId = `${Date.now()}-${Math.random().toString(16).slice(2)}`;
+        const responseChannel = `save-file-dialog-response:${requestId}`;
+        const timer = setTimeout(() => {
+          console.log("[saveBeforeUpdate] dialog timeout — update aborted");
+          resolve(false);
+        }, 300000);
+        ipc.once(responseChannel, (_e, result) => {
+          clearTimeout(timer);
+          try {
+            const filePath =
+              typeof result === "string"
+                ? result || null
+                : result && !result.canceled
+                ? result.filePath || null
+                : null;
+            if (!filePath) {
+              console.log("[saveBeforeUpdate] user canceled save — update aborted");
+              this.$global.ui.snackbar("Save canceled", "warning");
+              return resolve(false);
+            }
+            if (filePath && this.$global && this.$global.editor) {
+              const Blockly = this.$global.editor.Blockly;
+              const workspace = this.$global.editor.workspace || (Blockly && Blockly.mainWorkspace);
+              if (Blockly && workspace) {
+                const bCode = Blockly.Xml.domToText(
+                  Blockly.Xml.workspaceToDom(workspace)
+                );
+                fs.writeFileSync(filePath, util.b64EncodeUnicode(bCode), "utf8");
+                if (this.$global) {
+                  this.$global.__lastSaveDir = path.dirname(filePath);
+                }
+              }
+            }
+            this.$global.ui.snackbar("Save file success", "success");
+          } catch (e) {
+            console.warn("[saveBeforeUpdate] save failed:", e && e.message ? e.message : e);
+            this.$global.ui.snackbar("Save file failed", "error");
+            return resolve(false);
+          }
+          resolve(true);
+        });
+        const lastDir = (this.$global && this.$global.__lastSaveDir) || undefined;
+        ipc.send("save-file-dialog", {
+          requestId,
+          options: {
+            title: "Save block file",
+            defaultPath: lastDir,
+            filters: [{ name: "Blockly file", extensions: ["bly", "txt"] }],
+          },
+        });
+      });
+    },
     skipTour() {
       this.$global.setting.firstUse = this.showAgain;
       this.firstUseDialog = false;
+      this.$nextTick(() => {
+        this.$global.$emit("open-package-manager", { onboarding: true });
+      });
     },
     startTour(lang) {
       this.firstUseDialog = false;
@@ -710,79 +936,14 @@ export default {
     tourNextStep(step) {
       try {
         switch (step) {
-          case 3:
-            document
-              .querySelector(
-                this.tourStep[step].target + " > span > span > button"
-              )
-              .click();
-            break;
-          case 4:
-            document
-              .querySelector(
-                "#inspire > div.v-dialog__content.v-dialog__content--active > div > div > div.v-card__text > div > div > div > div:nth-child(2) > div > div"
-              )
-              .click();
-            break;
-          case 5:
-            this.tourStop();
-            document.querySelector(this.tourStep[step].target).click();
-            break;
-          case 6:
-            document
-              .querySelector(
-                "#inspire > div.v-dialog__content.v-dialog__content--active > div > div.v-card.v-sheet.v-sheet--tile.theme--light > div.v-card__actions > span > button:nth-child(2)"
-              )
-              .click();
-            break;
           case 7:
-            document
-              .querySelector(
-                this.tourStep[step].target + " > span > span > button"
-              )
-              .click();
+            document.querySelector("#kbide-tour-setting-btn").click();
             break;
           case 8:
-            document
-              .querySelector(
-                "#inspire > div.v-dialog__content.v-dialog__content--active > div > div > div.v-card__actions > button:nth-child(2)"
-              )
-              .click();
+            this.$global.ui.rightDrawer();
             break;
           case 9:
-            document
-              .querySelector(
-                this.tourStep[step].target + " > span > span > button"
-              )
-              .click();
-            break;
-          case 10:
-            document
-              .querySelector(
-                "#inspire > div.v-dialog__content.v-dialog__content--active > div > div > div.v-card__actions > button"
-              )
-              .click();
-            break;
-          case 11:
-            document
-              .querySelector(
-                this.tourStep[step].target + " > span > span > button"
-              )
-              .click();
-            break;
-          case 12:
-            document
-              .querySelector(
-                "#inspire > div.v-dialog__content.v-dialog__content--active > div > div > div.v-card__actions > button"
-              )
-              .click();
-            break;
-          case 13:
-            document
-              .querySelector(
-                "#inspire > div.application--wrap > nav > div > span:nth-child(6) > span > button"
-              )
-              .click();
+            this.$global.$emit("open-package-manager");
             break;
         }
       } catch (e) {
@@ -790,60 +951,17 @@ export default {
       }
     },
     tourPreviousStep(step) {
-      switch (step) {
-        case 4:
-          document
-            .querySelector(
-              "#inspire > div.v-dialog__content.v-dialog__content--active > div > div > div.v-card__actions > button:nth-child(2)"
-            )
-            .click();
-          break;
-        case 6:
-          document
-            .querySelector(
-              "#inspire > div.v-dialog__content.v-dialog__content--active > div > div.v-card.v-sheet.v-sheet--tile.theme--light.v-tour-highlight.v-tour-position > div.v-card__actions > span > button:nth-child(1)"
-            )
-            .click();
-          break;
-        case 8:
-          document
-            .querySelector(
-              "#inspire > div.v-dialog__content.v-dialog__content--active > div > div > div.v-card__actions > button:nth-child(2)"
-            )
-            .click();
-          break;
-        case 9:
-          document
-            .querySelector(this.tourStep[7].target + " > span > span > button")
-            .click();
-          break;
-        case 10:
-          document
-            .querySelector(
-              "#inspire > div.v-dialog__content.v-dialog__content--active > div > div > div.v-card__actions > button"
-            )
-            .click();
-          break;
-        case 11:
-          document
-            .querySelector(this.tourStep[9].target + " > span > span > button")
-            .click();
-          break;
-        case 12:
-          document
-            .querySelector(
-              "#inspire > div.v-dialog__content.v-dialog__content--active > div > div > div.v-card__actions > button"
-            )
-            .click();
-          break;
-        case 13:
-          document
-            .querySelector(this.tourStep[11].target + " > span > span > button")
-            .click();
-          break;
-        case 14:
-          this.$global.ui.rightDrawer();
-          break;
+      try {
+        switch (step) {
+          case 8:
+            document.querySelector("#kbide-tour-setting-btn").click();
+            break;
+          case 9:
+            this.$global.ui.rightDrawer();
+            break;
+        }
+      } catch (e) {
+        console.log(e);
       }
     },
     tourStop() {
@@ -867,11 +985,10 @@ export default {
     async fetchUpdates() {
       try {
         this.updateLoading = true;
-        this.updateError = "";
+        this.updateError = ""; 
 
         const urls = [
-          "https://raw.githubusercontent.com/woottinan/kbide-board-repo/main/update.json",
-          "https://raw.githubusercontent.com/woottinan/kbide-board-repo/master/update.json",
+          "https://princebot-kbide.sgp1.digitaloceanspaces.com/update.json",
         ];
         let json = null;
         let lastError = null;
@@ -909,30 +1026,37 @@ export default {
         }
 
         if (!json) {
-          for (const u of urls) {
-            try {
+          // Try all URLs in parallel; use first success (max 5s wait instead of 6x5s sequential)
+          const fetchOne = (u) =>
+            new Promise((resolve, reject) => {
               const controller = new AbortController();
-              const timeout = setTimeout(() => controller.abort(), 5000);
-              const res = await fetch(u, {
-                cache: "no-store",
-                signal: controller.signal,
-              });
-              clearTimeout(timeout);
-              if (!res.ok) {
-                lastError = new Error(`HTTP ${res.status} (${u})`);
-                continue;
-              }
-              json = await res.json();
-              if (json) break;
-            } catch (e) {
-              lastError = e;
-            }
+              const timer = setTimeout(() => {
+                controller.abort();
+                reject(new Error("timeout"));
+              }, 5000);
+              fetch(u, { cache: "no-store", signal: controller.signal })
+                .then((res) => {
+                  clearTimeout(timer);
+                  return res.ok
+                    ? res.json()
+                    : Promise.reject(new Error(`HTTP ${res.status}`));
+                })
+                .then(resolve)
+                .catch((e) => {
+                  clearTimeout(timer);
+                  reject(e);
+                });
+            });
+          try {
+            json = await Promise.any(urls.map(fetchOne));
+          } catch (e) {
+            lastError = e;
           }
         }
 
         if (!json) {
           throw new Error(
-            `��Ŵ update.json ��������${
+            `��Ŵ update.json ��������${
               lastError && lastError.message ? `: ${lastError.message}` : ""
             }`
           );
@@ -966,19 +1090,22 @@ export default {
 </script>
 
 <style lang="stylus" scoped>
-/* ====== Switch styles (เฉพาะ dialog ต้อนรับ) ====== */
-.welcome-switch__text
-  color: #37474F
-  user-select: text
-  cursor: default
+/* ====== Checkbox styles (เฉพาะ dialog ต้อนรับ) ====== */
+.welcome-checkbox
+  display: flex
+  align-items: center
+  gap: 8px
+  cursor: pointer
 
-::v-deep .welcome-switch
-  .v-input--selection-controls__ripple
-    opacity: 0
-    background-color: transparent !important
-    pointer-events: auto
-  .v-input--switch__track
-    opacity: 1
+.welcome-checkbox__icon
+  color: rgba(255, 255, 255, 0.7) !important
+  cursor: pointer
+
+.welcome-checkbox__label
+  color: rgba(255, 255, 255, 0.85)
+  font-size: 14px
+  pointer-events: none
+  user-select: none
 
 /* ====== Update block ====== */
 .update-list
@@ -1073,15 +1200,15 @@ export default {
 
 .welcome-dialog .v-card {
   border-radius: 16px !important;
-  border: 1px solid rgba(118, 156, 210, 0.35) !important;
-  background: linear-gradient(180deg, #f6f9ff 0%, #edf3ff 100%) !important;
-  box-shadow: 0 18px 42px rgba(7, 22, 52, 0.35) !important;
+  border: 1px solid rgba(87, 127, 190, 0.38) !important;
+  background: linear-gradient(180deg, #0e1d35 0%, #0b1628 100%) !important;
+  box-shadow: 0 18px 42px rgba(0, 0, 0, 0.55) !important;
   overflow: hidden;
 }
 
 .welcome-dialog .v-card__title {
-  background: linear-gradient(135deg, #0f2449 0%, #132b55 100%) !important;
-  border-bottom: 1px solid rgba(157, 192, 245, 0.32) !important;
+  background: linear-gradient(135deg, #0a1a35 0%, #0f2449 100%) !important;
+  border-bottom: 1px solid rgba(87, 127, 190, 0.28) !important;
   padding: 14px 18px !important;
 }
 
@@ -1094,42 +1221,121 @@ export default {
 
 .welcome-dialog .v-card__text {
   padding: 16px 18px 10px !important;
-  color: #11274d;
+  color: #b8cde8;
 }
 
 .welcome-dialog .v-card__text .title {
   margin-bottom: 10px !important;
   font-size: 19px !important;
   font-weight: 700 !important;
-  color: #153263 !important;
+  color: #d8e8ff !important;
 }
 
 .welcome-dialog .update-block {
   margin-top: 8px;
   padding: 12px 14px;
-  border: 1px solid rgba(124, 166, 222, 0.48);
+  border: 1px solid rgba(87, 127, 190, 0.3);
   border-radius: 12px;
-  background: #ffffff;
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.95),
-    0 6px 16px rgba(12, 34, 70, 0.08);
+  background: rgba(6, 14, 28, 0.7);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.04),
+    0 6px 16px rgba(0, 0, 0, 0.2);
   max-height: 225px;
   overflow: auto;
+  color: #e8f0ff;
 }
 
-.welcome-dialog .update-list {
-  margin: 6px 0 0 18px;
+.welcome-dialog .update-meta-title {
+  margin: 0 0 4px 0;
+  font-size: 14px;
+  font-weight: 700;
+  color: #ffffff;
+  letter-spacing: 0.3px;
+}
+
+.welcome-dialog .update-meta-version {
+  margin: 0 0 10px 0;
+  font-size: 15px;
+  font-weight: 800;
+  color: #ffffff;
+  letter-spacing: 0.2px;
+}
+
+.welcome-dialog .update-meta-version strong {
+  color: #60a5fa;
+  font-size: 17px;
+}
+
+.welcome-dialog .update-desc {
+  font-size: 12px;
+  line-height: 1.65;
+}
+
+.welcome-dialog .update-desc-head {
+  margin: 8px 0 3px 0;
+  font-size: 13px;
+  font-weight: 700;
+  color: #ffffff;
+  letter-spacing: 0.3px;
+  border-left: 3px solid #1b6de0;
+  padding-left: 7px;
+}
+
+.welcome-dialog .update-desc-head:first-child {
+  margin-top: 0;
+}
+
+.welcome-dialog .update-desc-line {
+  display: flex;
+  gap: 5px;
+  color: #d0e4ff;
+  padding: 1px 0 1px 10px;
+}
+
+.welcome-dialog .update-desc-bullet {
+  color: #4d9ef5;
+  font-size: 10px;
+  flex-shrink: 0;
+  margin-top: 2px;
 }
 
 .welcome-dialog .all-versions-link {
-  color: #0d3c80;
+  color: #60a5fa;
   font-weight: 700;
+}
+
+.welcome-dialog .v-card__actions .welcome-update-btn {
+  color: #ffffff !important;
+  background: linear-gradient(135deg, #0f5ac7 0%, #1b6de0 100%) !important;
+  border: 1px solid rgba(44, 104, 200, 0.95) !important;
+  box-shadow: 0 5px 12px rgba(24, 93, 194, 0.35) !important;
+}
+
+.welcome-dialog .v-card__actions .welcome-update-btn:hover {
+  filter: brightness(1.08);
+}
+
+.welcome-dialog .v-card__actions .welcome-update-btn.v-btn--disabled {
+  color: rgba(120, 165, 220, 0.45) !important;
+  background: rgba(15, 90, 199, 0.12) !important;
+  border: 1px solid rgba(44, 104, 200, 0.2) !important;
+  box-shadow: none !important;
+  cursor: not-allowed !important;
+  pointer-events: auto !important;
+}
+
+.welcome-dialog .welcome-note {
+  color: #6ea8d8;
 }
 
 .welcome-dialog .v-card__actions {
   padding: 10px 14px 14px !important;
   gap: 6px;
-  border-top: 1px solid rgba(142, 176, 228, 0.35);
-  background: linear-gradient(180deg, rgba(255, 255, 255, 0.78), rgba(238, 245, 255, 0.78));
+  border-top: 1px solid rgba(87, 127, 190, 0.2);
+  background: linear-gradient(
+    180deg,
+    rgba(14, 29, 53, 0.95),
+    rgba(11, 22, 40, 0.98)
+  );
 }
 
 .welcome-dialog .v-card__actions .v-btn {
@@ -1213,6 +1419,336 @@ export default {
 
 .welcome-dialog .v-card__actions .welcome-btn--secondary:hover {
   filter: brightness(1.06);
+}
+
+/* =====================================================
+   Dark mode — Serial Monitor (extension pack, pre-built)
+   ===================================================== */
+.kbide-dark-page .serial-console {
+  background: #1a2540 !important;
+  border: 1px solid rgba(87, 117, 161, 0.45) !important;
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.5) !important;
+}
+
+.kbide-dark-page .serial-console .serial-left-panel {
+  background: linear-gradient(180deg, #1e2d4a 0%, #192540 100%) !important;
+  border-right: 1px solid rgba(87, 117, 161, 0.35) !important;
+}
+
+.kbide-dark-page .serial-console .serial-right-panel {
+  background: #161f33 !important;
+}
+
+.kbide-dark-page .serial-console .serial-send-row {
+  background: #1e2d4a !important;
+  border-radius: 8px !important;
+  padding: 4px 8px !important;
+}
+
+.kbide-dark-page .serial-console .serial-output-panel {
+  background: #111c30 !important;
+  border: 1px solid rgba(87, 117, 161, 0.35) !important;
+  color: #c8daf4 !important;
+}
+
+.kbide-dark-page .serial-console .serial-line {
+  color: #a8c4e8 !important;
+  border-left-color: rgba(87, 117, 161, 0.5) !important;
+}
+
+.kbide-dark-page .serial-console .serial-switch .v-label {
+  color: #c8daf4 !important;
+  font-weight: 500 !important;
+}
+
+/* Action buttons (PAUSE, RECONNECT) text override — scoped CSS sets #234170 which is invisible on dark */
+.kbide-dark-page .serial-console .serial-action-row .serial-btn {
+  color: #c8daf4 !important;
+}
+
+.kbide-dark-page .serial-console .serial-select .v-input__slot,
+.kbide-dark-page .serial-console .serial-message-input .v-input__slot {
+  background: #243252 !important;
+  border: 1px solid rgba(87, 117, 161, 0.5) !important;
+}
+
+.kbide-dark-page .serial-console .serial-select .v-label {
+  color: #8aafd4 !important;
+  font-weight: 500 !important;
+}
+
+/* Message label (v-label, not placeholder) */
+.kbide-dark-page .serial-console .serial-message-input .v-label,
+.kbide-dark-page .serial-console .serial-message-input .v-label--active {
+  color: #8aafd4 !important;
+  opacity: 1 !important;
+}
+
+/* Message placeholder */
+.kbide-dark-page .serial-console .serial-message-input input::placeholder {
+  color: #8aafd4 !important;
+  opacity: 1 !important;
+}
+
+.kbide-dark-page .serial-console .serial-select input,
+.kbide-dark-page .serial-console .serial-message-input input,
+.kbide-dark-page .serial-console .serial-select .v-select__selection {
+  color: #e8f0ff !important;
+}
+
+/* Icons in action row */
+.kbide-dark-page .serial-console .serial-action-row .v-icon {
+  color: #c8daf4 !important;
+}
+
+.kbide-dark-page .serial-console .serial-select.v-input--is-focused .v-input__slot,
+.kbide-dark-page .serial-console .serial-message-input.v-input--is-focused .v-input__slot {
+  background: #2a3d60 !important;
+  border-color: #4d8fd6 !important;
+  box-shadow: 0 0 0 2px rgba(77, 143, 214, 0.25) !important;
+}
+
+.kbide-dark-page .serial-console .v-menu__content {
+  background: #243252 !important;
+  border: 1px solid rgba(100, 140, 200, 0.45) !important;
+}
+
+.kbide-dark-page .serial-console .v-menu__content .v-list {
+  background: transparent !important;
+}
+
+.kbide-dark-page .serial-console .v-menu__content .v-list__tile__title {
+  color: #d8e3f4 !important;
+}
+
+.kbide-dark-page .serial-console .v-menu__content .v-list__tile:hover {
+  background: rgba(87, 117, 161, 0.15) !important;
+}
+
+/* Secondary buttons (PAUSE, RECONNECT) */
+.kbide-dark-page .serial-console .serial-btn.serial-btn-secondary {
+  background: #243252 !important;
+  border: 1px solid rgba(100, 140, 200, 0.55) !important;
+  color: #c8daf4 !important;
+}
+
+.kbide-dark-page .serial-console .serial-btn.serial-btn-secondary:hover {
+  background: #2c3d60 !important;
+  color: #e8f0ff !important;
+}
+
+.kbide-dark-page .serial-console .serial-btn.serial-btn-secondary.v-btn--disabled {
+  background: #1a2540 !important;
+  border-color: rgba(87, 117, 161, 0.25) !important;
+  color: #4a6282 !important;
+}
+
+/* SEND button */
+.kbide-dark-page .serial-console .serial-btn.serial-btn-primary {
+  color: #ffffff !important;
+  background: #1e50a0 !important;
+  border: 1px solid #2563c8 !important;
+}
+
+.kbide-dark-page .serial-console .serial-btn.serial-btn-primary:not(.v-btn--disabled):hover {
+  background: #2563eb !important;
+}
+
+.kbide-dark-page .serial-console .serial-btn.serial-btn-primary.v-btn--disabled {
+  background: #1a2540 !important;
+  border-color: rgba(87, 117, 161, 0.25) !important;
+  color: #4a6282 !important;
+}
+
+/* RAW / LF / CR / CRLF toggle buttons — high-specificity to beat scoped CSS */
+.kbide-dark-page .serial-console .serial-right-panel .serial-send-row .serial-postfix-toggle .v-btn,
+.kbide-dark-page .serial-console .serial-postfix-toggle .v-btn.v-btn--flat,
+.kbide-dark-page .serial-console .serial-postfix-toggle .v-btn:not(.v-btn--active) {
+  background: #2c3f60 !important;
+  background-color: #2c3f60 !important;
+  color: #c8daf4 !important;
+  border: 1px solid rgba(100, 140, 200, 0.55) !important;
+}
+
+.kbide-dark-page .serial-console .serial-right-panel .serial-send-row .serial-postfix-toggle .v-btn--active,
+.kbide-dark-page .serial-console .serial-postfix-toggle .v-btn.v-btn--active {
+  background: #1a3a6e !important;
+  background-color: #1a3a6e !important;
+  color: #e8f0ff !important;
+  border-color: #3468b0 !important;
+  font-weight: 700 !important;
+}
+
+/* SEND button — high-specificity */
+.kbide-dark-page .serial-console .serial-right-panel .serial-send-row .serial-btn.serial-btn-primary,
+.kbide-dark-page .serial-console .serial-send-row .serial-btn.serial-btn-primary {
+  background: #1e50a0 !important;
+  background-color: #1e50a0 !important;
+  color: #ffffff !important;
+  border: 1px solid #2563c8 !important;
+}
+
+.kbide-dark-page .serial-console .serial-right-panel .serial-send-row .serial-btn.serial-btn-primary:not(.v-btn--disabled):hover,
+.kbide-dark-page .serial-console .serial-send-row .serial-btn.serial-btn-primary:not(.v-btn--disabled):hover {
+  background: #2563eb !important;
+  background-color: #2563eb !important;
+}
+
+.kbide-dark-page .serial-console .v-divider {
+  border-color: rgba(87, 117, 161, 0.25) !important;
+}
+
+/* ===== Dark mode: vuetify-dialog (Warning / Confirm / Prompt) ===== */
+.kbide-dark-page .vuedl-layout > .v-card {
+  background: #101721 !important;
+  border: 1px solid rgba(87, 117, 161, 0.32) !important;
+  border-radius: 12px !important;
+  box-shadow: 0 14px 34px rgba(0, 0, 0, 0.6) !important;
+  color: #d8e3f4 !important;
+}
+
+.kbide-dark-page .vuedl-layout > .v-card > .v-card__title {
+  background: transparent !important;
+  border-bottom: 1px solid rgba(87, 117, 161, 0.25) !important;
+}
+
+.kbide-dark-page .vuedl-layout > .v-card > .v-card__title .headline {
+  color: #e8f0ff !important;
+  font-weight: 700 !important;
+}
+
+.kbide-dark-page .vuedl-layout > .v-card > .v-card__text {
+  background: transparent !important;
+  color: #c0d0e8 !important;
+}
+
+.kbide-dark-page .vuedl-layout > .v-card > .v-card__actions {
+  background: transparent !important;
+  border-top: 1px solid rgba(87, 117, 161, 0.2) !important;
+}
+
+.kbide-dark-page .vuedl-layout > .v-card > .v-card__actions .v-btn {
+  border-radius: 8px !important;
+  font-weight: 700 !important;
+}
+
+/* CONFIRM button (primary) */
+.kbide-dark-page .vuedl-layout > .v-card > .v-card__actions .v-btn:not(.v-btn--flat):not(:last-child) {
+  background: #1e50a0 !important;
+  background-color: #1e50a0 !important;
+  color: #fff !important;
+  border: 1px solid #2563c8 !important;
+}
+
+.kbide-dark-page .vuedl-layout > .v-card > .v-card__actions .v-btn:not(.v-btn--flat):not(:last-child):hover {
+  background: #2563eb !important;
+  background-color: #2563eb !important;
+}
+
+/* CANCEL button (last / flat) */
+.kbide-dark-page .vuedl-layout > .v-card > .v-card__actions .v-btn:last-child {
+  background: #1a2845 !important;
+  background-color: #1a2845 !important;
+  color: #c8daf4 !important;
+  border: 1px solid rgba(87, 117, 161, 0.4) !important;
+}
+
+.kbide-dark-page .vuedl-layout > .v-card > .v-card__actions .v-btn:last-child:hover {
+  background: #243252 !important;
+  background-color: #243252 !important;
+}
+
+.kbide-dark-page .vuedl-layout__closeBtn {
+  color: #8aafd4 !important;
+  opacity: 0.7 !important;
+}
+
+.kbide-dark-page .vuedl-layout__closeBtn:hover {
+  opacity: 1 !important;
+  color: #e8f0ff !important;
+}
+
+/* ===== Dark mode: Compile & Run / Compile Program dialog ===== */
+body.kbide-dark-page .v-card.compile-dialog-card {
+  background: linear-gradient(180deg, #111a2b, #0e1624) !important;
+  background-color: #111a2b !important;
+  border: 1px solid rgba(87, 117, 161, 0.32) !important;
+  box-shadow: 0 14px 30px rgba(0, 0, 0, 0.6) !important;
+  color: #d8e3f4 !important;
+}
+
+body.kbide-dark-page .compile-dialog-title {
+  border-bottom-color: rgba(87, 117, 161, 0.25) !important;
+}
+
+body.kbide-dark-page .compile-dialog-title .headline {
+  color: #e8f0ff !important;
+}
+
+body.kbide-dark-page .compile-dialog-body {
+  color: #c0d0e8 !important;
+}
+
+body.kbide-dark-page .compile-dialog-actions {
+  border-top-color: rgba(87, 117, 161, 0.2) !important;
+}
+
+body.kbide-dark-page .v-stepper.compile-dialog-stepper {
+  background: transparent !important;
+  box-shadow: none !important;
+}
+
+body.kbide-dark-page .compile-dialog-stepper .v-stepper__step__step {
+  background: #1e50a0 !important;
+  border-color: #2563c8 !important;
+}
+
+body.kbide-dark-page .compile-dialog-stepper .v-stepper__step--complete .v-stepper__step__step {
+  background: #1a7a42 !important;
+  border-color: #1f964a !important;
+}
+
+body.kbide-dark-page .compile-dialog-stepper .v-stepper__step--active .v-stepper__label,
+body.kbide-dark-page .compile-dialog-stepper .v-stepper__step--complete .v-stepper__label {
+  color: #c0d0e8 !important;
+}
+
+body.kbide-dark-page .compile-dialog-stepper .v-stepper__content {
+  color: #8aafd4 !important;
+  border-left-color: rgba(87, 117, 161, 0.3) !important;
+}
+
+body.kbide-dark-page .compile-dialog-btn--secondary {
+  background: #1a2845 !important;
+  background-color: #1a2845 !important;
+  border-color: rgba(87, 117, 161, 0.4) !important;
+  color: #c8daf4 !important;
+}
+
+body.kbide-dark-page .compile-dialog-btn--primary {
+  background: #1a7a42 !important;
+  background-color: #1a7a42 !important;
+  border-color: #22a652 !important;
+}
+
+/* Loading spinner inside compile dialog */
+body.kbide-dark-page .compile-dialog-card .v-progress-circular svg circle,
+body.kbide-dark-page .compile-dialog-card .v-progress-circular__overlay {
+  stroke: #5ba3e8 !important;
+  color: #5ba3e8 !important;
+}
+
+body.kbide-dark-page .compile-dialog-card .v-progress-circular {
+  color: #5ba3e8 !important;
+}
+
+/* Progress linear (upload step) */
+body.kbide-dark-page .compile-dialog-card .v-progress-linear {
+  background-color: rgba(87, 117, 161, 0.25) !important;
+}
+
+body.kbide-dark-page .compile-dialog-card .v-progress-linear__bar__indeterminate--active {
+  background-color: #5ba3e8 !important;
 }
 </style>
 

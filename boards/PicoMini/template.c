@@ -22,9 +22,8 @@ void setup()
 }
 void loop()
 {
-  
+
   ${LOOP_CODE}
   ${LOOP_EXT_CODE}
-  
 
 }

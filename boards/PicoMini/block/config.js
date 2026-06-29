@@ -1220,13 +1220,20 @@ module.exports = {
                                 </value>                                    
                             </block>`
                         },
-                        { xml : 
+                        { xml :
                             `<block type="BlockComment">
                                 <value name="Text">
                                     <shadow type="basic_string">
                                         <field name="VALUE">comment here </field>
                                     </shadow>
-                                </value>                                    
+                                </value>
+                            </block>`
+                        },
+                        { xml :
+                            `<block type="FunctionTextDef"></block>`
+                        },
+                        { xml :
+                            `<block type="FunctionTextCall">
                             </block>`
                         },
                     ]

@@ -961,7 +961,9 @@ int BLECharacteristic::handleGATTServerEvent(uint16_t conn_handle, uint16_t attr
           next = SLIST_NEXT(next, om_next);
         }
         rc = ble_gap_conn_find(conn_handle, &desc);
-        assert(rc == 0);
+        if (rc != 0) {
+          return BLE_ATT_ERR_UNLIKELY;
+        }
         pCharacteristic->setValue(buf, len);
         pCharacteristic->m_pCallbacks->onWrite(pCharacteristic, &desc);
 

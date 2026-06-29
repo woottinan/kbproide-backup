@@ -1,37 +1,6 @@
-const electron = require("electron");
-const nativeImage = electron.nativeImage;
-const ipcRenderer = electron.ipcRenderer;
-
-function openPngDialog() {
-  return new Promise((resolve) => {
-    if (!ipcRenderer || typeof ipcRenderer.send !== "function") {
-      resolve([]);
-      return;
-    }
-
-    const requestId = `titanbot_open_png_${Date.now()}_${Math.random()
-      .toString(36)
-      .slice(2, 8)}`;
-    const responseChannel = `open-file-dialog-response:${requestId}`;
-    const timeout = setTimeout(() => {
-      ipcRenderer.removeAllListeners(responseChannel);
-      resolve([]);
-    }, 10000);
-
-    ipcRenderer.once(responseChannel, (_event, filePaths) => {
-      clearTimeout(timeout);
-      resolve(Array.isArray(filePaths) ? filePaths : []);
-    });
-
-    ipcRenderer.send("open-file-dialog", {
-      requestId,
-      options: {
-        filters: [{ name: "Images PNG", extensions: ["png"] }],
-        properties: ["openFile"],
-      },
-    });
-  });
-}
+const app = require('electron').remote; 
+const nativeImage = require('electron').nativeImage;
+const dialog = app.dialog;
 
 function floyd_steinberg(imageData,w) {
   var imageDataLength = imageData.length;
@@ -75,32 +44,35 @@ module.exports = function(Blockly){
           128, 64, "click to upload", function(e) {
             let myself = this;
             let id = this.sourceBlock_.id.toUpperCase();
-            openPngDialog().then((imageFilePaths) => {
-              console.log(imageFilePaths);
-              if (!Array.isArray(imageFilePaths) || imageFilePaths.length === 0) {
-                return;
+            const dialogOptions = {
+              filters: [ { name: "Images PNG", extensions: ["png"] } ],
+              properties: ["openFile"]
+            };
+            dialog.showOpenDialog(dialogOptions,imageFileName => {
+              console.log(imageFileName);
+              if(imageFileName != undefined){
+                imageFileName = imageFileName[0];
+                //--- resize image ---//
+                let image = nativeImage.createFromPath(imageFileName);
+                let size = image.getSize();
+                if(size.width > 128){
+                  image = image.resize({width : 128});
+                  size = image.getSize();
+                }
+                if(size.height > 32){
+                  image = image.resize({height : 32});
+                  size = image.getSize();
+                }
+                var buff = image.getBitmap();
+                //---- dithering image ----//
+                floyd_steinberg(buff,size.width);
+                //---- display image ----//                
+                myself.sourceBlock_.inputList[2].fieldRow[0].setValue(`image size ${size.width} x ${size.height}`);
+                myself.sourceBlock_.inputList[2].fieldRow[0].init();
+                myself.setValue(image.toDataURL());
+                myself.init();
               }
-              const imageFileName = imageFilePaths[0];
-              //--- resize image ---//
-              let image = nativeImage.createFromPath(imageFileName);
-              let size = image.getSize();
-              if (size.width > 128) {
-                image = image.resize({ width: 128 });
-                size = image.getSize();
-              }
-              if (size.height > 32) {
-                image = image.resize({ height: 32 });
-                size = image.getSize();
-              }
-              var buff = image.getBitmap();
-              //---- dithering image ----//
-              floyd_steinberg(buff, size.width);
-              //---- display image ----//
-              myself.sourceBlock_.inputList[2].fieldRow[0].setValue(`image size ${size.width} x ${size.height}`);
-              myself.sourceBlock_.inputList[2].fieldRow[0].init();
-              myself.setValue(image.toDataURL());
-              myself.init();
-            });
+            })
           }, true));
       this.appendDummyInput().appendField("image size 128 x 64");
 

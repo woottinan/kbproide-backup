@@ -9,8 +9,6 @@ void setup() {
   digitalWrite(7, HIGH);
   PicoMini();
   Serial.begin(115200);
-
-  wait_SW1();
 }
 void loop() {
 }

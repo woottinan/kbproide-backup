@@ -17,7 +17,16 @@ var platformDir = `${engine.util.platformDir}/${platformName}`;
 var platformLibDir = `${platformDir}/lib`;
 var toolDir = `${motherPlatformDir}/tools`;
 //---- idf platform ----//
-const idf = require(`${motherPlatformDir}/compiler`);
+let idf;
+let idfAvailable = false;
+try {
+  idf = require(`${motherPlatformDir}/compiler`);
+  idfAvailable = true;
+} catch (_e) {
+  const _notInstalled = () => Promise.reject(new Error('[arduino-esp32] ESP-IDF platform not installed. Please install it via Package Manager → Online available.'));
+  idf = { setConfig: () => {}, init: _notInstalled, compile: _notInstalled, flash: _notInstalled, readMac: _notInstalled, archiveProgram: _notInstalled, createBin: _notInstalled };
+  console.warn(`[arduino-esp32] esp-idf not found at ${motherPlatformDir} — compile disabled until installed`);
+}
 
 const log = msg => {
   console.log(`[arduino-esp32] : ${msg}`);
@@ -75,6 +84,9 @@ const setConfig = (context) => {
 //=====================================//
 
 function compile(rawCode, boardName, config, cb) {
+  if (!idfAvailable) {
+    return Promise.reject(new Error('[arduino-esp32] ESP-IDF platform not installed. Please install it via Package Manager → Online available.'));
+  }
   //=====setup======//
   let boardDirectory = `${GB.board.board_info.dir}`;
   let platformDirectory = `${engine.util.platformDir}/${GB.board.board_info.platform}`;
@@ -270,6 +282,9 @@ const linkObject = function(ldflags, extarnal_libflags) {
 
 function flash(port, baudrate, stdio, partition, flash_mode = "dio",
                flash_freq = "40m") {
+  if (!idfAvailable) {
+    return Promise.reject(new Error('[arduino-esp32] ESP-IDF platform not installed. Please install it via Package Manager → Online available.'));
+  }
   baudrate = baudrate || 115200;
   partition = partition || {
     "0xe000": `${motherPlatformDir}/tools/partitions/boot_app0.bin`,

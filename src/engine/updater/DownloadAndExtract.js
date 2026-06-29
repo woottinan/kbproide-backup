@@ -1,5 +1,4 @@
 const { ipcRenderer } = require("electron");
-const FileSystem = require("original-fs");
 const Utils = require("util");
 const admZip = require("adm-zip");
 const fs = require("fs");
@@ -146,7 +145,7 @@ var Updater = {
       .then((zipFile) => {
         //unzip file
         if (Updater.setup.sha1) {
-          let buffer = FileSystem.readFileSync(zipFile);
+          let buffer = fs.readFileSync(zipFile);
           let sha1 = Updater.sha1(buffer);
           if (sha1 !== Updater.setup.sha1) {
             Updater.log("Upload failed! Sha1 code mismatch.");

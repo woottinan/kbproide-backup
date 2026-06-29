@@ -4,7 +4,12 @@ module.exports = function(Blockly) {
     var dropdown_ch = block.getFieldValue('ch');
     var dropdown_dir = block.getFieldValue('dir');
     var value_speed = Blockly.JavaScript.valueToCode(block, 'speed', Blockly.JavaScript.ORDER_ATOMIC) || '0';
-    var code = 'motor(' + dropdown_ch + ', ' + dropdown_dir + ', ' + value_speed + ');\n';
+    var code;
+    if (!dropdown_dir || !dropdown_dir.trim()) {
+      code = 'motor(' + dropdown_ch + ', ' + value_speed + ');\n';
+    } else {
+      code = 'motor(' + dropdown_ch + ', ' + dropdown_dir + ', ' + value_speed + ');\n';
+    }
     return code;
   };
 

@@ -1,6 +1,7 @@
 <template>
   <v-tooltip bottom>
     <v-btn
+      id="kbide-tour-setting-btn"
       color="primary darken-2"
       slot="activator"
       icon

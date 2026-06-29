@@ -22,7 +22,11 @@ if (process.env.NODE_ENV === "development") {
     baseDir = rootDir + "/../../../../../..";
   }
 } else {
-  if (process.platform === "win32") {
+  // extraResources (boards, platforms) are placed one level above resources/.
+  // process.resourcesPath is set by Electron to the resources/ directory.
+  if (typeof process.resourcesPath === "string" && process.resourcesPath) {
+    baseDir = path.resolve(process.resourcesPath, "..");
+  } else if (process.platform === "win32") {
     baseDir = rootDir + "/../..";
   } else if (process.platform === "darwin") {
     baseDir = rootDir + "/../..";
@@ -96,9 +100,7 @@ function createSerialportRendererShim() {
   const ipcRenderer = electron && electron.ipcRenderer;
   const EventEmitter = nativeRequire("events").EventEmitter;
   const createRequestId = () =>
-    `${Date.now()}_${Math.random()
-      .toString(36)
-      .slice(2, 8)}`;
+    `${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
 
   const requestMain = (
     channel,
@@ -140,12 +142,7 @@ function createSerialportRendererShim() {
     const requestId = createRequestId();
     const run = new Promise((resolve, reject) => {
       const responseChannel = `serialport-list-response:${requestId}`;
-      requestMain(
-        "serialport-list",
-        responseChannel,
-        { requestId },
-        10000
-      )
+      requestMain("serialport-list", responseChannel, { requestId }, 10000)
         .then((payload = {}) =>
           resolve(Array.isArray(payload.ports) ? payload.ports : [])
         )
@@ -169,7 +166,9 @@ function createSerialportRendererShim() {
               pathOrOptions.comName ||
               pathOrOptions.portname);
       const options =
-        typeof pathOrOptions === "string" ? maybeOptions || {} : pathOrOptions || {};
+        typeof pathOrOptions === "string"
+          ? maybeOptions || {}
+          : pathOrOptions || {};
 
       this.path = path || "";
       this.settings = options || {};
@@ -210,10 +209,16 @@ function createSerialportRendererShim() {
     }
 
     _emitError(err) {
-      if (typeof this.listenerCount === "function" && this.listenerCount("error") > 0) {
+      if (
+        typeof this.listenerCount === "function" &&
+        this.listenerCount("error") > 0
+      ) {
         this.emit("error", err);
       } else {
-        console.error("[serialport-bridge]", err && err.message ? err.message : err);
+        console.error(
+          "[serialport-bridge]",
+          err && err.message ? err.message : err
+        );
       }
     }
 
@@ -226,7 +231,10 @@ function createSerialportRendererShim() {
 
     _detachIpc() {
       if (!ipcRenderer || !this._ipcAttached) return;
-      ipcRenderer.removeListener(`serialport-data:${this._sessionId}`, this._onData);
+      ipcRenderer.removeListener(
+        `serialport-data:${this._sessionId}`,
+        this._onData
+      );
       ipcRenderer.removeListener(
         `serialport-status:${this._sessionId}`,
         this._onStatus
@@ -547,9 +555,12 @@ var loadCofigComponents = function (obj, compName) {
   var persistenceData = [];
   var methods = {};
   var persistenceObj =
-    obj.persistence && typeof obj.persistence === "object" ? obj.persistence : {};
+    obj.persistence && typeof obj.persistence === "object"
+      ? obj.persistence
+      : {};
   var dataObj = obj.data && typeof obj.data === "object" ? obj.data : {};
-  var methodObj = obj.method && typeof obj.method === "object" ? obj.method : {};
+  var methodObj =
+    obj.method && typeof obj.method === "object" ? obj.method : {};
 
   if (Object.keys(persistenceObj).length > 0) {
     //load persistence
@@ -564,7 +575,13 @@ var loadCofigComponents = function (obj, compName) {
           componentData[pkey] =
             lcData == "undefined" ? null : JSON.parse(lcData);
         } catch (_) {
-          componentData[pkey] = persistenceObj[pkey];
+          // If JSON.parse fails and the raw value looks like Blockly XML, use it directly
+          if (typeof lcData === "string" && lcData.trimStart().startsWith("<xml")) {
+            console.warn("[loadCofigComponents] JSON.parse failed for", compName + "." + pkey, "— using raw XML string as fallback");
+            componentData[pkey] = lcData;
+          } else {
+            componentData[pkey] = persistenceObj[pkey];
+          }
         }
       } else {
         componentData[pkey] = persistenceObj[pkey];
@@ -716,7 +733,31 @@ export default {
   pluginDir: `${baseDir}/plugins`,
   packageDir: `${baseDir}/packages`,
   boardDir: `${baseDir}/boards`,
-  platformDir: `${baseDir}/platforms`,
+  get platformDir() {
+    return path.join(baseDir, "platforms");
+  },
+  // Returns the correct directory for a specific platform:
+  // extensions dir if a real (non-junction) directory exists there, otherwise bundled.
+  resolvePlatformDir(name) {
+    const extPath = path.join(this.extensionsDir, "platforms", name);
+    try {
+      const stat = fs.lstatSync(extPath);
+      // Only prefer extensions if it is a real directory (not a junction/symlink to bundled)
+      if (stat.isDirectory() && !stat.isSymbolicLink()) return extPath;
+    } catch (_) {}
+    return path.join(baseDir, "platforms", name);
+  },
+  get extensionsDir() {
+    try {
+      const el = require("electron");
+      const ipc = el && el.ipcRenderer;
+      if (ipc) {
+        const userData = ipc.sendSync("app-get-path", "userData");
+        if (userData) return path.join(userData, "kbide-extensions");
+      }
+    } catch (_) {}
+    return path.join(os.homedir(), ".kbide", "extensions");
+  },
   //------- plugin -----//
   vueLoader,
   vueRuntimeComponent,

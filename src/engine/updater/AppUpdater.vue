@@ -14,20 +14,33 @@
       <v-divider></v-divider>
       <v-card-text class="update-manager-body">
         <template v-if="updateStatus === 'UPDATING'">
-          <div class="text-xs-center mt-3">
-            <v-progress-circular
-              :rotate="360"
-              :size="200"
-              :width="30"
-              :value="updateValue"
-              :indeterminate="updateValue < 0"
-              color="teal"
-            >
-              {{ updateValue > 0 ? updateValue + "%" : "" }}
-            </v-progress-circular>
-          </div>
-          <div class="text-xs-center mt-4">
-            <span>{{ updateText }}</span>
+          <div class="upd-hud">
+            <div class="upd-ring-wrap">
+              <div class="upd-ring-glow"></div>
+              <v-progress-circular
+                class="upd-ring"
+                :rotate="-90"
+                :size="180"
+                :width="10"
+                :value="updateValue < 0 ? 0 : updateValue"
+                :indeterminate="updateValue < 0"
+                color="#1b6de0"
+              >
+                <div class="upd-ring-inner">
+                  <span class="upd-percent">{{ updateValue > 0 ? updateValue : "..." }}</span>
+                  <span class="upd-percent-sign" v-if="updateValue > 0">%</span>
+                </div>
+              </v-progress-circular>
+            </div>
+            <div class="upd-status-wrap">
+              <div class="upd-status-bar">
+                <span class="upd-status-dot"></span>
+                <span class="upd-status-text">{{ updateText || "กำลังเตรียมข้อมูล..." }}</span>
+              </div>
+              <div class="upd-progress-track" v-if="updateValue > 0">
+                <div class="upd-progress-fill" :style="{ width: updateValue + '%' }"></div>
+              </div>
+            </div>
           </div>
         </template>
         <template v-else-if="updateStatus === 'ERROR'">
@@ -40,76 +53,84 @@
         </template>
         <template v-else>
           <div v-if="isAppSelectionMode" class="update-manager-content">
-            <div v-if="updateOptions.length > 1" class="mb-3 update-select-wrap">
+            <div
+              v-if="updateOptions.length > 1"
+              class="update-select-wrap"
+            >
               <v-select
                 v-model="selectedUpdateId"
                 :items="updateOptions"
                 item-text="label"
                 item-value="id"
                 label="Select version"
-                outlined
+                solo
+                flat
                 dense
                 hide-details
+                class="update-version-select"
               />
             </div>
 
             <template v-if="selectedUpdate">
-              <p class="mb-2 update-row">
-                Selected version:
-                <strong class="update-value">{{ selectedUpdate.version }}</strong>
-              </p>
-              <p class="mb-2 update-row" v-if="selectedUpdate.releaseDateText">
-                Release date: {{ selectedUpdate.releaseDateText }}
-              </p>
-              <p class="mb-2 update-warning" v-if="selectedUpdateRequiresManual">
-                {{
+              <div class="update-version-row">
+                <span class="update-version-label">Version</span>
+                <span class="update-version-badge">{{ selectedUpdate.version }}</span>
+                <template v-if="selectedUpdate.releaseDateText">
+                  <span class="update-version-sep">·</span>
+                  <span class="update-version-date">{{ selectedUpdate.releaseDateText }}</span>
+                </template>
+              </div>
+              <div
+                class="update-alert"
+                :class="selectedUpdateCanAutoInstall ? 'update-alert--info' : 'update-alert--warn'"
+                v-if="selectedUpdateRequiresManual"
+              >
+                <v-icon class="update-alert__icon" small>{{
+                  selectedUpdateCanAutoInstall ? 'fa-download' : 'fa-external-link'
+                }}</v-icon>
+                <span>{{
                   selectedUpdateCanAutoInstall
-                    ? "This version will be downloaded and installer opened automatically."
-                    : "This version will be downloaded manually in browser."
-                }}
-              </p>
-              <div class="update-note" v-html="selectedUpdate.descriptionHtml"></div>
+                    ? "ระบบจะดาวน์โหลดและติดตั้งโปรแกรมโดยอัตโนมัติ"
+                    : "เวอร์ชันนี้จะเปิดหน้าดาวน์โหลดในเว็บเบราว์เซอร์"
+                }}</span>
+              </div>
+              <div
+                class="update-note"
+                v-html="selectedUpdate.descriptionHtml"
+              ></div>
             </template>
             <template v-else>
               <p class="update-note">No update selected</p>
             </template>
           </div>
           <div v-else class="update-manager-content">
-            <p v-html="update.description || update.info || 'New update available.'"></p>
+            <p
+              v-html="
+                update.description || update.info || 'New update available.'
+              "
+            ></p>
           </div>
         </template>
       </v-card-text>
-      <v-card-actions v-if="updateStatus !== 'UPDATING'" class="update-manager-actions">
-        <v-spacer></v-spacer>
-        <v-tooltip top>
-          <template v-slot:activator="{ on }">
-            <v-btn
-              class="update-manager-btn update-manager-btn--ghost"
-              depressed
-              v-on="on"
-              @click="ignoreUpdate(selectedUpdateId || update.id)"
-            >
-              Ignore this version
-            </v-btn>
-          </template>
-          <span
-            >Ignore this version but you can manually update by click 'help ->
-            Update' on menubar</span
+      <v-card-actions
+        v-if="updateStatus !== 'UPDATING'"
+        class="update-manager-actions"
+      >
+        <div class="update-manager-actions__group">
+          <v-btn
+            class="update-manager-btn update-manager-btn--primary"
+            depressed
+            @click="updateApp"
           >
-        </v-tooltip>
-        <v-btn
-          class="update-manager-btn update-manager-btn--ghost"
-          depressed
-          @click="updateDialog = false"
-          >Next time</v-btn
-        >
-        <v-btn
-          class="update-manager-btn update-manager-btn--primary"
-          depressed
-          @click="updateApp"
-        >
-          {{ selectedUpdateActionLabel }}
-        </v-btn>
+            {{ selectedUpdateActionLabel }}
+          </v-btn>
+          <v-btn
+            class="update-manager-btn update-manager-btn--ghost"
+            depressed
+            @click="updateDialog = false"
+            >Cancel</v-btn
+          >
+        </div>
       </v-card-actions>
     </v-card>
   </v-dialog>
@@ -163,7 +184,6 @@ export default {
     mother.currentAppVersion = mother.getCurrentAppVersion();
     this.checkUpdate();
     this._onHelpUpdate = () => {
-      mother.$dialog.notify.info("Checking new update");
       mother.checkUpdate(true, true);
     };
     this._onUpdateState = (payload) => mother.onMainUpdaterState(payload || {});
@@ -196,7 +216,10 @@ export default {
       return this.updateMode === "app-select";
     },
     selectedUpdate() {
-      if (!Array.isArray(this.updateOptions) || this.updateOptions.length === 0) {
+      if (
+        !Array.isArray(this.updateOptions) ||
+        this.updateOptions.length === 0
+      ) {
         return null;
       }
       const selectedId = Number(this.selectedUpdateId);
@@ -348,12 +371,20 @@ export default {
     },
     toTypeArray(typeValue) {
       if (Array.isArray(typeValue)) {
-        return typeValue.map((x) => String(x || "").trim().toLowerCase());
+        return typeValue.map((x) =>
+          String(x || "")
+            .trim()
+            .toLowerCase()
+        );
       }
       if (typeof typeValue === "string") {
         return typeValue
           .split(",")
-          .map((x) => String(x || "").trim().toLowerCase())
+          .map((x) =>
+            String(x || "")
+              .trim()
+              .toLowerCase()
+          )
           .filter(Boolean);
       }
       return [];
@@ -481,7 +512,10 @@ export default {
                 res.headers &&
                 res.headers.location
               ) {
-                const nextUrl = new URL(res.headers.location, urlValue).toString();
+                const nextUrl = new URL(
+                  res.headers.location,
+                  urlValue
+                ).toString();
                 res.resume();
                 startDownload(nextUrl, redirectCount + 1)
                   .then(resolve)
@@ -558,7 +592,9 @@ export default {
     },
     buildArchiveUrl(updateRow) {
       const rawBase = String(
-        (updateRow && (updateRow.zip || updateRow.download_url || updateRow.url)) || ""
+        (updateRow &&
+          (updateRow.zip || updateRow.download_url || updateRow.url)) ||
+          ""
       ).trim();
       if (!rawBase) return "";
       let target = rawBase;
@@ -577,7 +613,11 @@ export default {
       return target;
     },
     formatReleaseDate(input) {
-      if (input === null || input === undefined || String(input).trim() === "") {
+      if (
+        input === null ||
+        input === undefined ||
+        String(input).trim() === ""
+      ) {
         return "";
       }
       const parsed = new Date(input);
@@ -616,7 +656,9 @@ export default {
         if (!res.ok) {
           throw new Error(`HTTP ${res.status}`);
         }
-        const contentType = String(res.headers.get("content-type") || "").toLowerCase();
+        const contentType = String(
+          res.headers.get("content-type") || ""
+        ).toLowerCase();
         const text = await res.text();
         return { text, contentType };
       } finally {
@@ -638,10 +680,16 @@ export default {
         if (name.includes("win")) score += 35;
         if (name.endsWith(".exe") || name.endsWith(".msi")) score += 20;
         if (name.includes("setup")) score += 10;
-        if (arch === "x64" && (name.includes("win64") || name.includes("x64"))) {
+        if (
+          arch === "x64" &&
+          (name.includes("win64") || name.includes("x64"))
+        ) {
           score += 25;
         }
-        if (arch === "ia32" && (name.includes("win32") || name.includes("x86"))) {
+        if (
+          arch === "ia32" &&
+          (name.includes("win32") || name.includes("x86"))
+        ) {
           score += 25;
         }
       } else if (process.platform === "darwin") {
@@ -653,7 +701,9 @@ export default {
         if (arch.startsWith("armv7") && name.includes("arm")) score += 20;
         if (
           (arch === "x64" || arch === "amd64") &&
-          (name.includes("x64") || name.includes("amd64") || name.includes("linux64"))
+          (name.includes("x64") ||
+            name.includes("amd64") ||
+            name.includes("linux64"))
         ) {
           score += 25;
         }
@@ -715,7 +765,12 @@ export default {
           item.name || item.filename || item.fileName || item.basename || ""
         ).trim();
         const maybeUrl = String(
-          item.downloadUrl || item.download_url || item.url || item.href || item.link || ""
+          item.downloadUrl ||
+            item.download_url ||
+            item.url ||
+            item.href ||
+            item.link ||
+            ""
         ).trim();
         if (name) {
           const row = this.fileRowFromSource(name, maybeUrl, sourceUrl);
@@ -735,16 +790,20 @@ export default {
       const html = String(htmlText || "");
       if (!html) return [];
       const files = [];
-      const hrefRegex = /href\s*=\s*["']([^"']+\.(?:exe|msi|zip|7z|rar|dmg|pkg|tar(?:\.gz|\.xz)?))["']/gi;
+      const hrefRegex =
+        /href\s*=\s*["']([^"']+\.(?:exe|msi|zip|7z|rar|dmg|pkg|tar(?:\.gz|\.xz)?))["']/gi;
       let hrefMatch = null;
       while ((hrefMatch = hrefRegex.exec(html)) !== null) {
         const rawHref = hrefMatch[1];
-        const filename = decodeURIComponent(rawHref.split("/").pop() || rawHref);
+        const filename = decodeURIComponent(
+          rawHref.split("/").pop() || rawHref
+        );
         const row = this.fileRowFromSource(filename, rawHref, sourceUrl);
         if (row) files.push(row);
       }
 
-      const textRegex = /kbide[\w\s._-]*?(\d+\.\d+\.\d+(?:\.\d+)?)[\w\s._-]*?\.(?:exe|msi|zip|7z|rar|dmg|pkg)/gi;
+      const textRegex =
+        /kbide[\w\s._-]*?(\d+\.\d+\.\d+(?:\.\d+)?)[\w\s._-]*?\.(?:exe|msi|zip|7z|rar|dmg|pkg)/gi;
       let txtMatch = null;
       while ((txtMatch = textRegex.exec(html)) !== null) {
         const filename = txtMatch[0];
@@ -775,14 +834,20 @@ export default {
       const results = [];
       for (const sourceUrl of CUSTOM_APP_RELEASE_SOURCES) {
         try {
-          const { text, contentType } = await mother.fetchTextWithTimeout(sourceUrl, 7000);
+          const { text, contentType } = await mother.fetchTextWithTimeout(
+            sourceUrl,
+            7000
+          );
           let rows = [];
           const looksLikeJson =
             contentType.includes("application/json") ||
             /^\s*[[{]/.test(String(text || ""));
           if (looksLikeJson) {
             try {
-              rows = mother.extractCandidateFileRowsFromJson(JSON.parse(text), sourceUrl);
+              rows = mother.extractCandidateFileRowsFromJson(
+                JSON.parse(text),
+                sourceUrl
+              );
             } catch (_) {
               rows = [];
             }
@@ -804,7 +869,9 @@ export default {
     hasCustomReleaseSourceConfigured() {
       return (
         Array.isArray(CUSTOM_APP_RELEASE_SOURCES) &&
-        CUSTOM_APP_RELEASE_SOURCES.some((u) => String(u || "").trim().length > 0)
+        CUSTOM_APP_RELEASE_SOURCES.some(
+          (u) => String(u || "").trim().length > 0
+        )
       );
     },
     selectGitHubAssetUrl(release) {
@@ -819,21 +886,33 @@ export default {
       const scored = assets
         .map((asset) => {
           const name = String((asset && asset.name) || "").toLowerCase();
-          const url = String((asset && asset.browser_download_url) || "").trim();
+          const url = String(
+            (asset && asset.browser_download_url) || ""
+          ).trim();
           if (!name || !url) return null;
           let score = 0;
 
           if (platform === "win32") {
             if (name.includes("win")) score += 40;
-            if (arch === "x64" && (name.includes("win64") || name.includes("x64"))) {
+            if (
+              arch === "x64" &&
+              (name.includes("win64") || name.includes("x64"))
+            ) {
               score += 30;
             }
-            if (arch === "ia32" && (name.includes("win32") || name.includes("x86"))) {
+            if (
+              arch === "ia32" &&
+              (name.includes("win32") || name.includes("x86"))
+            ) {
               score += 30;
             }
             if (name.includes("setup") || name.endsWith(".exe")) score += 15;
           } else if (platform === "darwin") {
-            if (name.includes("mac") || name.includes("darwin") || name.includes("osx")) {
+            if (
+              name.includes("mac") ||
+              name.includes("darwin") ||
+              name.includes("osx")
+            ) {
               score += 40;
             }
             if (name.endsWith(".dmg")) score += 20;
@@ -843,7 +922,9 @@ export default {
             if (arch.startsWith("armv7") && name.includes("arm")) score += 30;
             if (
               (arch === "x64" || arch === "amd64") &&
-              (name.includes("x64") || name.includes("amd64") || name.includes("linux64"))
+              (name.includes("x64") ||
+                name.includes("amd64") ||
+                name.includes("linux64"))
             ) {
               score += 30;
             }
@@ -882,8 +963,9 @@ export default {
                 status: "published",
                 version,
                 release_date:
-                  String((r && (r.published_at || r.created_at)) || "").trim() ||
-                  null,
+                  String(
+                    (r && (r.published_at || r.created_at)) || ""
+                  ).trim() || null,
                 info: String((r && (r.body || "")) || ""),
                 zip: mother.selectGitHubAssetUrl(r),
                 source: "github",
@@ -911,10 +993,6 @@ export default {
         const res = await mother.$db2.getItems("version", query);
         rows = res && Array.isArray(res.data) ? res.data : [];
       } catch (apiErr) {
-        console.warn(
-          "[updater] version API unavailable, fallback to github releases:",
-          apiErr && apiErr.message ? apiErr.message : apiErr
-        );
         rows = [];
       }
 
@@ -939,7 +1017,10 @@ export default {
       );
       if (appRows.length > 0 && !includeAppHistory) return mergedPublishedRows;
 
-      if (!ENABLE_GITHUB_RELEASE_FALLBACK || mother.hasCustomReleaseSourceConfigured()) {
+      if (
+        !ENABLE_GITHUB_RELEASE_FALLBACK ||
+        mother.hasCustomReleaseSourceConfigured()
+      ) {
         return mergedPublishedRows;
       }
 
@@ -953,8 +1034,12 @@ export default {
         if (!havePlatform.includes(platformName)) return "";
         const platformInfoFile = `${util.platformDir}/${platformName}/config.js`;
         if (!fs.existsSync(platformInfoFile)) return "";
-        const currentPlatformInfo = eval(fs.readFileSync(platformInfoFile, "utf8"));
-        return String((currentPlatformInfo && currentPlatformInfo.version) || "0.0.0");
+        const currentPlatformInfo = eval(
+          fs.readFileSync(platformInfoFile, "utf8")
+        );
+        return String(
+          (currentPlatformInfo && currentPlatformInfo.version) || "0.0.0"
+        );
       } catch (_) {
         return "";
       }
@@ -1011,9 +1096,7 @@ export default {
         mother.autoUpdaterAvailable = false;
 
         const appRows = publishedRows
-          .filter((row) =>
-            mother.toTypeArray(row && row.type).includes("app")
-          )
+          .filter((row) => mother.toTypeArray(row && row.type).includes("app"))
           .sort((a, b) =>
             mother.compareVersions(
               String((b && b.version) || "0.0.0"),
@@ -1042,10 +1125,13 @@ export default {
           const options = appCandidates.map((row) => {
             const versionText = String((row && row.version) || "unknown");
             const dateText = mother.formatReleaseDate(row && row.release_date);
-            const isLatest = mother.compareVersions(versionText, latestVersion) === 0;
+            const isLatest =
+              mother.compareVersions(versionText, latestVersion) === 0;
             return {
               id: Number(row && row.id),
-              label: dateText ? `v${versionText} (${dateText})` : `v${versionText}`,
+              label: dateText
+                ? `v${versionText} (${dateText})`
+                : `v${versionText}`,
               version: versionText,
               releaseDateText: dateText,
               descriptionHtml: String(
@@ -1057,11 +1143,15 @@ export default {
             };
           });
 
-          const ignoredId = Number(mother.$global.setting.ignoreUpdateVersionID);
+          const ignoredId = Number(
+            mother.$global.setting.ignoreUpdateVersionID
+          );
           let selected = options[0];
           if (!forceShowUpdate && Number.isFinite(ignoredId)) {
             if (Number(selected.id) === ignoredId) {
-              const fallback = options.find((opt) => Number(opt.id) !== ignoredId);
+              const fallback = options.find(
+                (opt) => Number(opt.id) !== ignoredId
+              );
               if (!fallback && !hasNewerApp) {
                 if (showNotification) {
                   mother.$dialog.notify.info("This is newest version");
@@ -1107,14 +1197,16 @@ export default {
           if (!(types.length === 1 && types[0] === "platform")) return false;
           const platformName = String((row && row.name) || "").trim();
           if (!platformName) return false;
-          const currentVersion = mother.resolveCurrentPlatformVersion(platformName);
+          const currentVersion =
+            mother.resolveCurrentPlatformVersion(platformName);
           if (!currentVersion) return false;
           return mother.isVersionGreater(row && row.version, currentVersion);
         });
 
         if (platformUpdate) {
           if (
-            mother.$global.setting.ignoreUpdateVersionID === platformUpdate.id &&
+            mother.$global.setting.ignoreUpdateVersionID ===
+              platformUpdate.id &&
             forceShowUpdate === false
           ) {
             return false;
@@ -1189,9 +1281,9 @@ export default {
           }
           mother.updateStatus = "IDLE";
           mother.updateDialog = false;
-          mother.$dialog.notify.info(
-            "Installer started. Continue update in setup window."
-          );
+          // mother.$dialog.notify.info(
+          //   "Installer started. Continue update in setup window."
+          // );
         })
         .catch((err) => {
           mother.errorAndReset(err && err.message ? err.message : String(err));
@@ -1267,6 +1359,127 @@ export default {
 };
 </script>
 <style>
+/* ── Updating HUD ─────────────────────────────────────────────────── */
+.update-manager-dialog .upd-hud {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 12px 0 8px;
+  gap: 20px;
+}
+
+.update-manager-dialog .upd-ring-wrap {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.update-manager-dialog .upd-ring-glow {
+  position: absolute;
+  width: 190px;
+  height: 190px;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(27, 109, 224, 0.18) 0%, transparent 70%);
+  pointer-events: none;
+}
+
+.update-manager-dialog .upd-ring .v-progress-circular__underlay {
+  stroke: rgba(27, 109, 224, 0.15) !important;
+}
+
+.update-manager-dialog .upd-ring .v-progress-circular__overlay {
+  stroke: #1b6de0 !important;
+  filter: drop-shadow(0 0 6px rgba(27, 109, 224, 0.7));
+}
+
+.update-manager-dialog .upd-ring-inner {
+  display: flex;
+  flex-direction: row;
+  align-items: flex-end;
+  justify-content: center;
+  gap: 1px;
+}
+
+.update-manager-dialog .upd-percent {
+  font-size: 38px;
+  font-weight: 900;
+  color: #ffffff;
+  letter-spacing: -1px;
+  line-height: 1;
+  text-shadow: 0 0 16px rgba(27, 109, 224, 0.9), 0 2px 4px rgba(0, 0, 0, 0.5);
+}
+
+.update-manager-dialog .upd-percent-sign {
+  font-size: 16px;
+  font-weight: 700;
+  color: #60a5fa;
+  margin-bottom: 5px;
+}
+
+/* Status bar */
+.update-manager-dialog .upd-status-wrap {
+  width: 100%;
+  max-width: 360px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.update-manager-dialog .upd-status-bar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  background: rgba(27, 109, 224, 0.08);
+  border: 1px solid rgba(27, 109, 224, 0.2);
+  border-radius: 8px;
+  padding: 7px 12px;
+}
+
+.update-manager-dialog .upd-status-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #1b6de0;
+  box-shadow: 0 0 6px rgba(27, 109, 224, 0.9);
+  flex-shrink: 0;
+  animation: upd-pulse 1.4s ease-in-out infinite;
+}
+
+.update-manager-dialog .upd-status-text {
+  font-size: 12px;
+  font-weight: 600;
+  color: #93b8e6;
+  letter-spacing: 0.2px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* Linear progress track */
+.update-manager-dialog .upd-progress-track {
+  width: 100%;
+  height: 5px;
+  background: rgba(27, 109, 224, 0.15);
+  border-radius: 3px;
+  overflow: hidden;
+}
+
+.update-manager-dialog .upd-progress-fill {
+  height: 100%;
+  background: linear-gradient(90deg, #0f5ac7 0%, #1b6de0 60%, #60a5fa 100%);
+  border-radius: 3px;
+  box-shadow: 0 0 8px rgba(27, 109, 224, 0.6);
+  transition: width 0.3s ease;
+}
+
+@keyframes upd-pulse {
+  0%, 100% { opacity: 1; box-shadow: 0 0 6px rgba(27, 109, 224, 0.9); }
+  50% { opacity: 0.4; box-shadow: 0 0 2px rgba(27, 109, 224, 0.3); }
+}
+
+/* ── Card ─────────────────────────────────────────────────────────── */
 .update-manager-dialog .v-card {
   border-radius: 16px !important;
   border: 1px solid rgba(118, 156, 210, 0.35) !important;
@@ -1276,7 +1489,7 @@ export default {
 }
 
 .update-manager-dialog .v-card__title {
-  background: linear-gradient(135deg, #0f2449 0%, #132b55 100%) !important;
+  background: linear-gradient(135deg, #041634 0%, #0f2f62 100%) !important;
   border-bottom: 1px solid rgba(157, 192, 245, 0.32) !important;
   padding: 14px 18px !important;
 }
@@ -1306,21 +1519,89 @@ export default {
 }
 
 .update-manager-dialog .update-select-wrap {
-  padding-bottom: 6px;
+  padding-bottom: 10px;
+  margin-bottom: 10px;
   border-bottom: 1px solid rgba(127, 160, 214, 0.3);
 }
 
-.update-manager-dialog .update-row {
-  margin-bottom: 4px !important;
+/* Version select */
+.update-manager-dialog .update-version-select .v-input__slot {
+  background: rgba(235, 242, 255, 0.8) !important;
+  border: 1px solid rgba(100, 140, 210, 0.4) !important;
+  border-radius: 8px !important;
+  box-shadow: none !important;
 }
 
-.update-manager-dialog .update-value {
+.update-manager-dialog .update-version-select .v-input__slot::before,
+.update-manager-dialog .update-version-select .v-input__slot::after {
+  display: none !important;
+}
+
+/* Version row — compact inline */
+.update-manager-dialog .update-version-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 8px;
+  flex-wrap: wrap;
+}
+
+.update-manager-dialog .update-version-label {
+  font-size: 12px;
+  font-weight: 600;
+  color: #6b8db5;
+}
+
+.update-manager-dialog .update-version-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 1px 10px;
+  border-radius: 20px;
+  background: linear-gradient(135deg, #1b4c9c 0%, #1b6de0 100%);
+  color: #ffffff;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.3px;
+}
+
+.update-manager-dialog .update-version-sep {
+  color: #94aec8;
+  font-size: 12px;
+}
+
+.update-manager-dialog .update-version-date {
+  font-size: 12px;
+  color: #5a7da8;
+}
+
+/* Alert banner */
+.update-manager-dialog .update-alert {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 8px 12px;
+  border-radius: 8px;
+  margin: 10px 0 6px;
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 1.4;
+}
+
+.update-manager-dialog .update-alert--info {
+  background: rgba(27, 109, 224, 0.1);
+  border: 1px solid rgba(27, 109, 224, 0.3);
   color: #1b4c9c;
 }
 
-.update-manager-dialog .update-warning {
-  color: #d86a00;
-  font-weight: 600;
+.update-manager-dialog .update-alert--warn {
+  background: rgba(216, 106, 0, 0.1);
+  border: 1px solid rgba(216, 106, 0, 0.3);
+  color: #9a4500;
+}
+
+.update-manager-dialog .update-alert__icon {
+  margin-top: 1px;
+  flex-shrink: 0;
 }
 
 .update-manager-dialog .update-note {
@@ -1332,7 +1613,6 @@ export default {
 
 .update-manager-dialog .v-card__actions.update-manager-actions {
   padding: 10px 14px 14px !important;
-  gap: 8px;
   border-top: 1px solid rgba(142, 176, 228, 0.35);
   background: linear-gradient(
     180deg,
@@ -1342,30 +1622,41 @@ export default {
   display: flex;
   align-items: center;
   justify-content: flex-end;
-  flex-wrap: wrap;
+}
+
+.update-manager-dialog .update-manager-actions__group {
+  margin-left: auto;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  flex-wrap: nowrap;
 }
 
 .update-manager-dialog .update-manager-btn {
   min-height: 38px !important;
-  min-width: 110px !important;
+  min-width: 128px !important;
   border-radius: 10px !important;
   font-weight: 700 !important;
   letter-spacing: 0.2px !important;
   text-transform: none !important;
-  white-space: normal !important;
+  white-space: nowrap !important;
   line-height: 1.2 !important;
 }
 
 .update-manager-dialog .update-manager-btn--ghost {
-  color: #17396d !important;
-  border: 1px solid rgba(96, 136, 198, 0.55) !important;
-  background: #f6fbff !important;
+  color: #ffffff !important;
+  border: 1px solid rgba(62, 106, 173, 0.9) !important;
+  background: linear-gradient(135deg, #163b72 0%, #0f2e5d 100%) !important;
+  box-shadow: 0 5px 12px rgba(10, 32, 68, 0.24) !important;
 }
 
 .update-manager-dialog .update-manager-btn--primary {
   color: #ffffff !important;
   background: linear-gradient(135deg, #0f5ac7 0%, #1b6de0 100%) !important;
+  border: 1px solid rgba(44, 104, 200, 0.95) !important;
   box-shadow: 0 6px 14px rgba(24, 93, 194, 0.3) !important;
+  min-width: 198px !important;
 }
 
 @media (max-width: 720px) {
@@ -1375,11 +1666,108 @@ export default {
 
   .update-manager-dialog .v-card__actions.update-manager-actions {
     justify-content: stretch;
+    align-items: stretch;
+  }
+
+  .update-manager-dialog .update-manager-actions__group {
+    width: 100%;
+    margin-left: 0;
+    flex-wrap: wrap;
+    justify-content: stretch;
   }
 
   .update-manager-dialog .update-manager-btn {
     flex: 1 1 100%;
     min-width: 0 !important;
+    white-space: normal !important;
   }
 }
+
+/* ── Dark mode ────────────────────────────────────────────────────── */
+.kbide-dark-page .update-manager-dialog .v-card {
+  background: linear-gradient(180deg, #0d1626 0%, #101c30 100%) !important;
+  border: 1px solid rgba(87, 117, 161, 0.32) !important;
+  box-shadow: 0 18px 42px rgba(0, 0, 0, 0.6) !important;
+}
+
+.kbide-dark-page .update-manager-dialog .v-card__text.update-manager-body {
+  color: #c8d8f0 !important;
+}
+
+.kbide-dark-page .update-manager-dialog .update-manager-content {
+  background: #182032 !important;
+  border: 1px solid rgba(87, 117, 161, 0.3) !important;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.04),
+    0 6px 16px rgba(0, 0, 0, 0.25) !important;
+}
+
+.kbide-dark-page .update-manager-dialog .update-select-wrap {
+  border-bottom-color: rgba(87, 117, 161, 0.25) !important;
+}
+
+/* version select dark */
+.kbide-dark-page .update-manager-dialog .update-version-select .v-input__slot {
+  background: rgba(24, 32, 50, 0.9) !important;
+  border: 1px solid rgba(87, 117, 161, 0.45) !important;
+}
+
+.kbide-dark-page .update-manager-dialog .update-version-select .v-label {
+  color: #5a7fa8 !important;
+}
+
+.kbide-dark-page .update-manager-dialog .update-version-select .v-select__selection,
+.kbide-dark-page .update-manager-dialog .update-version-select input {
+  color: #d8e3f4 !important;
+}
+
+.kbide-dark-page .update-manager-dialog .update-version-select .v-icon {
+  color: #5a7fa8 !important;
+}
+
+/* version row dark */
+.kbide-dark-page .update-manager-dialog .update-version-label {
+  color: #5a7fa8 !important;
+}
+
+.kbide-dark-page .update-manager-dialog .update-version-sep {
+  color: #3d5675 !important;
+}
+
+.kbide-dark-page .update-manager-dialog .update-version-date {
+  color: #93b8e6 !important;
+}
+
+.kbide-dark-page .update-manager-dialog .update-alert--info {
+  background: rgba(27, 109, 224, 0.15) !important;
+  border-color: rgba(27, 109, 224, 0.35) !important;
+  color: #7eb8f7 !important;
+}
+
+.kbide-dark-page .update-manager-dialog .update-alert--warn {
+  background: rgba(245, 158, 11, 0.12) !important;
+  border-color: rgba(245, 158, 11, 0.35) !important;
+  color: #f59e0b !important;
+}
+
+.kbide-dark-page .update-manager-dialog .update-note {
+  color: #94b3d6 !important;
+}
+
+.kbide-dark-page .update-manager-dialog .v-card__actions.update-manager-actions {
+  border-top-color: rgba(87, 117, 161, 0.25) !important;
+  background: linear-gradient(
+    180deg,
+    rgba(16, 28, 48, 0.85),
+    rgba(13, 22, 38, 0.85)
+  ) !important;
+}
+
+.kbide-dark-page .update-manager-dialog .update-manager-btn--ghost {
+  color: #c8d8f0 !important;
+  border: 1px solid rgba(62, 106, 173, 0.6) !important;
+  background: linear-gradient(135deg, #0d1e38 0%, #0a1628 100%) !important;
+  box-shadow: 0 5px 12px rgba(0, 0, 0, 0.35) !important;
+}
+
+
 </style>

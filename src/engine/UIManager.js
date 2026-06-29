@@ -34,6 +34,7 @@ export default {
       y: "top",
       mode: "",
       text: "Hello I'm sneakbar",
+      icon: "",
     },
     rightDrawerComponent: false,
     leftDrawerComponent: false,
@@ -58,21 +59,21 @@ export default {
         this.leftDrawerComponent = false;
       }
     },
-    snackbar: function (text, color, x, y, timeout) {
-      if (text) {
-        this.snackbarConfig.text = text;
-      }
-      if (color) {
-        this.snackbarConfig.color = color;
-      }
-      if (x) {
-        this.snackbarConfig.x = x;
-      }
-      if (y) {
-        this.snackbarConfig.y = y;
-      }
-      if (timeout) {
-        this.snackbarConfig.timeout = timeout;
+    snackbar: function (textOrConfig, color, x, y, timeout) {
+      if (textOrConfig && typeof textOrConfig === "object") {
+        if (textOrConfig.text !== undefined) this.snackbarConfig.text = textOrConfig.text;
+        if (textOrConfig.color !== undefined) this.snackbarConfig.color = textOrConfig.color;
+        if (textOrConfig.x !== undefined) this.snackbarConfig.x = textOrConfig.x;
+        if (textOrConfig.y !== undefined) this.snackbarConfig.y = textOrConfig.y;
+        if (textOrConfig.timeout !== undefined) this.snackbarConfig.timeout = textOrConfig.timeout;
+        if (textOrConfig.icon !== undefined) this.snackbarConfig.icon = textOrConfig.icon;
+      } else {
+        if (textOrConfig) this.snackbarConfig.text = textOrConfig;
+        if (color) this.snackbarConfig.color = color;
+        if (x) this.snackbarConfig.x = x;
+        if (y) this.snackbarConfig.y = y;
+        if (timeout) this.snackbarConfig.timeout = timeout;
+        this.snackbarConfig.icon = "";
       }
       this.snackbarStatus = true;
     },

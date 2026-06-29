@@ -98,6 +98,10 @@ int _Sensitive_F = 80;
 int _Sensitive_B = 80;
 int current_degree_servo  = 90;
 
+// Loop1-cached IMU values (updated on core1).
+float pitch_loop1 = 0;
+float roll_loop1 = 0;
+
 
 float yaw_loop1 = 0;
 float Con_yaw_loop1 = 0;
@@ -165,13 +169,12 @@ void puppybot_setup() {
   analogWriteResolution(10);
   analogWriteRange(1023);
   Wire.begin();
-  // Initialise OLED if connected; non-blocking on failure.
-  if (oled.begin(SSD1306_SWITCHCAPVCC, 0x3C)) {
+  // Initialise OLED if connected; try 0x3C first, then 0x3D.
+  oled_ready = oled.begin(SSD1306_SWITCHCAPVCC, 0x3C);
+  if (!oled_ready) oled_ready = oled.begin(SSD1306_SWITCHCAPVCC, 0x3D);
+  if (oled_ready) {
     oled.clearDisplay();
     oled.setTextColor(SSD1306_WHITE);
-    oled_ready = true;
-  } else {
-    oled_ready = false;
   }
   tft_.initR(INITR_BLACKTAB);
   tft_.setSPISpeed(40000000);

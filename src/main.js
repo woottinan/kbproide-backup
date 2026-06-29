@@ -30,20 +30,10 @@ const { promises: fs } = require("fs");
 const checkFileExists = async (path) =>
   !!(await fs.stat(path).catch((e) => false));
 
-//========= directus ==========
-const DirectusSDK = require("@directus/sdk-js");
-const directus_client = DirectusSDK({
-  url: "https://manage.kbide.org/",
-  project: "_",
-  storage: window.localStorage,
-});
-const directus_dev_client = DirectusSDK({
-  url: "https://manage.kbide.org/",
-  project: "_",
-  token: "FB7AECD641C6981EC81498704BCECFAE",
-});
-Vue.prototype.$db_dev = directus_dev_client;
-Vue.prototype.$db2 = directus_client;
+//========= directus (disabled - server unavailable) ==========
+const _stubDb = { getItems: async () => ({ data: [] }), getItem: async () => ({ data: null }) };
+Vue.prototype.$db_dev = _stubDb;
+Vue.prototype.$db2 = _stubDb;
 //=============================
 Vue.config.productionTip = false;
 //---- Google Analytic ----//
@@ -108,15 +98,71 @@ try {
 }
 
 (async () => {
-  //---------------- first run -----------//
-  if (!(await checkFileExists(util.baseDir + "/INSTALLED"))) {
-    await fs.writeFile(util.baseDir + "/INSTALLED", appVersion);
+  //---------------- first run / version upgrade -----------//
+  const _installedExists = await checkFileExists(util.baseDir + "/INSTALLED");
+  const _lastVersion = localStorage.getItem("kbide.lastInstalledVersion");
+
+  if (!_installedExists && !_lastVersion) {
+    // True first install — clear all stale state
+    try { await fs.writeFile(util.baseDir + "/INSTALLED", appVersion); } catch (e) {
+      console.warn("[KBIDE] Cannot write INSTALLED marker:", e.message);
+    }
     localStorage.clear();
-    // ค่าพื้นฐานหลังติดตั้งใหม่: ปิดดาร์กและลบคลาส
+    localStorage.setItem("kbide.lastInstalledVersion", appVersion);
     localStorage.setItem("editorDark", "true");
     document.body.classList.add("kbide-dark-page", "kbide-dark-toolbar");
+  } else if (!_installedExists && _lastVersion) {
+    // Reinstall after uninstall — INSTALLED file gone but localStorage survived.
+    // Keep user preferences (theme, settings) but reset board selection so the
+    // app opens with the default board instead of the one from the previous install.
+    try { await fs.writeFile(util.baseDir + "/INSTALLED", appVersion); } catch (_) {}
+    localStorage.setItem("kbide.lastInstalledVersion", appVersion);
+    localStorage.removeItem("board.board");
+    localStorage.removeItem("board.board_info");
+    const reinstallStaleKeys = Object.keys(localStorage).filter(k =>
+      k.startsWith("board.block.") || k.startsWith("board.package.") || k === "board.template"
+    );
+    reinstallStaleKeys.forEach(k => localStorage.removeItem(k));
+    console.log("[KBIDE] Reinstall detected: board selection reset to default.");
+    // Remove user-downloaded platform directories so they get a fresh download.
+    // Bundled platforms (listed in platforms/bundled.json) are left untouched.
+    try {
+      const bundledRaw = await fs.readFile(util.platformDir + "/bundled.json", "utf8").catch(() => null);
+      const bundledList = bundledRaw ? (JSON.parse(bundledRaw).platforms || null) : null;
+      const platformEntries = await fs.readdir(util.platformDir).catch(() => []);
+      for (const entry of platformEntries) {
+        if (entry === "bundled.json") continue;
+        if (bundledList && bundledList.includes(entry)) continue; // bundled — skip
+        const entryPath = util.platformDir + "/" + entry;
+        try {
+          const stat = await fs.stat(entryPath);
+          if (stat.isDirectory()) {
+            await fs.rm(entryPath, { recursive: true, force: true });
+            console.log(`[KBIDE] Reinstall: removed stale platform "${entry}" for fresh download.`);
+          }
+        } catch (e) {
+          console.warn(`[KBIDE] Could not remove platform "${entry}":`, e.message);
+        }
+      }
+    } catch (e) {
+      console.warn("[KBIDE] Reinstall: platform cleanup skipped:", e.message);
+    }
+  } else if (_installedExists && !_lastVersion) {
+    // Migration: old INSTALLED file exists but no localStorage version → record it
+    localStorage.setItem("kbide.lastInstalledVersion", appVersion);
+    localStorage.removeItem("setting.firstUse");
+  } else if (_lastVersion && _lastVersion !== appVersion) {
+    // Version upgrade: clear stale board-specific state that may conflict
+    localStorage.setItem("kbide.lastInstalledVersion", appVersion);
+    try { await fs.writeFile(util.baseDir + "/INSTALLED", appVersion); } catch (_) {}
+    const staleKeys = Object.keys(localStorage).filter(k =>
+      k.startsWith("board.block.") || k === "board.template"
+    );
+    staleKeys.forEach(k => localStorage.removeItem(k));
+    // Reset brightness so the new code default takes effect (slider UI is hidden)
+    localStorage.removeItem("setting.blocklyBrightness");
   }
-  //--------------------------------------//
+  //-------------------------------------------------------//
   global.config = parseConfig();
 
   //========= component  manager =========//
@@ -135,13 +181,25 @@ try {
   componentAllData.data.setting.editorDark = __BOOT_EDITOR_DARK__;
   // Migrate legacy theme defaults to the new base color.
   const DEFAULT_THEME_COLOR = "#041634";
-  const normalizeThemeColor = (v) => String(v || "").trim().toLowerCase();
-  const bootThemeColor = normalizeThemeColor(componentAllData.data.setting.color);
+  const normalizeThemeColor = (v) =>
+    String(v || "")
+      .trim()
+      .toLowerCase();
+  const bootThemeColor = normalizeThemeColor(
+    componentAllData.data.setting.color
+  );
   if (!bootThemeColor || bootThemeColor === "#009688") {
     componentAllData.data.setting.color = DEFAULT_THEME_COLOR;
     try {
       localStorage["setting.color"] = JSON.stringify(DEFAULT_THEME_COLOR);
     } catch (_) {}
+  }
+
+  //=========== extensions pack pending restart ===========//
+  if (localStorage.getItem("kbide.pendingPackUpdate") === "true") {
+    localStorage.removeItem("kbide.pendingPackUpdate");
+    console.log("[ExtPack] applying pending extensions pack update");
+    // listBoard() จะ merge extensionsDir อัตโนมัติ (ดู BoardManager.js)
   }
 
   //=========== board manager ===========//
@@ -154,6 +212,7 @@ try {
     (boards || []).find((b) => b && b.name === name) || null;
 
   let selectedBoardName =
+    (global.config && global.config.board) ||
     boardData.board ||
     (boardData.board_info && boardData.board_info.name) ||
     "";
@@ -302,5 +361,27 @@ try {
     );
   }
 })().catch((err) => {
-  console.error(err);
+  console.error("[KBIDE] startup error:", err);
+  // Ensure the app always mounts — a partial setup is better than infinite loading
+  if (!Vue.prototype.$global) {
+    Vue.prototype.$global = new Vue({
+      data: {
+        editor: { mode: 1, blockCode: "", sourceCode: "" },
+        board: { board: "", board_info: { name: "", dir: "" }, block: {}, template: "", package: {} },
+        ui: { bottomTab: [], rightTab: [], rightTabModel: null, bottomTabModel: null, leftDrawerComponent: null, rightDrawerComponent: null, snackbarStatus: false, snackbarConfig: {}, snackbar: () => {} },
+        setting: { firstUse: false, editorDark: true, color: "#041634" },
+        packages: {},
+      },
+    });
+  }
+  if (!Vue.prototype.$engine) {
+    Vue.prototype.$engine = new Vue({
+      data: () => ({ util, compiler, componentManager: cm, boardManager: bm, platformManager: pfm, uiManager: ui, pluginManager: pm }),
+    });
+  }
+  try {
+    new Vue({ router, store, render: (h) => h(App) }).$mount("#app");
+  } catch (mountErr) {
+    console.error("[KBIDE] mount failed:", mountErr);
+  }
 });

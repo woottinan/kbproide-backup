@@ -12,6 +12,8 @@ export default {
     ignoreUpdateVersionID: -1,
     logicMutatorColor: "",
     functionMutatorColor: "",
+    workspaceBgImage: "",
+    blocklyBrightness: 83,
     firstUse: true,
   },
   data: {

@@ -85,16 +85,14 @@ export default {
     },
 
     async onSaveClick() {
-      const mode =
-        this.$global && this.$global.editor ? this.$global.editor.mode : 3;
+      if (this._saving) return;
+      this._saving = true;
+      try {
+        const mode =
+          this.$global && this.$global.editor ? this.$global.editor.mode : 3;
 
-      // โหมด Block/Dual: Save As ทุกครั้ง (บันทึก XML ของ workspace)
-      if (mode < 3) {
-        try {
-          const Blockly = this.$global.editor.Blockly;
-          const bCode = Blockly.Xml.domToText(
-            Blockly.Xml.workspaceToDom(Blockly.mainWorkspace)
-          );
+        // โหมด Block/Dual: Save As ทุกครั้ง (บันทึก XML ของ workspace)
+        if (mode < 3) {
           const lastDir =
             (this.$global && this.$global.__lastSaveDir) || undefined;
 
@@ -105,25 +103,42 @@ export default {
           });
 
           if (!filePath) {
-            this.safeSnackbar("Canceled");
             return;
           }
+
+          // อ่าน workspace หลัง dialog ตอบกลับ เพื่อได้สถานะล่าสุดเสมอ
+          const Blockly = this.$global.editor.Blockly;
+          const workspace =
+            this.$global.editor.workspace ||
+            (Blockly && Blockly.mainWorkspace);
+          if (!Blockly || !workspace) {
+            throw new Error("Workspace not ready");
+          }
+          const bCode = Blockly.Xml.domToText(
+            Blockly.Xml.workspaceToDom(workspace)
+          );
 
           // เก็บเป็น base64 (ตามรูปแบบเดิมที่ใช้ในโปรเจกต์)
           fs.writeFileSync(filePath, util.b64EncodeUnicode(bCode), "utf8");
 
-          if (this.$global) this.$global.__lastSaveDir = path.dirname(filePath);
+          if (this.$global) {
+            this.$global.__lastSaveDir = path.dirname(filePath);
+            // notify Page.vue to update activeFile state (tab title, dirty flag, path)
+            this.$global.$emit("_block-file-saved-as", filePath);
+          }
           this.safeSnackbar("Save file success");
           this.safeTrackSave(path.extname(filePath));
-        } catch (e) {
-          alert("บันทึกไฟล์ไม่สำเร็จ\n" + (e && e.message ? e.message : e));
+          return;
         }
-        return;
-      }
 
-      // โหมด Text: ใช้ระบบ Save As ของ editor เดิม
-      if (this.$global && this.$global.$emit) {
-        this.$global.$emit("save-active-tab-as");
+        // โหมด Text: ใช้ระบบ Save As ของ editor เดิม
+        if (this.$global && this.$global.$emit) {
+          this.$global.$emit("save-active-tab-as");
+        }
+      } catch (e) {
+        alert("บันทึกไฟล์ไม่สำเร็จ\n" + (e && e.message ? e.message : e));
+      } finally {
+        this._saving = false;
       }
     },
   },

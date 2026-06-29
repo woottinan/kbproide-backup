@@ -40,8 +40,14 @@ void setup1(){
   offset_yaw_loop1 = getOffsetYaw();
 }
 void loop1(){
-  yaw_loop1 = getYaw();
-  Con_yaw_loop1 = getContinuousYaw();
+  // Single IMU update per loop1 to reduce repeated reads.
+  // If this causes issues, revert by using getPitch/getRoll/getYaw/getContinuousYaw directly.
+  updateIMU();
+  pitch_loop1 = getPitchCached();
+  roll_loop1 = getRollCached();
+  yaw_loop1 = getYawCached();
+  updateContinuousYawCached();
+  Con_yaw_loop1 = continuousYaw + Ref_offset_Con;
   if(status_resetYaw == 1){
     status_resetYaw = 0;
     resetContinuousYaw();
@@ -55,5 +61,4 @@ void loop1(){
   TCS_B = Read_Color_TCS_B_Raw(2);
   TCS_T = Read_Color_TCS_B_Raw(3);
   TCS_L = Read_Color_TCS_B_Raw(4);
-  delay(1);
 }

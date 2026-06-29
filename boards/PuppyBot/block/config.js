@@ -1,11 +1,11 @@
-const dirIcon = Vue.prototype.$global.board.board_info.dir;
+const dirIcon = (Vue.prototype.$global.board.board_info.dir || '').replace(/\\/g, '/');
 module.exports = {
     base_blocks: [ // use "blocks : [ " in normally situation but this need to override base block from esp-idf platforms
         {
             name: 'PuppyBot',
             index: 1,
             color: '230',
-            icon: `file:///${dirIcon}/static/cover.jpg`,
+            icon: `file:///${dirIcon}/static/cover.png`,
             blocks: [
                 'sw1_press',
                 'sw1_press_one',

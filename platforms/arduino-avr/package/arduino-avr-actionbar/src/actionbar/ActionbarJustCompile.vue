@@ -58,8 +58,13 @@
                     <v-btn class="compile-dialog-btn compile-dialog-btn--primary" @click="run"
                            :disabled="compileStep <= 2 && failed === false">Recompile
                     </v-btn>
-                    <v-btn class="compile-dialog-btn compile-dialog-btn--secondary" @click="compileDialog = false"
-                           :disabled="compileStep <= 2 && failed === false">Close
+                    <v-btn v-if="compileStep <= 2 && failed === false"
+                           class="compile-dialog-btn compile-dialog-btn--secondary"
+                           @click="runToken++; compileDialog = false">Cancel
+                    </v-btn>
+                    <v-btn v-else
+                           class="compile-dialog-btn compile-dialog-btn--secondary"
+                           @click="compileDialog = false">Close
                     </v-btn>
                 </v-card-actions>
             </v-card>

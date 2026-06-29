@@ -2,6 +2,7 @@
 #define PB_JOYSTICK_H
 
 #include <Arduino.h>
+#include "PBGamepad.h"
 
 void PB_JoystickDual_updateAxes(void);
 
@@ -61,6 +62,13 @@ static inline void PB_BLE_TankDrive_calc(int minSpeed, int maxSpeed) {
   }
 
   PB_JoystickDual_updateAxes();
+  if (!PBGamepad_isControlFresh()) {
+    pb_ble_tankdrive_leftLevel = 0;
+    pb_ble_tankdrive_rightLevel = 0;
+    pb_ble_tankdrive_left = 0;
+    pb_ble_tankdrive_right = 0;
+    return;
+  }
 
   int leftPower = PB_JoystickDual_getLY100();
   int rightPower = PB_JoystickDual_getRY100();
@@ -125,6 +133,13 @@ static inline void PB_BLE_SingleStick_calc(int minSpeed, int maxSpeed) {
   }
 
   PB_JoystickDual_updateAxes();
+  if (!PBGamepad_isControlFresh()) {
+    pb_ble_singlestick_leftLevel = 0;
+    pb_ble_singlestick_rightLevel = 0;
+    pb_ble_tankdrive_left = 0;
+    pb_ble_tankdrive_right = 0;
+    return;
+  }
 
   int forward = PB_JoystickDual_getLY100(); // -100..100 (ขึ้น = บวก)
   int turn = PB_JoystickDual_getLX100();    // -100..100 (ขวา = บวก)

@@ -12,6 +12,6 @@
   "board" : "",
   "platform": ["arduino-esp32"],
   "license": "arduino",
-  "image" : "/static/icon.jpg",
+  "image" : "/static/icon.png",
   "homepage": "http://www.kbide.org"
 }

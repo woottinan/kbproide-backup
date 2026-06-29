@@ -39,9 +39,24 @@ function mkdirp(p, cb, made) {
 
 function unzip(zipPath, opts, fcb) {
   return new Promise((resolve, reject) => {
+    let settled = false;
+    const safeReject = (error) => {
+      if (settled) return;
+      settled = true;
+      reject(error);
+    };
+    const safeResolve = () => {
+      if (settled) return;
+      settled = true;
+      resolve();
+    };
+
     yauzl.open(zipPath, { lazyEntries: true }, (err, zipfile) => {
       var lastProgress = 0;
-      if (err) reject(err);
+      if (err) {
+        safeReject(err);
+        return;
+      }
       var handleCount = 0;
       function incrementHandleCount() {
         handleCount++;
@@ -49,10 +64,11 @@ function unzip(zipPath, opts, fcb) {
       function decrementHandleCount() {
         handleCount--;
         if (handleCount === 0) {
-          resolve(); //console.log("all input and output handles closed");
+          safeResolve(); //console.log("all input and output handles closed");
         }
       }
       incrementHandleCount();
+      zipfile.on("error", (e) => safeReject(e));
       zipfile.on("close", function () {
         decrementHandleCount(); //console.log("closed input file");
       });
@@ -89,16 +105,24 @@ function unzip(zipPath, opts, fcb) {
         var destDir = dest;
         if (!isDir) destDir = path.dirname(dest);
         if (isDir) {
-          mkdirp(destDir, function () {
-            if (err) {
-              reject(err);
+          mkdirp(destDir, function (mkdirErr) {
+            if (mkdirErr) {
+              safeReject(mkdirErr);
+              return;
             }
             zipfile.readEntry();
           });
         } else {
-          mkdirp(destDir, function () {
+          mkdirp(destDir, function (mkdirErr) {
+            if (mkdirErr) {
+              safeReject(mkdirErr);
+              return;
+            }
             zipfile.openReadStream(entry, function (err, readStream) {
-              if (err) reject(err); // report progress through large files
+              if (err || !readStream) {
+                safeReject(err || new Error("cannot_open_zip_entry_stream"));
+                return;
+              } // report progress through large files
               /*var byteCount = 0;
               var totalBytes = entry.uncompressedSize;              
               var progressInterval = setInterval(function() { // report progress at 60Hz
@@ -126,12 +150,17 @@ function unzip(zipPath, opts, fcb) {
               };
               // pump file contents
               if (symlink) {
+                readStream.on("error", (e) => safeReject(e));
                 readStream.pipe(
                   concat(function (data) {
                     var link = data.toString();
                     fs.symlink(link, dest, function (err) {
                       //debug('creating symlink', link, dest)
-                      if (err) reject(err);
+                      if (err) {
+                        safeReject(err);
+                        return;
+                      }
+                      zipfile.readEntry();
                     });
                   })
                 );
@@ -140,6 +169,8 @@ function unzip(zipPath, opts, fcb) {
                   mode: procMode,
                 });
                 incrementHandleCount();
+                readStream.on("error", (e) => safeReject(e));
+                writeStream.on("error", (e) => safeReject(e));
                 writeStream.on("close", decrementHandleCount);
                 readStream.pipe(filter).pipe(writeStream);
               }

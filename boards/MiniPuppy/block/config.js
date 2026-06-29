@@ -5,7 +5,7 @@ module.exports = {
             name: 'MiniPuppy',
             index: 1,
             color: '230',
-            icon: `file:///${dirIcon}/static/cover.jpg`,
+            icon: `file:///${dirIcon}/static/cover.png`,
             blocks: [
                 'sw1_press',
                 'sw1_press_one',

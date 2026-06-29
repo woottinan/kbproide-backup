@@ -258,7 +258,7 @@ export default {
     appActionbarComp: [],
     isCustomWindowFrame: false,
     isWindowMaximized: false,
-    windowOverlayTitle: "KBIDE 2.0.0",
+    windowOverlayTitle: `KBIDE ${require('../../../package.json').version}`,
     customMenuItems: [],
     activeCustomMenuIndex: -1,
     _windowStateHandler: null,

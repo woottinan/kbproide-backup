@@ -44,3 +44,17 @@ package-lock.json
 INSTALLED
 boards/arduino-nano/
 boards/arduino-mega/
+
+# Large binaries / compiled output
+*.tar
+*.tar.gz
+dist/
+boards/*/build/
+platforms/*/build/
+
+# Temp files
+.tmp-*
+url-check-report.csv
+
+# Claude Code
+.claude/

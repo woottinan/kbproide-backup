@@ -9,6 +9,6 @@ module.exports = {
   git: "https://github.com/PrinceBot-Ratthanin/NKP_ONE-KB-IDE/",
   download_url:
     "https://woottinan.github.io/kbide-board-repo/boards/NKP_ONE/NKP_ONE.zip",
-  image: "/static/NKP_ONE.jpg",
+  image: "/static/NKP_ONE.png",
   version: "3.3.1",
 };

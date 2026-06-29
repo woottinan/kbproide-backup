@@ -425,3 +425,126 @@ ol.monitor-line {
   color: #223a62;
 }
 </style>
+
+<style>
+/* ===== Dark mode overrides for Serial Monitor ===== */
+.kbide-dark-page .serial-console {
+  background: #101721 !important;
+  border: 1px solid rgba(87, 117, 161, 0.32) !important;
+  box-shadow: 0 12px 28px rgba(0, 0, 0, 0.5) !important;
+}
+
+.kbide-dark-page .serial-console .serial-left-panel {
+  background: linear-gradient(180deg, #111927 0%, #0f1720 100%) !important;
+  border-right: 1px solid rgba(87, 117, 161, 0.25) !important;
+}
+
+.kbide-dark-page .serial-console .serial-output-panel {
+  background: #0b1120 !important;
+  border: 1px solid rgba(87, 117, 161, 0.22) !important;
+  color: #c8daf4 !important;
+}
+
+/* Serial line output text */
+.kbide-dark-page .serial-console .serial-line {
+  color: #a8c4e8 !important;
+  border-left-color: rgba(87, 117, 161, 0.5) !important;
+}
+
+/* Switch label */
+.kbide-dark-page .serial-console .serial-switch .v-label {
+  color: #94b3d6 !important;
+}
+
+/* Select / input slots */
+.kbide-dark-page .serial-console .serial-select .v-input__slot,
+.kbide-dark-page .serial-console .serial-message-input .v-input__slot {
+  background: #182032 !important;
+  border: 1px solid rgba(87, 117, 161, 0.4) !important;
+}
+
+.kbide-dark-page .serial-console .serial-select .v-label {
+  color: #6b8ab0 !important;
+}
+
+.kbide-dark-page .serial-console .serial-select input,
+.kbide-dark-page .serial-console .serial-message-input input {
+  color: #d8e3f4 !important;
+}
+
+.kbide-dark-page .serial-console .serial-select .v-select__selection {
+  color: #d8e3f4 !important;
+}
+
+.kbide-dark-page .serial-console .serial-select.v-input--is-focused .v-input__slot,
+.kbide-dark-page .serial-console .serial-message-input.v-input--is-focused .v-input__slot {
+  background: #1a2840 !important;
+  border-color: #4d8fd6 !important;
+  box-shadow: 0 0 0 2px rgba(77, 143, 214, 0.25) !important;
+}
+
+/* Dropdown menu from combobox */
+.kbide-dark-page .serial-console .v-menu__content {
+  background: #182032 !important;
+  border: 1px solid rgba(87, 117, 161, 0.35) !important;
+}
+
+.kbide-dark-page .serial-console .v-menu__content .v-list {
+  background: transparent !important;
+}
+
+.kbide-dark-page .serial-console .v-menu__content .v-list__tile__title {
+  color: #d8e3f4 !important;
+}
+
+.kbide-dark-page .serial-console .v-menu__content .v-list__tile:hover {
+  background: rgba(87, 117, 161, 0.15) !important;
+}
+
+/* Secondary buttons (PAUSE, RECONNECT) */
+.kbide-dark-page .serial-console .serial-btn.serial-btn-secondary {
+  background: #182032 !important;
+  border: 1px solid rgba(87, 117, 161, 0.4) !important;
+  color: #94b3d6 !important;
+}
+
+.kbide-dark-page .serial-console .serial-btn.serial-btn-secondary:hover {
+  background: #1e2d45 !important;
+}
+
+.kbide-dark-page .serial-console .serial-btn.serial-btn-secondary.v-btn--disabled {
+  background: #131e30 !important;
+  border-color: rgba(87, 117, 161, 0.2) !important;
+  color: #3d5470 !important;
+}
+
+/* Primary buttons (SEND) disabled */
+.kbide-dark-page .serial-console .serial-btn.serial-btn-primary.v-btn--disabled {
+  background: #182032 !important;
+  border-color: rgba(87, 117, 161, 0.25) !important;
+  color: #3d5470 !important;
+}
+
+/* RAW/LF/CR/CRLF toggle buttons */
+.kbide-dark-page .serial-console .serial-postfix-toggle .v-btn {
+  background: #182032 !important;
+  color: #94b3d6 !important;
+  border: 1px solid rgba(87, 117, 161, 0.4) !important;
+}
+
+.kbide-dark-page .serial-console .serial-postfix-toggle .v-btn--active {
+  background: #1a3a6e !important;
+  color: #e8f0ff !important;
+  border-color: #3468b0 !important;
+}
+
+/* Send button arrow icon */
+.kbide-dark-page .serial-console .serial-btn.serial-btn-primary .v-icon {
+  color: #ffffff !important;
+}
+
+/* Dividers */
+.kbide-dark-page .serial-console .v-divider {
+  border-color: rgba(87, 117, 161, 0.25) !important;
+}
+</style>

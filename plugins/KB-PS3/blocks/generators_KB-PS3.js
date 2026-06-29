@@ -54,16 +54,16 @@ Blockly.JavaScript["ps3_get_axis"] = function (block) {
   var code;
   switch (axis) {
     case "LX":
-      code = "Ps3.data.analog.stick.lx";
+      code = "(Ps3.isConnected() ? Ps3.data.analog.stick.lx : 0)";
       break;
     case "LY":
-      code = "Ps3.data.analog.stick.ly";
+      code = "(Ps3.isConnected() ? Ps3.data.analog.stick.ly : 0)";
       break;
     case "RX":
-      code = "Ps3.data.analog.stick.rx";
+      code = "(Ps3.isConnected() ? Ps3.data.analog.stick.rx : 0)";
       break;
     case "RY":
-      code = "Ps3.data.analog.stick.ry";
+      code = "(Ps3.isConnected() ? Ps3.data.analog.stick.ry : 0)";
       break;
 
     // รวมกดสติ๊ก L3/R3 ไว้ในบล็อกเดียว (คืนค่า 0/1)

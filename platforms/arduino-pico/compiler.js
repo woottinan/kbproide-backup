@@ -31,7 +31,7 @@ const elog = (msg) => {
 
 const ospath = function (p) {
   if (process.platform == "win32") {
-    return p.replace(/\//g, "\\\\");
+    return p.replace(/\//g, "\\");
   }
   return p;
 };

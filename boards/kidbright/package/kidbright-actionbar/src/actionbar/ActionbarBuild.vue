@@ -72,8 +72,7 @@
                     <v-btn class="compile-dialog-btn compile-dialog-btn--primary" @click="rebuild"
                            :disabled="compileStep < 4 && failed === false">Compile
                     </v-btn>
-                    <v-btn class="compile-dialog-btn compile-dialog-btn--secondary" @click="compileDialog = false"
-                           :disabled="compileStep < 4 && failed === false">Close
+                    <v-btn class="compile-dialog-btn compile-dialog-btn--secondary" @click="compileDialog = false">Close
                     </v-btn>
                 </v-card-actions>
             </v-card>

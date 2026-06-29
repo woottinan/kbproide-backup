@@ -40,6 +40,19 @@
         />
       </div>
       <div
+        v-show="flyoutResizeHandleVisible"
+        class="kb-flyout-resize-handle"
+        :class="{ 'kb-flyout-resize-handle--active': _flyoutResizeActive }"
+        :style="{
+          left: `${flyoutPanelLeft + flyoutPanelWidth}px`,
+          top: `${flyoutPanelTop}px`,
+          height: `${flyoutPanelHeight}px`,
+        }"
+        title="Drag to resize block panel"
+        @mousedown.stop.prevent="onFlyoutResizeHandleDown"
+        @dblclick.stop.prevent="resetFlyoutPanelWidth"
+      ></div>
+      <div
         v-show="mutatorColorPanelVisible"
         :class="`mutator-color-panel mutator-color-panel--${mutatorColorPanelDock}`"
         :style="{
@@ -86,6 +99,15 @@
           top: `${mutatorColorWheelTop}px`,
         }"
       >
+        <div class="mutator-color-wheel__header">
+          <button
+            class="mutator-color-wheel__close"
+            title="ปิด"
+            @click.stop="closeMutatorColorWheel"
+          >
+            ×
+          </button>
+        </div>
         <div
           ref="mutatorColorWheelDisc"
           class="mutator-color-wheel__disc"
@@ -154,10 +176,7 @@
             <v-btn
               color="blue darken-1"
               flat
-              @click="
-                variableDialog = false;
-                $nextTick(() => applyCategoryColorsProxy());
-              "
+              @click="_onVariableDialogClose"
             >
               Close
             </v-btn>
@@ -166,8 +185,7 @@
               color="blue darken-1"
               flat
               :disabled="!validated"
-              ref="variableOK"
-              @click="variableDialog = false"
+              @click="_onVariableDialogSave"
             >
               Save
             </v-btn>
@@ -249,6 +267,7 @@
 
       <v-dialog
         v-model="blockSearchDialog"
+        persistent
         max-width="680px"
         content-class="block-search-dialog"
       >
@@ -269,6 +288,7 @@
             />
 
             <v-list
+              v-show="hasBlockSearchQuery"
               dense
               class="block-search-results"
               :class="{
@@ -277,7 +297,7 @@
               }"
             >
               <v-list-tile
-                v-for="item in filteredBlockSearchItems"
+                v-for="(item, index) in filteredBlockSearchItems"
                 :key="`${item.type}:${item.category}`"
                 @click="onSelectBlockSearchItem(item)"
               >
@@ -293,7 +313,7 @@
                   <v-list-tile-sub-title class="block-search-preview-row">
                     <span
                       class="block-search-preview-svg"
-                      v-html="getBlockSearchPreviewHtml(item)"
+                      v-html="getBlockSearchPreviewHtml(item, index)"
                     ></span>
                   </v-list-tile-sub-title>
                   <v-list-tile-sub-title>
@@ -591,6 +611,104 @@ const xmlParser = new DOMParser();
 import { Multipane, MultipaneResizer } from "vue-multipane";
 import Blockly from "vue-blockly";
 import en from "vue-blockly/dist/msg/en";
+
+// Fix: procedure call block shows parameters on separate rows with no default value.
+// Patch updateShape_ to set inline layout and attach a math_number shadow to each ARG input.
+(function patchProceduresCallShape() {
+  ["procedures_callnoreturn", "procedures_callreturn"].forEach(function(type) {
+    var proto = Blockly.Blocks[type];
+    if (!proto || !proto.updateShape_) return;
+    var origUpdateShape = proto.updateShape_;
+    proto.updateShape_ = function() {
+      origUpdateShape.call(this);
+      var argCount = this.arguments_.length;
+      if (argCount === 0) return;
+      for (var i = 0; i < argCount; i++) {
+        var input = this.getInput("ARG" + i);
+        if (!input) continue;
+        input.setAlign(Blockly.ALIGN_LEFT);
+        if (!input.connection || input.connection.isConnected()) continue;
+        if (!input.connection.getShadowDom || !input.connection.getShadowDom()) {
+          var shadow = document.createElement("shadow");
+          shadow.setAttribute("type", "math_number");
+          var f = document.createElement("field");
+          f.setAttribute("name", "NUM");
+          f.textContent = "0";
+          shadow.appendChild(f);
+          input.connection.setShadowDom(shadow);
+        }
+        if (input.connection.respawnShadow_) {
+          var prev = Blockly.Events.recordUndo;
+          Blockly.Events.recordUndo = true;
+          try { input.connection.respawnShadow_(); } catch(e) {}
+          Blockly.Events.recordUndo = prev;
+        }
+      }
+      this.setInputsInline(false);
+    };
+  });
+})();
+
+// Fix: procedure parameter variables are not deleted when a function block is deleted.
+// Patch Block.prototype.dispose to clean up parameter variables after the block is gone.
+(function patchBlockDispose() {
+  if (!Blockly.Block || !Blockly.Block.prototype) return;
+  var origDispose = Blockly.Block.prototype.dispose;
+  Blockly.Block.prototype.dispose = function(healStack) {
+    var isProcDef = this.type === "procedures_defnoreturn" || this.type === "procedures_defreturn";
+    var savedArgs = isProcDef && Array.isArray(this.arguments_) ? this.arguments_.slice() : [];
+    var savedWs = this.workspace;
+    origDispose.call(this, healStack);
+    if (!savedArgs.length || !savedWs || typeof savedWs.getAllBlocks !== "function") return;
+    if (savedWs.isClearing) return;
+    var allBlocks = savedWs.getAllBlocks();
+    savedArgs.forEach(function(argName) {
+      var v = savedWs.getVariable(argName, "");
+      if (!v) return;
+      var stillUsed = allBlocks.some(function(b) {
+        return (b.type === "procedures_defnoreturn" || b.type === "procedures_defreturn") &&
+               Array.isArray(b.arguments_) && b.arguments_.indexOf(argName) !== -1;
+      });
+      if (!stillUsed) {
+        try { savedWs.deleteVariableById(v.getId()); } catch(e) {}
+      }
+    });
+  };
+})();
+
+// Fix: procedure mutator leaks stale variable when renaming a parameter.
+// Patch compose() on both procedure block types — compose is called on every
+// mutator change, so we compare oldArgs vs newArgs and delete orphaned variables
+// that are no longer referenced by any procedure in the workspace.
+(function patchProceduresCompose() {
+  ["procedures_defnoreturn", "procedures_defreturn"].forEach(function(type) {
+    var proto = Blockly.Blocks[type];
+    if (!proto || !proto.compose) return;
+    var origCompose = proto.compose;
+    proto.compose = function(a) {
+      var oldArgs = Array.isArray(this.arguments_) ? this.arguments_.slice() : [];
+      origCompose.call(this, a);
+      var newArgs = this.arguments_ || [];
+      var ws = this.workspace;
+      if (!ws || typeof ws.getAllBlocks !== "function") return;
+      var self = this;
+      var allBlocks = ws.getAllBlocks();
+      oldArgs.forEach(function(oldArg) {
+        if (newArgs.indexOf(oldArg) !== -1) return;
+        var v = ws.getVariable(oldArg, "");
+        if (!v) return;
+        var stillUsed = allBlocks.some(function(b) {
+          return b !== self &&
+                 (b.type === "procedures_defnoreturn" || b.type === "procedures_defreturn") &&
+                 Array.isArray(b.arguments_) && b.arguments_.indexOf(oldArg) !== -1;
+        });
+        if (!stillUsed) {
+          try { ws.deleteVariableById(v.getId()); } catch(e) { /* variable protected, skip */ }
+        }
+      });
+    };
+  });
+})();
 import util from "@/engine/utils";
 const fs = require("fs");
 import plug from "@/engine/PluginManager";
@@ -620,6 +738,7 @@ const WORKSPACE_SYNC_EVENT_TYPES = new Set(
     Blockly.Events.VAR_RENAME,
   ].filter((t) => t != null)
 );
+const ENABLE_WORKSPACE_STRUCTURE_HINT = false;
 
 /* NOTE: comment cleaned (garbled encoding). */
 const DEFAULT_ARDUINO_TEMPLATE = `void setup() {
@@ -676,7 +795,8 @@ const renderBlock = function (blocks, level = 1) {
       ) {
         let insideBlock = renderBlock(element.blocks, level + 1);
         let custom = element.custom ? `custom="${element.custom}" ` : "";
-        res += `<category name="${element.name}" ${custom}icon="${element.icon}">${insideBlock}</category>`;
+        let subColour = element.color ? `colour="${element.color}" ` : "";
+        res += `<category name="${element.name}" ${subColour}${custom}icon="${element.icon}">${insideBlock}</category>`;
       } else if (typeof element === "object" && "mutation" in element) {
         let objKey = [];
         Object.keys(element.mutation).forEach((key) => {
@@ -1102,7 +1222,13 @@ const loadAndRenderPluginsBlock = function (Blockly, boardInfo, pluginInfo) {
       });
     });
     if (fs.existsSync(`${pluginBlockDirectory}/config.js`)) {
-      let blockConfig = util.requireFunc(`${pluginBlockDirectory}/config.js`);
+      var _pluginCfgPath = `${pluginBlockDirectory}/config.js`;
+      Object.keys(util.requireFunc.cache || {}).forEach(function(k) {
+        if (k === _pluginCfgPath || k.replace(/\\/g, '/') === _pluginCfgPath.replace(/\\/g, '/')) {
+          delete util.requireFunc.cache[k];
+        }
+      });
+      let blockConfig = util.requireFunc(_pluginCfgPath);
       catStr += renderBlock(blockConfig);
     } else {
       let name = cat.category.name.en
@@ -1116,9 +1242,10 @@ const loadAndRenderPluginsBlock = function (Blockly, boardInfo, pluginInfo) {
 };
 
 const mergeBlockConfig = function (blockConfig) {
+  blockConfig.base_blocks = blockConfig.base_blocks || [];
+  blockConfig.blocks = blockConfig.blocks || [];
   blockConfig.base_blocks.sort((a, b) => (a.index > b.index ? 1 : -1));
-  blockConfig.blocks &&
-    blockConfig.blocks.sort((a, b) => (a.index > b.index ? 1 : -1));
+  blockConfig.blocks.sort((a, b) => (a.index > b.index ? 1 : -1));
   for (let i in blockConfig.base_blocks) {
     let el = blockConfig.base_blocks[i];
     let name = el.name;
@@ -1200,13 +1327,15 @@ const mergeBlockConfig = function (blockConfig) {
 
 const loadBlock = function (boardInfo) {
   let boardBlockFile = `${boardInfo.dir}/block/config.js`;
-  let platformBlockFile = `${util.platformDir}/${boardInfo.platform}/block/config.js`;
+  let platformBlockFile = `${util.resolvePlatformDir(boardInfo.platform)}/block/config.js`;
   Object.keys(util.requireFunc.cache).map((file) => {
     if (file.endsWith("block\\config.js") || file.endsWith("block/config.js")) {
       delete util.requireFunc.cache[file];
     }
   });
-  let platformBlocks = util.requireFunc(platformBlockFile);
+  let platformBlocks = util.fs.existsSync(platformBlockFile)
+    ? util.requireFunc(platformBlockFile)
+    : {};
   let boardBlocks = util.fs.existsSync(boardBlockFile)
     ? util.requireFunc(boardBlockFile)
     : {};
@@ -1217,7 +1346,7 @@ const loadBlock = function (boardInfo) {
 const initBlockly = function (boardInfo) {
   let platformName = boardInfo.platform;
   let blockyDir = `${boardInfo.dir}/block`;
-  let platformBlockDir = `${util.platformDir}/${platformName}/block`;
+  let platformBlockDir = `${util.resolvePlatformDir(platformName)}/block`;
   const normalizePath = (p) => String(p || "").replace(/\\/g, "/");
   const boardBlockDirNorm = normalizePath(blockyDir) + "/";
   const platformBlockDirNorm = normalizePath(platformBlockDir) + "/";
@@ -1234,9 +1363,9 @@ const initBlockly = function (boardInfo) {
     }
   });
 
-  let platformBlockFile = util.fs
-    .readdirSync(platformBlockDir)
-    .map((obj) => `${platformBlockDir}/${obj}`);
+  let platformBlockFile = util.fs.existsSync(platformBlockDir)
+    ? util.fs.readdirSync(platformBlockDir).map((obj) => `${platformBlockDir}/${obj}`)
+    : [];
   platformBlockFile.sort(function (a, b) {
     return a.length - b.length;
   });
@@ -1306,6 +1435,7 @@ export default {
       variable_name: "",
       variableMessage: "Variable Name",
       validated: false,
+      _variableCallback: null,
       variable_name_validator: (value) => {
         const pattern =
           /^([A-Za-z_\u0E00-\u0E7F])([A-Za-z0-9_\u0E00-\u0E7F]*)$/;
@@ -1366,6 +1496,9 @@ export default {
       _workspaceSyncTimer: null,
       _blockXmlSyncTimer: null,
       _previewSyncTimer: null,
+      _workspaceSyncSeq: 0,
+      _blockXmlSyncSeq: 0,
+      _previewSyncSeq: 0,
       _resizeRaf: null,
       _toolboxMutationRaf: null,
       _toolboxDragColorTimer: null,
@@ -1417,6 +1550,20 @@ export default {
       flyoutHScrollTop: 0,
       flyoutHScrollLeft: 0,
       flyoutHScrollWidth: 0,
+      flyoutResizeHandleVisible: false,
+      flyoutPanelTop: 0,
+      flyoutPanelLeft: 0,
+      flyoutPanelWidth: 0,
+      flyoutPanelHeight: 0,
+      flyoutUserWidth: 0,
+      flyoutUserWidthMin: 260,
+      flyoutUserWidthMax: 1500,
+      _flyoutResizeActive: false,
+      _flyoutResizeStartX: 0,
+      _flyoutResizeStartWidth: 0,
+      _flyoutResizeMoveHandler: null,
+      _flyoutResizeUpHandler: null,
+      _flyoutResizeRaf: null,
       mutatorColorPanelVisible: false,
       mutatorColorPanelGroup: "",
       mutatorColorPanelTitle: "",
@@ -1466,6 +1613,8 @@ export default {
       _lastViewportCullAt: 0,
       _workspaceStructureHintTimer: null,
       _lastWorkspaceStructureHintAt: 0,
+      _workspaceBgImageApplied: "",
+      _lowSpecDeviceCache: null,
     };
   },
 
@@ -1556,13 +1705,54 @@ export default {
         Math.min(100, Number(this.mutatorColorWheelSaturation || 0))
       );
       const radiusPercent = (s / 100) * 50;
-      const rad = (h * Math.PI) / 180;
+      // Hue is true HSL (0°=RED=top of wheel). Convert back to atan2 coords (0°=right).
+      const rad = ((h - 90) * Math.PI) / 180;
       const x = 50 + Math.cos(rad) * radiusPercent;
       const y = 50 + Math.sin(rad) * radiusPercent;
       return {
         left: `calc(${x}% - 6px)`,
         top: `calc(${y}% - 6px)`,
       };
+    },
+  },
+  watch: {
+    "$global.setting.blocklyBrightness"(value) {
+      this._applyBlocklyBrightness(value);
+    },
+    "$global.setting.workspaceBgImage"(value) {
+      const normalized = this._normalizeWorkspaceBgImage(value || "");
+      if (
+        this.$global &&
+        this.$global.setting &&
+        this.$global.setting.workspaceBgImage !== normalized
+      ) {
+        this.$set(this.$global.setting, "workspaceBgImage", normalized);
+        return;
+      }
+      this._applyWorkspaceBackgroundImage(normalized);
+      const darkOn = !!(
+        this.$global &&
+        this.$global.setting &&
+        this.$global.setting.editorDark
+      );
+      this.applyEditorDark(darkOn);
+    },
+    "$global.editor.rawCodeMode"(enabled) {
+      const isRawMode = !!enabled;
+      if (isRawMode) {
+        this._syncDualModeEditorContent();
+        return;
+      }
+      if (!this.$global || !this.$global.editor) return;
+      if (this.$global.editor.mode < 3 && this.workspace) {
+        try {
+          this.$global.editor.rawCode = Blockly.JavaScript.workspaceToCode(
+            this.workspace
+          );
+          this._lastWorkspaceCodeSyncAt = Date.now();
+        } catch (_) {}
+      }
+      this._refreshPreviewFromCurrentRawCode("raw-mode-toggle");
     },
   },
 
@@ -1582,6 +1772,7 @@ export default {
     this.$global.$on("save-active-tab", this.saveActiveTab);
     this.$global.$on("save-active-tab-as", this.saveActiveTabAs);
     this.$global.$on("save-all-tabs", this.saveAllTabs);
+    this.$global.$on("_block-file-saved-as", this._onBlockFileSavedAs);
 
     // NOTE: comment cleaned (garbled encoding).
     this.$global.$on("compile-begin", this._syncHeaderTabsIntoBoardInclude);
@@ -1774,6 +1965,12 @@ export default {
     this._blockSearchHotkeyHandler = (ev) => {
       if (!ev) return;
       const key = String(ev.key || "").toLowerCase();
+      if (this.blockSearchDialog && key === "escape") {
+        ev.preventDefault();
+        ev.stopPropagation();
+        this.closeBlockSearchDialog();
+        return;
+      }
       if ((ev.ctrlKey || ev.metaKey) && key === "f") {
         ev.preventDefault();
         this.openBlockSearchDialog();
@@ -1785,6 +1982,17 @@ export default {
     this.applyEditorDark(!!this.$global.setting.editorDark);
     if (this.$global && this.$global.setting) {
       this.$delete(this.$global.setting, "performanceMode");
+      this.$delete(this.$global.setting, "lowSpecAggressive");
+      const normalizedWorkspaceBg = this._normalizeWorkspaceBgImage(
+        this.$global.setting.workspaceBgImage || ""
+      );
+      if (this.$global.setting.workspaceBgImage !== normalizedWorkspaceBg) {
+        this.$set(
+          this.$global.setting,
+          "workspaceBgImage",
+          normalizedWorkspaceBg
+        );
+      }
     }
     this._adaptivePerfEnabled = true;
     this._syncAdaptivePerfModeClass(true);
@@ -1797,8 +2005,8 @@ export default {
     };
     this._patchFlyoutHorizontalScrollbarSupport();
     this._patchWorkspaceDragRafThrottle();
+    this._patchBlockDragRenderFix();
 
-    // NOTE: comment cleaned (garbled encoding).
     this.toolbox = document.getElementById("toolbox");
     this.workspace = Blockly.inject("blocklyDiv", {
       toolbox: this.toolbox,
@@ -1816,6 +2024,7 @@ export default {
     try {
       this.workspace.__kbideOwner = this;
     } catch (_) {}
+    this.$nextTick(() => this._tagSubcategoryRows());
     // NOTE: comment cleaned (garbled encoding).
     this._shadowUndoFixer = (e) => {
       if (!e) return;
@@ -1850,6 +2059,10 @@ export default {
           this._syncFlyoutBackgroundWithSelectedCategory(true)
         );
         this.$nextTick(() => this._installFlyoutInlineMutatorIconsHandler());
+        // recolor flyout blocks after Blockly populates them (catches cached instances)
+        setTimeout(() => {
+          this._recolorRenderedBlocksByCategory({ workspace: false, flyout: true });
+        }, 60);
       };
       toolboxEl.addEventListener("click", this._toolboxClickHandler);
 
@@ -1867,11 +2080,16 @@ export default {
         }, 16);
         this._scheduleSyncFlyoutHScrollBurst();
         this._scheduleRefreshInlineMutatorIconsBurst();
-        this.applyCategoryColorsProxy();
+        this.applyCategoryColorsProxy({ recolorWorkspace: false });
         this.$nextTick(() =>
           this._syncFlyoutBackgroundWithSelectedCategory(true)
         );
         this.$nextTick(() => this._installFlyoutInlineMutatorIconsHandler());
+        this.$nextTick(() => this._tagSubcategoryRows());
+        // recolor flyout blocks to fix blocks whose init colour bypasses the patch
+        setTimeout(() => {
+          this._recolorRenderedBlocksByCategory({ workspace: false, flyout: true });
+        }, 60);
       });
       this.toolboxObserver.observe(toolboxEl, {
         childList: true,
@@ -1978,6 +2196,29 @@ export default {
         event,
         this.workspace
       );
+      // On block drop (MOVE event, not mid-drag), Blockly calls render() immediately
+      // after firing the event, which resets text x attributes and causes a visible
+      // flicker before the scheduled timer re-applies the shift. Use queueMicrotask
+      // to re-apply the shift synchronously after render() but before the next paint.
+      if (
+        event.type === Blockly.Events.MOVE &&
+        touchedBlockIds.length > 0 &&
+        !this._blockDragArmed &&
+        !this._blockDragActive
+      ) {
+        const ids = touchedBlockIds.slice();
+        queueMicrotask(() => {
+          try {
+            if (!this || this._isDestroyed || this._isBeingDestroyed) return;
+            const ws = this.workspace;
+            if (!ws || typeof ws.getBlockById !== "function") return;
+            ids.forEach((id) => {
+              const block = ws.getBlockById(id);
+              if (block) this._ensureInlineMutatorColorIcons(block);
+            });
+          } catch (_) {}
+        });
+      }
       this._scheduleInlineMutatorIconRefresh({
         mainBlockIds: touchedBlockIds,
         delay: this._isLargeWorkspace() ? 120 : 40,
@@ -2076,6 +2317,12 @@ export default {
     const blocklyDiv = document.getElementById("blocklyDiv");
     if (blocklyDiv) {
       this._blocklyDivEl = blocklyDiv;
+      this._applyWorkspaceBackgroundImage();
+      this._applyBlocklyBrightness(
+        this.$global && this.$global.setting
+          ? this.$global.setting.blocklyBrightness
+          : 100
+      );
       blocklyDiv.addEventListener(
         "mousedown",
         this._blocklyMouseDownHandler,
@@ -2085,6 +2332,7 @@ export default {
       this._syncInteractionPerfClass(true);
     }
     this._docMouseUpHandler = () => {
+      this._stopFlyoutResizeDrag();
       this._stopToolboxDragColorWatch();
       const hadWorkspacePan = !!this._workspacePanActive;
       const hadBlockDrag = !!this._blockDragActive;
@@ -2099,6 +2347,19 @@ export default {
       this._syncInteractionPerfClass();
       if (!hadInteraction) return;
       this._suppressHeavyUntil = Date.now() + 60;
+      // After a block drag, Blockly's handleUp (bubble phase) runs AFTER this capture
+      // handler and calls render() on connected parent blocks (e.g. the if-block when
+      // a condition block is connected/disconnected), resetting their text x attributes.
+      // Schedule a microtask that runs after handleUp completes but before the browser
+      // paints — this refreshes all inline-icon blocks and eliminates the visible flicker.
+      if (hadBlockDrag) {
+        queueMicrotask(() => {
+          try {
+            if (!this || this._isDestroyed || this._isBeingDestroyed) return;
+            this._refreshInlineMutatorColorIconsInWorkspace(this.workspace, null);
+          } catch (_) {}
+        });
+      }
       this._endInteractionFreeze({
         didBlockDrag: hadBlockDrag,
       });
@@ -2115,8 +2376,13 @@ export default {
     this.workspace.addChangeListener(this.updatecode);
     this._patchScopedWorkspaceToCode();
     this._patchMutatorVisibilityHook();
+    this._patchMutatorFlyoutReflow();
     this._patchMutatorBubbleColorHook();
     this._patchMutatorRuntimeThrottle();
+    this._patchContextMenuCallbackFactory();
+    this._patchWorkspaceToDom();
+    this._patchGestureSetTargetBlock();
+    this._patchProcedureCallerRemoveInput();
     Blockly.svgResize(this.workspace);
     this.workspace.scrollCenter();
     this._scheduleViewportCulling(120);
@@ -2140,6 +2406,9 @@ export default {
       // Low-frequency watchdog to recover icon alignment after rare Blockly UI skips.
       if (
         this._mutatorOpen ||
+        this._blockDragArmed ||
+        this._blockDragActive ||
+        this._workspacePanActive ||
         this._isHeavyWorkSuppressed() ||
         this._isInteractionFreezePending()
       ) {
@@ -2161,13 +2430,8 @@ export default {
     Blockly.prompt = function (message, defaultValue, callback) {
       self.variable_name = defaultValue || "";
       self.variableMessage = message || "Variable Name";
-      self.$refs.variableOK.$on("click", function () {
-        let new_val = self.variable_name;
-        if (new_val && new_val !== "" && self.validated) callback(new_val);
-        else callback(null);
-        self.$refs.variableOK.$off("click");
-        self.variableDialog = false;
-      });
+      self.validated = false;
+      self._variableCallback = callback;
       self.variableDialog = true;
     };
     Blockly.music = function (notes, cb) {
@@ -2196,8 +2460,10 @@ export default {
     };
 
     this.$global.$on("theme-change", this.onThemeChange);
+    this.$global.$on("workspace-bg-change", this._onWorkspaceBgChange);
     this.$global.$on("panel-resize", this.onResizePanel);
     this.$global.$on("board-change", this.onBoardChange);
+    this.$global.$on("editor-force-sync", this._syncBlockXmlNow);
 
     // NOTE: comment cleaned (garbled encoding).
     this.workspace.updateToolbox(this.toolbox);
@@ -2249,9 +2515,41 @@ export default {
     // NOTE: comment cleaned (garbled encoding).
     this._boundBeforeUnload = this.onBeforeUnloadHandler.bind(this);
     window.addEventListener("beforeunload", this._boundBeforeUnload);
+
+    this._blockCodeAutoSaveTimer = setInterval(() => {
+      try {
+        if (
+          this.$global &&
+          this.$global.editor &&
+          this.$global.editor.mode < 3 &&
+          this.$global.editor.blockCode
+        ) {
+          localStorage.setItem(
+            "editor.blockCode",
+            JSON.stringify(this.$global.editor.blockCode)
+          );
+        }
+      } catch (e) {
+        if (e && e.name === "QuotaExceededError") {
+          if (this.$global && this.$global.ui && this.$global.ui.snackbar) {
+            this.$global.ui.snackbar(
+              "พื้นที่จัดเก็บเต็ม — บันทึกอัตโนมัติล้มเหลว กรุณาบันทึกไฟล์เพื่อป้องกันข้อมูลสูญหาย",
+              "error"
+            );
+          }
+          console.error("[autoSaveTimer] QuotaExceededError:", e);
+        }
+      }
+    }, 30000);
   },
 
   beforeDestroy() {
+    try {
+      if (this._blockCodeAutoSaveTimer) {
+        clearInterval(this._blockCodeAutoSaveTimer);
+        this._blockCodeAutoSaveTimer = null;
+      }
+    } catch (_) {}
     try {
       if (this.__sessionTimer) {
         clearTimeout(this.__sessionTimer);
@@ -2280,16 +2578,19 @@ export default {
       this._boundBeforeUnload = null;
     }
 
+    this.$global.$off("editor-force-sync", this._syncBlockXmlNow);
     this.$global.$off("editor-set-dark", this.applyEditorDark);
     this.$global.$off("text-tabs-init", this.initTextTabs);
     this.$global.$off("monaco-relayout", this._monacoRelayout);
     this.$global.$off("save-active-tab", this.saveActiveTab);
     this.$global.$off("save-active-tab-as", this.saveActiveTabAs);
     this.$global.$off("save-all-tabs", this.saveAllTabs);
+    this.$global.$off("_block-file-saved-as", this._onBlockFileSavedAs);
     this.$global.$off("compile-begin", this._syncHeaderTabsIntoBoardInclude);
     this.$global.$off("compile-begin", this._onCompileBeginScopeGuard);
     this.$global.$off("mutator-colors-change", this._onMutatorColorsChange);
     this.$global.$off("theme-change", this.onThemeChange);
+    this.$global.$off("workspace-bg-change", this._onWorkspaceBgChange);
     this.$global.$off("panel-resize", this.onResizePanel);
     this.$global.$off("board-change", this.onBoardChange);
     this.$global.$off("editor-mode-change", this.onEditorModeChange);
@@ -2299,6 +2600,11 @@ export default {
     document.body.classList.remove("kbide-dark-page", "kbide-dark-toolbar");
     if (this._blocklyDivEl && this._blocklyDivEl.classList) {
       this._blocklyDivEl.classList.remove("kbide-interacting");
+      this._blocklyDivEl.classList.remove("kbide-workspace-bg-image");
+      this._blocklyDivEl.style.removeProperty("background-image");
+      this._blocklyDivEl.style.removeProperty("background-size");
+      this._blocklyDivEl.style.removeProperty("background-position");
+      this._blocklyDivEl.style.removeProperty("background-repeat");
     }
     this._interactionPerfClassApplied = false;
     this.$global.$off("editor-diagnostics", this.onEditorDiagnostics);
@@ -2328,6 +2634,20 @@ export default {
     if (this._windowResizeHandler) {
       window.removeEventListener("resize", this._windowResizeHandler, true);
       this._windowResizeHandler = null;
+    }
+    this._stopFlyoutResizeDrag(true);
+    if (this._flyoutResizeRaf) {
+      try {
+        if (
+          typeof window !== "undefined" &&
+          typeof window.cancelAnimationFrame === "function"
+        ) {
+          window.cancelAnimationFrame(this._flyoutResizeRaf);
+        } else {
+          clearTimeout(this._flyoutResizeRaf);
+        }
+      } catch (_) {}
+      this._flyoutResizeRaf = null;
     }
     if (this.workspace && this._workspaceUIHandler) {
       try {
@@ -2640,11 +2960,30 @@ export default {
     },
     _endBulkWorkspaceLoad() {
       this._bulkWorkspaceLoad = false;
+      this._suppressHeavyUntil = 0;
       this._clearAutoDisabledBlocks();
       this._recolorRenderedBlocksByCategory();
-      this._queueWorkspaceSync(60);
+      this._forceDualModeSyncFromWorkspace("bulk-load-end");
+      this._queueWorkspaceSync(0);
+      setTimeout(() => {
+        if (this._bulkWorkspaceLoad) return;
+        this._forceDualModeSyncFromWorkspace("bulk-load-end-retry");
+        this._queueWorkspaceSync(40);
+      }, 180);
       this.scheduleApplyCategoryColors();
       this._scheduleAdaptivePerfModeSync(20);
+    },
+    _buildWorkspaceRawCode() {
+      try {
+        if (!this.workspace) return "";
+        return String(Blockly.JavaScript.workspaceToCode(this.workspace) || "");
+      } catch (_) {
+        try {
+          return String(Blockly.JavaScript.workspaceToCode(this.workspace) || "");
+        } catch (_) {
+          return "";
+        }
+      }
     },
     _getFlyoutWorkspace() {
       try {
@@ -3394,28 +3733,65 @@ export default {
         });
       } catch (_) {}
     },
+    // Cascade render(false) bottom-up through the block subtree starting from `block`.
+    // Called after a stack is dropped from container to workspace; Blockly only runs
+    // render() on the TOP block, leaving if-else C-shapes and all lower blocks with
+    // stale heights. Bottom-up order (children before parent) ensures each block's
+    // getHeightWidth() uses freshly computed child heights when the parent renders.
+    _renderBlockDownward(block, visited = new Set()) {
+      try {
+        if (!block || !block.rendered || typeof block.render !== "function") return;
+        const bid = block.id;
+        if (!bid || visited.has(bid)) return;
+        visited.add(bid);
+        // Recurse into value inputs (their heights affect the parent's inline row height)
+        if (Array.isArray(block.inputList)) {
+          for (let i = 0; i < block.inputList.length; i++) {
+            const inp = block.inputList[i];
+            if (!inp || !inp.connection) continue;
+            const target =
+              inp.connection.isConnected && inp.connection.isConnected()
+                ? inp.connection.targetBlock()
+                : null;
+            if (!target) continue;
+            // NEXT_STATEMENT (3): recurse entire chain inside statement input
+            if (inp.type === 3) {
+              let inner = target;
+              while (inner) {
+                this._renderBlockDownward(inner, visited);
+                const nc = inner.nextConnection;
+                inner =
+                  nc && nc.isConnected && nc.isConnected()
+                    ? nc.targetBlock()
+                    : null;
+              }
+            } else {
+              // INPUT_VALUE (1): render value block so its height is up to date
+              this._renderBlockDownward(target, visited);
+            }
+          }
+        }
+        // Recurse into the next block in the chain (child before this block)
+        const nc = block.nextConnection;
+        const next =
+          nc && nc.isConnected && nc.isConnected() ? nc.targetBlock() : null;
+        if (next) this._renderBlockDownward(next, visited);
+        // NOW render this block (all children already rendered → correct heights)
+        block.render(false);
+      } catch (_) {}
+    },
     _applyShiftToSvgTextElement(el, shiftX = 0) {
       try {
-        if (!el || !el.getAttribute || !el.setAttribute) return;
-        const current = Number(el.getAttribute("x") || "0");
-        let base = el.getAttribute("data-kbide-base-x");
-        if (base == null) {
-          base = Number.isFinite(current) ? String(current) : "0";
-          el.setAttribute("data-kbide-base-x", base);
-        }
-        const baseNum = Number(base);
-        const next =
-          (Number.isFinite(baseNum) ? baseNum : 0) + Number(shiftX || 0);
-        el.setAttribute("x", String(next));
+        if (!el || !el.setAttribute) return;
+        // Use SVG `dx` attribute — Blockly never modifies dx (only x), so this
+        // shift survives block render() calls without needing timing hacks.
+        el.setAttribute("dx", String(Number(shiftX || 0)));
       } catch (_) {}
     },
     _resetShiftToSvgTextElement(el) {
       try {
-        if (!el || !el.getAttribute || !el.setAttribute) return;
-        const base = el.getAttribute("data-kbide-base-x");
-        if (base == null) return;
-        el.setAttribute("x", base);
-        el.removeAttribute("data-kbide-base-x");
+        if (!el || !el.removeAttribute) return;
+        el.removeAttribute("dx");
       } catch (_) {}
     },
     _applyInlineMutatorSvgTextShift(
@@ -3490,58 +3866,18 @@ export default {
           return;
         }
         const isFunctionMutator = this._isInlineMutatorFunctionBlock(block);
-        const transformedNodes = new Set();
-        block.inputList.forEach((input) => {
-          const fieldRow =
-            input && Array.isArray(input.fieldRow) ? input.fieldRow : [];
-          fieldRow.forEach((field) => {
-            const fieldNode = this._getInlineMutatorFieldTransformNode(field);
-            if (
-              !fieldNode ||
-              !fieldNode.getAttribute ||
-              !fieldNode.setAttribute ||
-              transformedNodes.has(fieldNode)
-            ) {
-              return;
-            }
-            transformedNodes.add(fieldNode);
-            let baseTransform = fieldNode.getAttribute(
-              "data-kbide-base-transform"
-            );
-            if (baseTransform == null) {
-              baseTransform = String(fieldNode.getAttribute("transform") || "");
-              fieldNode.setAttribute(
-                "data-kbide-base-transform",
-                baseTransform
-              );
-            }
-            const xy = this._parseTranslateFromTransform(baseTransform);
-            const fieldShiftX = this._getInlineMutatorFieldShiftX(
-              block,
-              field,
-              shiftX
-            );
-            if (fieldShiftX !== 0) {
-              fieldNode.setAttribute(
-                "transform",
-                `translate(${xy.x + Number(fieldShiftX || 0)}, ${xy.y})`
-              );
-            } else {
-              fieldNode.setAttribute(
-                "transform",
-                `translate(${xy.x}, ${xy.y})`
-              );
-            }
-          });
-        });
-        // Ensure labels (if/to) move even on renderers that ignore fieldGroup transform.
+        // Apply the full combined shift (field-group + text) as a single dx value on the
+        // text/tspan elements. dx survives Blockly render() calls (Blockly only resets x,
+        // never dx). We cannot use CSS style.transform on the field <g> because in
+        // Chromium 94 / Electron 15 it overrides (rather than compounds with) the SVG
+        // transform attribute, displacing the entire field group to a wrong position.
         this._applyInlineMutatorSvgTextShift(
           block,
-          isFunctionMutator ? -10 : shiftX,
+          isFunctionMutator ? -10 : shiftX * 2,
           isFunctionMutator ? ["to"] : ["if", "to"]
         );
         if (!isFunctionMutator) {
-          this._applyInlineMutatorSvgTextShift(block, Number(shiftX || 0) - 1, [
+          this._applyInlineMutatorSvgTextShift(block, Number(shiftX || 0) * 2 - 1, [
             "if",
           ]);
         }
@@ -3647,13 +3983,10 @@ export default {
               return;
             }
             transformedNodes.add(fieldNode);
-            const baseTransform = fieldNode.getAttribute(
-              "data-kbide-base-transform"
-            );
-            if (baseTransform != null) {
-              fieldNode.setAttribute("transform", baseTransform);
-              fieldNode.removeAttribute("data-kbide-base-transform");
+            if (fieldNode.style) {
+              fieldNode.style.transform = "";
             }
+            fieldNode.removeAttribute("data-kbide-base-transform");
           });
         });
         this._resetInlineMutatorSvgTextShift(block);
@@ -4047,15 +4380,18 @@ export default {
           if (this._flyoutInlineMutatorRefreshTimer) {
             clearTimeout(this._flyoutInlineMutatorRefreshTimer);
           }
-          this._flyoutInlineMutatorRefreshTimer = setTimeout(() => {
-            this._recolorWorkspaceByCategory(flyoutWs);
-            this._scheduleInlineMutatorIconRefresh({
-              flyoutBlockIds: [],
-              delay: this._isLargeWorkspace() ? 120 : 40,
-              flyoutFull: true,
-            });
-            this._flyoutInlineMutatorRefreshTimer = null;
-          }, this._isLargeWorkspace() ? 140 : 40);
+          this._flyoutInlineMutatorRefreshTimer = setTimeout(
+            () => {
+              this._recolorWorkspaceByCategory(flyoutWs);
+              this._scheduleInlineMutatorIconRefresh({
+                flyoutBlockIds: [],
+                delay: this._isLargeWorkspace() ? 120 : 40,
+                flyoutFull: true,
+              });
+              this._flyoutInlineMutatorRefreshTimer = null;
+            },
+            this._isLargeWorkspace() ? 140 : 40
+          );
         };
         flyoutWs.addChangeListener(this._flyoutInlineMutatorIconsHandler);
         this._flyoutInlineMutatorWorkspace = flyoutWs;
@@ -4152,8 +4488,11 @@ export default {
         if (opts.flyoutFull === true)
           this._inlineMutatorIconsForceFlyoutFull = true;
         if (
-          this._isPerformanceModeEnabled() &&
-          (this._isHeavyWorkSuppressed() || this._isInteractionFreezePending())
+          this._blockDragArmed ||
+          this._blockDragActive ||
+          this._workspacePanActive ||
+          (this._isPerformanceModeEnabled() &&
+            (this._isHeavyWorkSuppressed() || this._isInteractionFreezePending()))
         ) {
           return;
         }
@@ -4161,6 +4500,15 @@ export default {
         clearTimeout(this._inlineMutatorIconsRefreshTimer);
         this._inlineMutatorIconsRefreshTimer = setTimeout(() => {
           this._inlineMutatorIconsRefreshTimer = null;
+          if (
+            this._blockDragArmed ||
+            this._blockDragActive ||
+            this._workspacePanActive
+          ) {
+            this._inlineMutatorIconsForceMainFull = true;
+            this._inlineMutatorIconsForceFlyoutFull = true;
+            return;
+          }
           const refreshMainIds = this._inlineMutatorIconsForceMainFull
             ? null
             : Array.from(this._inlineMutatorIconsPendingMainIds || []);
@@ -4190,7 +4538,13 @@ export default {
         }
         const perf = this._getWorkspacePerfProfile();
         this._scheduleInlineMutatorIconRefresh({
-          delay: perf.isExtreme ? 260 : perf.isHuge ? 160 : perf.isLarge ? 120 : 20,
+          delay: perf.isExtreme
+            ? 260
+            : perf.isHuge
+            ? 160
+            : perf.isLarge
+            ? 120
+            : 20,
           full: true,
           flyoutFull: true,
         });
@@ -4338,6 +4692,30 @@ export default {
         if (!root) return;
         const bubbleCanvas = root.querySelector(".blocklyBubbleCanvas");
         if (!bubbleCanvas) return;
+
+        const dark = document.body.classList.contains("kbide-dark-page");
+        const colors = dark
+          ? {
+              bubbleFill: "#1e2535",
+              bubbleStroke: "rgba(72, 108, 172, 0.7)",
+              bubbleStrokeWidth: "1.5px",
+              arrowStrokeWidth: "1.2px",
+              flyoutFill: "#161c2b",  /* left palette — deepest dark */
+              mainFill: "#202b40",    /* right workspace — slightly lighter */
+              scrollbarBg: "rgba(255,255,255,0.07)",
+              scrollbarHandle: "rgba(130,155,205,0.38)",
+            }
+          : {
+              bubbleFill: "#f8fbff",
+              bubbleStroke: "rgba(126, 168, 220, 0.9)",
+              bubbleStrokeWidth: "2px",
+              arrowStrokeWidth: "1.6px",
+              flyoutFill: "#edf4ff",
+              mainFill: "#ffffff",
+              scrollbarBg: "rgba(106, 133, 171, 0.18)",
+              scrollbarHandle: "rgba(68, 92, 132, 0.42)",
+            };
+
         const mutatorRoots = bubbleCanvas.querySelectorAll(
           ".blocklyMutatorBackground"
         );
@@ -4358,67 +4736,84 @@ export default {
               .querySelectorAll("rect.blocklyDraggable")
               .forEach((el) => {
                 if (!el || !el.style) return;
-                el.style.setProperty("fill", "#f8fbff", "important");
-                el.style.setProperty(
-                  "stroke",
-                  "rgba(126, 168, 220, 0.9)",
-                  "important"
-                );
-                el.style.setProperty("stroke-width", "2px", "important");
+                el.style.setProperty("fill", colors.bubbleFill, "important");
+                el.style.setProperty("stroke", colors.bubbleStroke, "important");
+                el.style.setProperty("stroke-width", colors.bubbleStrokeWidth, "important");
                 el.setAttribute("rx", "8");
                 el.setAttribute("ry", "8");
               });
 
             bubbleGroup.querySelectorAll("g[filter] > path").forEach((el) => {
               if (!el || !el.style) return;
-              el.style.setProperty("fill", "#f8fbff", "important");
-              el.style.setProperty(
-                "stroke",
-                "rgba(126, 168, 220, 0.9)",
-                "important"
-              );
-              el.style.setProperty("stroke-width", "1.6px", "important");
+              el.style.setProperty("fill", colors.bubbleFill, "important");
+              el.style.setProperty("stroke", colors.bubbleStroke, "important");
+              el.style.setProperty("stroke-width", colors.arrowStrokeWidth, "important");
             });
 
             mutatorRoot
               .querySelectorAll(".blocklyFlyoutBackground")
               .forEach((el) => {
                 if (!el || !el.style) return;
-                el.style.setProperty("fill", "#edf4ff", "important");
-                el.style.setProperty("fill-opacity", "0.98", "important");
+                el.style.setProperty("fill", colors.flyoutFill, "important");
+                el.style.setProperty("fill-opacity", "1", "important");
               });
 
             mutatorRoot
               .querySelectorAll(".blocklyMainBackground")
               .forEach((el) => {
                 if (!el || !el.style) return;
-                el.style.setProperty("fill", "#ffffff", "important");
-                el.style.setProperty("fill-opacity", "0.98", "important");
+                el.style.setProperty("fill", colors.mainFill, "important");
+                el.style.setProperty("fill-opacity", "1", "important");
               });
 
             mutatorRoot
               .querySelectorAll(".blocklyScrollbarBackground")
               .forEach((el) => {
                 if (!el || !el.style) return;
-                el.style.setProperty(
-                  "fill",
-                  "rgba(106, 133, 171, 0.18)",
-                  "important"
-                );
+                el.style.setProperty("fill", colors.scrollbarBg, "important");
               });
 
             mutatorRoot
               .querySelectorAll(".blocklyScrollbarHandle")
               .forEach((el) => {
                 if (!el || !el.style) return;
-                el.style.setProperty(
-                  "fill",
-                  "rgba(68, 92, 132, 0.42)",
-                  "important"
-                );
+                el.style.setProperty("fill", colors.scrollbarHandle, "important");
               });
           } catch (_) {}
         });
+      } catch (_) {}
+    },
+    _compactMutatorPopup(mutatorRef) {
+      try {
+        if (!this._mutatorOpen) return;
+        let mutator = mutatorRef || null;
+        if (!mutator) {
+          const ws = this.workspace;
+          if (ws && typeof ws.getAllBlocks === "function") {
+            for (const b of ws.getAllBlocks(false)) {
+              if (b.mutator && b.mutator.isVisible && b.mutator.isVisible()) {
+                mutator = b.mutator;
+                break;
+              }
+            }
+          }
+        }
+        if (!mutator) return;
+        if (!mutator.isVisible() || !mutator.workspace_ || !mutator.rootBlock_) return;
+
+        const flyout = mutator.workspace_.flyout_;
+        if (!flyout) return;
+        const flyoutWidth = flyout.width_ || 0;
+        if (flyoutWidth <= 0) return;
+
+        // Move workspace root block close to flyout edge (safe — doesn't break coordinate system)
+        const rootBlock = mutator.rootBlock_;
+        const currentXY = rootBlock.getRelativeToSurfaceXY();
+        const desiredX = flyoutWidth + 4;
+        const deltaX = desiredX - currentXY.x;
+        if (Math.abs(deltaX) >= 2) {
+          rootBlock.moveBy(deltaX, 0);
+        }
       } catch (_) {}
     },
     _startMutatorColorPanelWatch() {
@@ -4709,6 +5104,8 @@ export default {
         const sat = Math.max(0, Math.min(100, (dist / radius) * 100));
         let deg = (Math.atan2(dy, dx) * 180) / Math.PI;
         if (deg < 0) deg += 360;
+        // atan2: 0°=right. CSS conic-gradient: 0°=top (RED). Offset +90° to align.
+        deg = (deg + 90) % 360;
         this.mutatorColorWheelHue = Math.round(deg);
         this.mutatorColorWheelSaturation = Math.round(sat);
         this._applyMutatorColorWheelToCurrent();
@@ -4993,12 +5390,76 @@ export default {
               const viewWidth = Number(
                 (targetMetrics && targetMetrics.viewWidth) || 0
               );
+              const blocklyRoot = document.querySelector("#blocklyDiv");
+              const rootWidth = Number(
+                (blocklyRoot && blocklyRoot.clientWidth) || 0
+              );
+              const toolboxEl = document.querySelector(".blocklyToolboxDiv");
+              const toolboxWidth = Number(
+                (toolboxEl && toolboxEl.offsetWidth) || 0
+              );
+              const availableAfterToolbox =
+                rootWidth > 0
+                  ? Math.max(320, rootWidth - Math.max(0, toolboxWidth) - 12)
+                  : 0;
+              let contentWidthFromBlocks = 0;
+              const flyoutWs = this.workspace_ || null;
+              if (flyoutWs && typeof flyoutWs.getTopBlocks === "function") {
+                let maxRightUnits = 0;
+                flyoutWs.getTopBlocks(false).forEach((block) => {
+                  if (
+                    !block ||
+                    typeof block.getRelativeToSurfaceXY !== "function" ||
+                    typeof block.getHeightWidth !== "function"
+                  ) {
+                    return;
+                  }
+                  const xy = block.getRelativeToSurfaceXY();
+                  const hw = block.getHeightWidth();
+                  const right =
+                    Number((xy && xy.x) || 0) + Number((hw && hw.width) || 0);
+                  if (right > maxRightUnits) maxRightUnits = right;
+                });
+                const wsScale = Number((flyoutWs && flyoutWs.scale) || 1) || 1;
+                contentWidthFromBlocks = Math.ceil(maxRightUnits * wsScale + 56);
+              }
               const dynamicCap =
-                viewWidth > 0
-                  ? Math.max(300, Math.min(420, Math.floor(viewWidth * 0.32)))
-                  : 380;
+                availableAfterToolbox > 0
+                  ? Math.min(1400, availableAfterToolbox)
+                  : viewWidth > 0
+                    ? Math.max(420, Math.min(1200, Math.floor(viewWidth * 0.9)))
+                    : 900;
               const prevWidth = Number(this.width_ || 0);
-              const nextWidth = Math.min(prevWidth, dynamicCap);
+              const owner =
+                this.targetWorkspace_ && this.targetWorkspace_.__kbideOwner
+                  ? this.targetWorkspace_.__kbideOwner
+                  : null;
+              const requestedUserWidth = Number(
+                (owner && owner.flyoutUserWidth) || 0
+              );
+              const persistedUserWidth = Number(this.__kbideUserWidth || 0);
+              const manualWidth = Math.max(
+                0,
+                requestedUserWidth,
+                persistedUserWidth
+              );
+              let nextWidth = 0;
+              if (manualWidth > 0) {
+                nextWidth = Math.max(
+                  260,
+                  Math.min(Math.round(manualWidth), dynamicCap)
+                );
+                this.__kbideUserWidth = nextWidth;
+              } else {
+                const preferredWidth = Math.max(
+                  prevWidth,
+                  Number(contentWidthFromBlocks || 0)
+                );
+                nextWidth = Math.max(
+                  320,
+                  Math.min(preferredWidth, dynamicCap)
+                );
+              }
               if (
                 Number.isFinite(nextWidth) &&
                 nextWidth > 0 &&
@@ -5220,6 +5681,7 @@ export default {
         const flyout = this._getMainFlyout();
         if (!flyout) {
           this.flyoutHScrollVisible = false;
+          this.flyoutResizeHandleVisible = false;
           return;
         }
         const metrics =
@@ -5228,6 +5690,7 @@ export default {
             : null;
         if (!metrics) {
           this.flyoutHScrollVisible = false;
+          this.flyoutResizeHandleVisible = false;
           return;
         }
         const flyoutWs =
@@ -5235,7 +5698,16 @@ export default {
             ? flyout.getWorkspace()
             : flyout.workspace_ || null;
         let maxRightUnits = 0;
-        if (flyoutWs && typeof flyoutWs.getTopBlocks === "function") {
+        const perf = this._getWorkspacePerfProfile();
+        const skipExpensiveFlyoutMeasure =
+          this._isHeavyWorkSuppressed() ||
+          this._isInteractionFreezePending() ||
+          (perf && (perf.isHuge || perf.isExtreme));
+        if (
+          !skipExpensiveFlyoutMeasure &&
+          flyoutWs &&
+          typeof flyoutWs.getTopBlocks === "function"
+        ) {
           flyoutWs.getTopBlocks(false).forEach((block) => {
             if (
               !block ||
@@ -5254,6 +5726,7 @@ export default {
         const wsScale = Number((flyoutWs && flyoutWs.scale) || 1) || 1;
         let contentWidthFromBlocks = Math.ceil(maxRightUnits * wsScale + 24);
         if (
+          !skipExpensiveFlyoutMeasure &&
           flyoutWs &&
           typeof flyoutWs.getCanvas === "function" &&
           flyoutWs.getCanvas()
@@ -5343,6 +5816,10 @@ export default {
           140,
           Math.round(flyoutWidth - leftGap - rightGap)
         );
+        this.flyoutPanelTop = Math.max(0, Math.round(originY));
+        this.flyoutPanelLeft = Math.max(0, Math.round(originX));
+        this.flyoutPanelWidth = Math.max(0, Math.round(flyoutWidth));
+        this.flyoutPanelHeight = Math.max(0, Math.round(flyoutHeight));
         const topMax = Math.max(4, rootH - 22 - hScrollLift);
         this.flyoutHScrollTop = Math.max(4, Math.min(topMax, topRaw));
         this.flyoutHScrollLeft = Math.max(4, Math.min(rootW - 124, leftRaw));
@@ -5361,9 +5838,147 @@ export default {
           )
         );
         this.flyoutHScrollVisible = this.flyoutHScrollWidth > 80;
+        this.flyoutResizeHandleVisible =
+          this.$global &&
+          this.$global.editor &&
+          Number(this.$global.editor.mode || 1) <= 2 &&
+          this.flyoutPanelWidth > 120 &&
+          this.flyoutPanelHeight > 56;
       } catch (_) {
         this.flyoutHScrollVisible = false;
+        this.flyoutResizeHandleVisible = false;
       }
+    },
+    _getEventClientX(event) {
+      if (!event) return 0;
+      if (
+        event.touches &&
+        event.touches[0] &&
+        Number.isFinite(Number(event.touches[0].clientX))
+      ) {
+        return Number(event.touches[0].clientX);
+      }
+      if (
+        event.changedTouches &&
+        event.changedTouches[0] &&
+        Number.isFinite(Number(event.changedTouches[0].clientX))
+      ) {
+        return Number(event.changedTouches[0].clientX);
+      }
+      return Number(event.clientX || 0);
+    },
+    _scheduleApplyFlyoutUserWidth() {
+      if (this._flyoutResizeRaf) return;
+      const schedule =
+        typeof window !== "undefined" &&
+        typeof window.requestAnimationFrame === "function"
+          ? window.requestAnimationFrame.bind(window)
+          : (cb) => setTimeout(cb, 16);
+      this._flyoutResizeRaf = schedule(() => {
+        this._flyoutResizeRaf = null;
+        this._applyFlyoutUserWidthNow();
+      });
+    },
+    _applyFlyoutUserWidthNow() {
+      try {
+        if (this._flyoutResizePendingWidth != null) {
+          this.flyoutUserWidth = this._flyoutResizePendingWidth;
+          this._flyoutResizePendingWidth = null;
+        }
+        const flyout = this._getMainFlyout();
+        if (!flyout) return;
+        const root = document.getElementById("blocklyDiv");
+        const rootW = Number((root && root.clientWidth) || 0);
+        const left = Math.max(0, Number(this.flyoutPanelLeft || 0));
+        let maxWidth = Number(this.flyoutUserWidthMax || 1500);
+        if (rootW > 0) {
+          maxWidth = Math.max(
+            Number(this.flyoutUserWidthMin || 260),
+            Math.min(maxWidth, rootW - left - 10)
+          );
+        }
+        this.flyoutUserWidth = Math.max(
+          Number(this.flyoutUserWidthMin || 260),
+          Math.min(maxWidth, Math.round(Number(this.flyoutUserWidth || 0)))
+        );
+        flyout.__kbideUserWidth = Number(this.flyoutUserWidth || 0);
+        if (typeof flyout.reflow === "function") flyout.reflow();
+        if (flyout.scrollbar_ && typeof flyout.scrollbar_.resize === "function")
+          flyout.scrollbar_.resize();
+        if (flyout.__kbideHScroll && typeof flyout.__kbideHScroll.resize === "function")
+          flyout.__kbideHScroll.resize();
+        this._syncFlyoutHScrollUi();
+      } catch (_) {}
+    },
+    onFlyoutResizeHandleDown(event) {
+      try {
+        if (event && event.button != null && Number(event.button) !== 0) return;
+        const startWidth = Math.max(
+          Number(this.flyoutPanelWidth || 0),
+          Number(this.flyoutUserWidth || 0),
+          Number(this.flyoutUserWidthMin || 260)
+        );
+        this._flyoutResizeActive = true;
+        this._flyoutResizeStartX = this._getEventClientX(event);
+        this._flyoutResizeStartWidth = startWidth;
+        if (!this._flyoutResizeMoveHandler) {
+          this._flyoutResizeMoveHandler = (ev) => this.onFlyoutResizeHandleMove(ev);
+        }
+        if (!this._flyoutResizeUpHandler) {
+          this._flyoutResizeUpHandler = () => this._stopFlyoutResizeDrag();
+        }
+        document.addEventListener("mousemove", this._flyoutResizeMoveHandler, true);
+        document.addEventListener("mouseup", this._flyoutResizeUpHandler, true);
+        document.body.classList.add("kbide-flyout-resizing");
+      } catch (_) {}
+    },
+    onFlyoutResizeHandleMove(event) {
+      try {
+        if (!this._flyoutResizeActive) return;
+        const clientX = this._getEventClientX(event);
+        const dx = clientX - Number(this._flyoutResizeStartX || 0);
+        const minWidth = Number(this.flyoutUserWidthMin || 260);
+        let maxWidth = Number(this.flyoutUserWidthMax || 1500);
+        const root = document.getElementById("blocklyDiv");
+        const rootW = Number((root && root.clientWidth) || 0);
+        const left = Math.max(0, Number(this.flyoutPanelLeft || 0));
+        if (rootW > 0) {
+          maxWidth = Math.max(minWidth, Math.min(maxWidth, rootW - left - 10));
+        }
+        const nextWidth = Math.max(
+          minWidth,
+          Math.min(maxWidth, Number(this._flyoutResizeStartWidth || 0) + dx)
+        );
+        this._flyoutResizePendingWidth = Math.round(nextWidth);
+        this._scheduleApplyFlyoutUserWidth();
+      } catch (_) {}
+    },
+    _stopFlyoutResizeDrag(force = false) {
+      if (!this._flyoutResizeActive && !force) return;
+      this._flyoutResizeActive = false;
+      if (this._flyoutResizeMoveHandler) {
+        document.removeEventListener(
+          "mousemove",
+          this._flyoutResizeMoveHandler,
+          true
+        );
+      }
+      if (this._flyoutResizeUpHandler) {
+        document.removeEventListener("mouseup", this._flyoutResizeUpHandler, true);
+      }
+      document.body.classList.remove("kbide-flyout-resizing");
+      this._syncFlyoutHScrollUi();
+    },
+    resetFlyoutPanelWidth() {
+      this.flyoutUserWidth = 0;
+      try {
+        const flyout = this._getMainFlyout();
+        if (flyout) {
+          flyout.__kbideUserWidth = 0;
+          if (typeof flyout.reflow === "function") flyout.reflow();
+        }
+      } catch (_) {}
+      this._scheduleSyncFlyoutHScrollBurst();
     },
     onFlyoutHScrollInput() {
       try {
@@ -5440,11 +6055,12 @@ export default {
         this.flyoutHScrollValue = 0;
         this.$nextTick(() => this.onFlyoutHScrollInput());
 
-        // Keep flyout readable: neutral light base with only a subtle category tint.
+        // Keep flyout readable while making panel less opaque.
         const neutral = { r: 240, g: 245, b: 252 };
         const light = this._mixRgb(base, { r: 255, g: 255, b: 255 }, 0.62);
-        const toned = this._mixRgb(neutral, light, 0.28);
-        const alpha = 0.97;
+        const toned = this._mixRgb(neutral, light, 0.22);
+        const alpha = 0.84;
+        const flyoutFillOpacity = 0.86;
         const panelColor = `rgba(${toned.r}, ${toned.g}, ${toned.b}, ${alpha})`;
         const activeBg = `rgb(${base.r}, ${base.g}, ${base.b})`;
         const ring = `rgba(${light.r}, ${light.g}, ${light.b}, 1)`;
@@ -5462,7 +6078,11 @@ export default {
               if (inBubble) return;
             }
             el.style.setProperty("fill", panelColor, "important");
-            el.style.setProperty("fill-opacity", "1", "important");
+            el.style.setProperty(
+              "fill-opacity",
+              String(flyoutFillOpacity),
+              "important"
+            );
           } catch (_) {}
         });
         this._enableFlyoutHorizontalScrollbar();
@@ -5841,26 +6461,30 @@ export default {
         } catch (_) {}
       }
     },
-    _shouldRenderBlockSearchSvgPreview() {
+    _shouldRenderBlockSearchSvgPreview(resultIndex = 0) {
       try {
         const perf = this._getWorkspacePerfProfile();
         if (!perf.adaptiveEnabled) return true;
-        return !perf.isExtreme;
+        if (!perf.isExtreme) return true;
+        return Number(resultIndex) < 40;
       } catch (_) {
         return true;
       }
     },
-    getBlockSearchPreviewHtml(item) {
+    getBlockSearchPreviewHtml(item, resultIndex = 0) {
       const type = String((item && item.type) || "").trim();
       if (!type) return "";
       const xml = String((item && item.xml) || "").trim();
       const cache = this._blockSearchPreviewSvgCache || {};
-      const previewMode = this._shouldRenderBlockSearchSvgPreview()
-        ? "svg"
+      const previewMode = this._shouldRenderBlockSearchSvgPreview(resultIndex)
+        ? Number(resultIndex) < 40
+          ? "svg"
+          : "fallback"
         : "fallback";
+      const indexKey = Number(resultIndex) < 40 ? "top" : "rest";
       const cacheKey = xml
-        ? `${previewMode}|${type}|${xml.length}|${xml.slice(0, 80)}`
-        : `${previewMode}|${type}`;
+        ? `${previewMode}|${indexKey}|${type}|${xml.length}|${xml.slice(0, 80)}`
+        : `${previewMode}|${indexKey}|${type}`;
       if (Object.prototype.hasOwnProperty.call(cache, cacheKey)) {
         return cache[cacheKey];
       }
@@ -5868,7 +6492,10 @@ export default {
       let html = "";
       if (previewMode === "svg") {
         html = this._buildBlockSearchPreviewSvg(type, xml);
-      } else if (this._blockSearchPreviewWorkspace || this._blockSearchPreviewHost) {
+      } else if (
+        this._blockSearchPreviewWorkspace ||
+        this._blockSearchPreviewHost
+      ) {
         this._disposeBlockSearchPreviewWorkspace();
       }
       if (!html) {
@@ -5915,6 +6542,32 @@ export default {
         }, 80);
       });
       this.closeBlockSearchDialog();
+    },
+    _tagSubcategoryRows() {
+      try {
+        const toolbox = this.workspace && (
+          typeof this.workspace.getToolbox === "function"
+            ? this.workspace.getToolbox()
+            : this.workspace.toolbox_
+        );
+        if (!toolbox || !toolbox.tree_) return;
+        function tagNode(node, depth) {
+          const row = typeof node.getRowElement === "function"
+            ? node.getRowElement()
+            : (node.rowElement_ || null);
+          if (row) {
+            if (depth > 0) {
+              row.classList.add("kbide-subcategory-row");
+            } else {
+              row.classList.remove("kbide-subcategory-row");
+            }
+          }
+          const children = Array.isArray(node.children_) ? node.children_ : [];
+          children.forEach(function(child) { tagNode(child, depth + 1); });
+        }
+        const topLevel = Array.isArray(toolbox.tree_.children_) ? toolbox.tree_.children_ : [];
+        topLevel.forEach(function(node) { tagNode(node, 0); });
+      } catch (_) {}
     },
     _selectToolboxCategoryByName(categoryName) {
       try {
@@ -6367,7 +7020,6 @@ export default {
         });
         const filePath = chosen || null;
         if (!filePath) {
-          this._snackbar && this._snackbar("Canceled");
           return;
         }
 
@@ -7003,6 +7655,25 @@ export default {
         return false;
       }
     },
+    _onVariableDialogSave() {
+      const cb = this._variableCallback;
+      this._variableCallback = null;
+      this.variableDialog = false;
+      if (cb) {
+        const val = this.variable_name;
+        if (val && val !== "" && this.validated) cb(val);
+        else cb(null);
+      }
+      this.$nextTick(() => this.applyCategoryColorsProxy());
+    },
+    _onVariableDialogClose() {
+      const cb = this._variableCallback;
+      this._variableCallback = null;
+      this.variableDialog = false;
+      if (cb) cb(null);
+      this.$nextTick(() => this.applyCategoryColorsProxy());
+    },
+
     /* NOTE: comment cleaned (garbled encoding). */
     applyCategoryColorsProxy(options = {}) {
       try {
@@ -7357,12 +8028,24 @@ export default {
         try {
           const root = document.getElementById("blocklyDiv");
           if (!root) return;
+          const hasWorkspaceBg = !!this._getWorkspaceBgImageFromSetting();
           const mainBg = root.querySelector(".blocklyMainBackground");
           if (mainBg && mainBg.style) {
-            if (isOn) {
+            if (hasWorkspaceBg) {
+              mainBg.style.setProperty("fill", "transparent", "important");
+              if (typeof mainBg.setAttribute === "function") {
+                mainBg.setAttribute("fill", "transparent");
+              }
+            } else if (isOn) {
               mainBg.style.setProperty("fill", "#1f2430", "important");
+              if (typeof mainBg.setAttribute === "function") {
+                mainBg.setAttribute("fill", "#1f2430");
+              }
             } else {
               mainBg.style.removeProperty("fill");
+              if (typeof mainBg.removeAttribute === "function") {
+                mainBg.removeAttribute("fill");
+              }
             }
           }
           root.querySelectorAll(".blocklyGridPattern circle").forEach((el) => {
@@ -7370,6 +8053,7 @@ export default {
             if (isOn) el.style.setProperty("fill", "#5a647b", "important");
             else el.style.removeProperty("fill");
           });
+          this._applyWorkspaceBackgroundImage();
         } catch (_) {}
       };
       this.$nextTick(applySurface);
@@ -7493,7 +8177,6 @@ export default {
             this.$global.editor &&
             this.$global.editor.blockCode) ||
           "";
-
         var isEmptyDefault =
           rawBlockXml ===
           '<xml xmlns="http://www.w3.org/1999/xhtml"><variables></variables></xml>';
@@ -7545,9 +8228,49 @@ export default {
           try {
             this.workspace.clear();
             if (xmlNode && xmlNode.nodeType) {
-              Blockly.Xml.domToWorkspace(xmlNode, this.workspace);
+              var safeXml = xmlNode;
+              var strippedBlockTypes = [];
+              // Reset preserve flag each time we attempt a workspace load.
+              // Will be set to true below only if blocks are actually stripped.
+              this._preserveBlockCode = false;
+              try {
+                var cloned = xmlNode.cloneNode(true);
+                var allBlocks = cloned.querySelectorAll('block');
+                Array.prototype.forEach.call(allBlocks, function(el) {
+                  var type = el.getAttribute('type');
+                  if (type && !Blockly.Blocks[type] && el.parentNode) {
+                    strippedBlockTypes.push(type);
+                    el.parentNode.removeChild(el);
+                  }
+                });
+                safeXml = cloned;
+              } catch (_) {}
+              // If blocks were stripped (unknown types), preserve the ORIGINAL xml in
+              // localStorage so the next _syncBlockXmlNow doesn't permanently erase them.
+              if (strippedBlockTypes.length > 0) {
+                var originalXmlStr = (function() {
+                  try { return Blockly.Xml.domToText(xmlNode); } catch(_) { return null; }
+                })();
+                if (originalXmlStr) {
+                  try {
+                    localStorage.setItem("editor.blockCode", JSON.stringify(originalXmlStr));
+                    if (this.$global && this.$global.editor) {
+                      this.$global.editor.blockCode = originalXmlStr;
+                    }
+                  } catch(_) {}
+                  // Suppress _syncBlockXmlNow until the user intentionally edits the workspace.
+                  // Using a semantic flag (not time-based) so deferred sync callbacks after the
+                  // 300ms _endBulkWorkspaceLoad cannot permanently overwrite the preserved XML.
+                  this._preserveBlockCode = true;
+                }
+                var uniqueTypes = strippedBlockTypes.filter(function(v, i, a) { return a.indexOf(v) === i; });
+                console.warn("[editor] safeXml stripped " + strippedBlockTypes.length + " block(s) with unknown types:", uniqueTypes);
+              }
+              Blockly.Xml.domToWorkspace(safeXml, this.workspace);
             }
             this._scheduleHideBrokenFieldImages(80);
+          } catch (xmlErr) {
+            console.warn("[editor] domToWorkspace error:", xmlErr && xmlErr.message || xmlErr);
           } finally {
             Blockly.Events.enable();
             Blockly.Events.setGroup(false);
@@ -7676,15 +8399,20 @@ export default {
       ).firstChild;
       this.toolbox = dom;
       this.workspace.updateToolbox(dom);
+      this.$nextTick(() => this._tagSubcategoryRows());
       this._rebuildBlockSearchItems(blocks);
 
       const boardDirectory = `${bi.dir}`;
-      const platformDir = `${util.platformDir}/${bi.platform}`;
+      const platformDir = util.resolvePlatformDir(bi.platform);
       const codegenModulePath = `${
         fs.existsSync(`${boardDirectory}/codegen.js`)
           ? boardDirectory
           : platformDir
       }/codegen`;
+      if (!fs.existsSync(`${codegenModulePath}.js`)) {
+        console.error(`[editor] codegen.js missing for platform "${bi.platform}" at ${codegenModulePath}.js`);
+        return;
+      }
       this.codegen = util.requireFunc(codegenModulePath);
       this._previewCodegenPath = String(codegenModulePath || "");
       this._refreshPreviewWorkerContext(bi);
@@ -7802,6 +8530,124 @@ export default {
       } catch (_) {}
     },
 
+    _normalizeWorkspaceBgImage(value) {
+      const raw = String(value || "").trim();
+      if (!raw) return "";
+      if (/^data:image\/[a-zA-Z0-9.+-]+;base64,/.test(raw)) return raw;
+      if (/^(https?:\/\/|file:\/\/|\/|\.\/|\.\.\/)/.test(raw)) return raw;
+      return "";
+    },
+    _getWorkspaceBgImageFromSetting() {
+      if (!this.$global || !this.$global.setting) return "";
+      const normalized = this._normalizeWorkspaceBgImage(
+        this.$global.setting.workspaceBgImage || ""
+      );
+      if (this.$global.setting.workspaceBgImage !== normalized) {
+        this.$set(this.$global.setting, "workspaceBgImage", normalized);
+      }
+      return normalized;
+    },
+    _applyBlocklyBrightness(value) {
+      const pct = Math.min(200, Math.max(10, Number(value) || 100));
+      // reduce saturation above 130% brightness to avoid neon look at high values
+      const sat = pct > 130 ? Math.round(Math.max(40, 200 - pct)) : 85;
+      const id = "kbide-blockly-brightness";
+      let style = document.getElementById(id);
+      if (!style) {
+        style = document.createElement("style");
+        style.id = id;
+        document.head.appendChild(style);
+      }
+      const f = `brightness(${pct}%) saturate(${sat}%)`;
+      // target SVG path shapes (not containers) so text nodes stay crisp
+      style.textContent = [
+        `#blocklyDiv .blocklyToolboxDiv { filter: ${f} !important; }`,
+        `#blocklyDiv .blocklyFlyout .blocklyPath { filter: ${f} !important; }`,
+        `#blocklyDiv .blocklyFlyout .blocklyPathDark { filter: ${f} !important; }`,
+        `#blocklyDiv .blocklyFlyout .blocklyPathLight { filter: ${f} !important; }`,
+        `#blocklyDiv .blocklyBlockCanvas .blocklyPath { filter: ${f} !important; }`,
+        `#blocklyDiv .blocklyBlockCanvas .blocklyPathDark { filter: ${f} !important; }`,
+        `#blocklyDiv .blocklyBlockCanvas .blocklyPathLight { filter: ${f} !important; }`,
+      ].join("\n");
+    },
+    _applyWorkspaceBackgroundImage(image = null) {
+      try {
+        const host =
+          this._blocklyDivEl ||
+          (typeof document !== "undefined"
+            ? document.getElementById("blocklyDiv")
+            : null);
+        if (!host) return;
+        const nextImage = this._normalizeWorkspaceBgImage(
+          image == null ? this._getWorkspaceBgImageFromSetting() : image
+        );
+        const hasImage = !!nextImage;
+        const mainBg = host.querySelector(".blocklyMainBackground");
+        const svgRoot = host.querySelector(".blocklySvg");
+        if (hasImage) {
+          host.style.setProperty(
+            "background-image",
+            `url("${nextImage}")`,
+            "important"
+          );
+          host.style.setProperty("background-size", "contain", "important");
+          host.style.setProperty(
+            "background-position",
+            "center center",
+            "important"
+          );
+          host.style.setProperty("background-repeat", "no-repeat", "important");
+          host.classList.add("kbide-workspace-bg-image");
+          if (svgRoot && svgRoot.style) {
+            svgRoot.style.setProperty(
+              "background-color",
+              "transparent",
+              "important"
+            );
+          }
+          if (mainBg && mainBg.style) {
+            mainBg.style.setProperty("fill", "transparent", "important");
+            if (typeof mainBg.setAttribute === "function") {
+              mainBg.setAttribute("fill", "transparent");
+            }
+          }
+        } else {
+          host.style.removeProperty("background-image");
+          host.style.removeProperty("background-size");
+          host.style.removeProperty("background-position");
+          host.style.removeProperty("background-repeat");
+          host.classList.remove("kbide-workspace-bg-image");
+          if (svgRoot && svgRoot.style) {
+            svgRoot.style.removeProperty("background-color");
+          }
+          if (mainBg && mainBg.style) {
+            mainBg.style.removeProperty("fill");
+            if (typeof mainBg.removeAttribute === "function") {
+              mainBg.removeAttribute("fill");
+            }
+          }
+        }
+        this._workspaceBgImageApplied = nextImage;
+      } catch (_) {}
+    },
+    _onWorkspaceBgChange(payload) {
+      const raw =
+        payload && typeof payload === "object" && "image" in payload
+          ? payload.image
+          : payload;
+      const normalized = this._normalizeWorkspaceBgImage(raw || "");
+      if (this.$global && this.$global.setting) {
+        this.$set(this.$global.setting, "workspaceBgImage", normalized);
+      }
+      this._applyWorkspaceBackgroundImage(normalized);
+      const darkOn = !!(
+        this.$global &&
+        this.$global.setting &&
+        this.$global.setting.editorDark
+      );
+      this.applyEditorDark(darkOn);
+    },
+
     onThemeChange(theme) {
       if (document.body.classList.contains("kbide-dark-page")) return;
       const el = document.body.getElementsByClassName("blocklyToolboxDiv")[0];
@@ -7821,17 +8667,46 @@ export default {
     _isPerformanceModeEnabled() {
       return true;
     },
+    _isLowSpecDevice() {
+      if (this._lowSpecDeviceCache != null) return !!this._lowSpecDeviceCache;
+      let lowSpec = false;
+      try {
+        const hc =
+          typeof navigator !== "undefined"
+            ? Number(navigator.hardwareConcurrency || 0)
+            : 0;
+        const mem =
+          typeof navigator !== "undefined"
+            ? Number(navigator.deviceMemory || 0)
+            : 0;
+        lowSpec =
+          (Number.isFinite(hc) && hc > 0 && hc <= 4) ||
+          (Number.isFinite(mem) && mem > 0 && mem <= 4);
+      } catch (_) {
+        lowSpec = false;
+      }
+      this._lowSpecDeviceCache = lowSpec;
+      return lowSpec;
+    },
+    _getAdaptivePerfThresholds() {
+      if (this._isLowSpecDevice()) {
+        return { large: 120, huge: 260, extreme: 420 };
+      }
+      return { large: 220, huge: 420, extreme: 700 };
+    },
     _getAdaptivePerfMode(blockCount = 0) {
       const count = Number(blockCount || 0);
-      if (count >= 700) return "extreme";
-      if (count >= 420) return "huge";
-      if (count >= 220) return "large";
+      const t = this._getAdaptivePerfThresholds();
+      if (count >= t.extreme) return "extreme";
+      if (count >= t.huge) return "huge";
+      if (count >= t.large) return "large";
       return "normal";
     },
     _syncAdaptivePerfModeClass(force = false) {
       try {
         const adaptiveEnabled =
-          this._isPerformanceModeEnabled() && this._adaptivePerfEnabled !== false;
+          this._isPerformanceModeEnabled() &&
+          this._adaptivePerfEnabled !== false;
         const perf = this._getWorkspacePerfProfile();
         const mode = adaptiveEnabled ? String(perf.mode || "normal") : "normal";
         const now = Date.now();
@@ -7860,7 +8735,9 @@ export default {
         host.classList.toggle("kbide-perf-large", !!perf.isLarge);
         host.classList.toggle("kbide-perf-huge", !!perf.isHuge);
         host.classList.toggle("kbide-perf-extreme", !!perf.isExtreme);
-        if (perf.isHuge || perf.isExtreme) {
+        const shouldCull =
+          !!perf.isHuge || !!perf.isExtreme || (this._isLowSpecDevice() && !!perf.isLarge);
+        if (shouldCull) {
           this._scheduleViewportCulling(80);
         } else {
           this._clearViewportCulling();
@@ -7898,6 +8775,15 @@ export default {
           this._previewSyncTimer = null;
           hadPendingCodeSync = true;
         }
+        // Invalidate already-queued idle callbacks and keep only latest tasks.
+        this._workspaceSyncSeq = Number(this._workspaceSyncSeq || 0) + 1;
+        this._blockXmlSyncSeq = Number(this._blockXmlSyncSeq || 0) + 1;
+        this._previewSyncSeq = Number(this._previewSyncSeq || 0) + 1;
+        // Keep the worker alive while user is dragging to avoid start/stop jitter.
+        // We already invalidate queued sync tasks by seq guards above.
+        this._dropPreviewBacklog({
+          terminateWorker: false,
+        });
         if (this._categoryColorTimer) {
           clearTimeout(this._categoryColorTimer);
           this._categoryColorTimer = null;
@@ -7937,20 +8823,19 @@ export default {
         Date.now() < Number(this._interactionFreezeUntil || 0)
       );
     },
-    _endInteractionFreeze(options = {}) {
+    _endInteractionFreeze() {
       try {
-        const opts = options || {};
-        const didBlockDrag = !!opts.didBlockDrag;
         if (!this._isPerformanceModeEnabled()) {
           this._interactionFreezeActive = false;
           this._interactionFreezeUntil = 0;
+          const shouldSyncCode = !!this._pendingSyncAfterInteraction;
           this._pendingSyncAfterInteraction = false;
           if (this._interactionFreezeTimer) {
             clearTimeout(this._interactionFreezeTimer);
             this._interactionFreezeTimer = null;
           }
           this._syncInteractionPerfClass(true);
-          if (didBlockDrag) {
+          if (shouldSyncCode) {
             this._queueWorkspaceSync(this._isLargeWorkspace() ? 220 : 80);
           }
           this._scheduleInlineMutatorIconRefresh({
@@ -7964,6 +8849,7 @@ export default {
             this._syncTrashOverlayPosition();
           });
           this.scheduleApplyCategoryColors();
+          this._applyMutatorCustomColors(this.workspace);
           return;
         }
         const perf = this._getWorkspacePerfProfile();
@@ -7985,8 +8871,7 @@ export default {
           this._interactionFreezeTimer = null;
           this._interactionFreezeUntil = 0;
           this._syncInteractionPerfClass(true);
-          const shouldSyncCode =
-            didBlockDrag || !!this._pendingSyncAfterInteraction;
+          const shouldSyncCode = !!this._pendingSyncAfterInteraction;
           this._pendingSyncAfterInteraction = false;
           if (shouldSyncCode) {
             this._pendingWorkspaceSyncAfterMutator = false;
@@ -8011,6 +8896,7 @@ export default {
           });
           this._scheduleViewportCulling(40);
           this.scheduleApplyCategoryColors();
+          this._applyMutatorCustomColors(this.workspace);
         }, settleMs + 10);
       } catch (_) {}
     },
@@ -8023,7 +8909,8 @@ export default {
             : null);
         if (!host || !host.classList) return;
         const shouldEnable =
-          this._isPerformanceModeEnabled() && this._isInteractionFreezePending();
+          this._isPerformanceModeEnabled() &&
+          this._isInteractionFreezePending();
         if (!force && shouldEnable === !!this._interactionPerfClassApplied) {
           return;
         }
@@ -8066,9 +8953,10 @@ export default {
       return next;
     },
     _isLargeWorkspace() {
+      const t = this._getAdaptivePerfThresholds();
       return (
         this._isPerformanceModeEnabled() &&
-        this._getWorkspaceBlockCountCached() >= 220
+        this._getWorkspaceBlockCountCached() >= t.large
       );
     },
     _getWorkspacePerfProfile() {
@@ -8078,18 +8966,30 @@ export default {
       const mode = adaptiveEnabled
         ? this._getAdaptivePerfMode(blockCount)
         : "normal";
+      const t = this._getAdaptivePerfThresholds();
       return {
         blockCount,
         adaptiveEnabled,
         mode,
-        isLarge: adaptiveEnabled && blockCount >= 220,
-        isHuge: adaptiveEnabled && blockCount >= 420,
-        isExtreme: adaptiveEnabled && blockCount >= 700,
+        isLarge: adaptiveEnabled && blockCount >= t.large,
+        isHuge: adaptiveEnabled && blockCount >= t.huge,
+        isExtreme: adaptiveEnabled && blockCount >= t.extreme,
       };
     },
     _getBatchDebounceProfile(perf = null) {
       const p = perf || this._getWorkspacePerfProfile();
+      const lowSpec = this._isLowSpecDevice();
       if (!p || !p.adaptiveEnabled) {
+        if (lowSpec) {
+          return {
+            workspaceMinGapMs: 180,
+            blockXmlMinGapMs: 180,
+            previewMinGapMs: 260,
+            workspaceQueueMs: 150,
+            blockXmlQueueMs: 200,
+            previewQueueMs: 240,
+          };
+        }
         return {
           workspaceMinGapMs: 120,
           blockXmlMinGapMs: 120,
@@ -8097,6 +8997,46 @@ export default {
           workspaceQueueMs: 100,
           blockXmlQueueMs: 140,
           previewQueueMs: 180,
+        };
+      }
+      if (lowSpec && p.isExtreme) {
+        return {
+          workspaceMinGapMs: 340,
+          blockXmlMinGapMs: 340,
+          previewMinGapMs: 360,
+          workspaceQueueMs: 320,
+          blockXmlQueueMs: 340,
+          previewQueueMs: 360,
+        };
+      }
+      if (lowSpec && p.isHuge) {
+        return {
+          workspaceMinGapMs: 300,
+          blockXmlMinGapMs: 280,
+          previewMinGapMs: 320,
+          workspaceQueueMs: 260,
+          blockXmlQueueMs: 280,
+          previewQueueMs: 300,
+        };
+      }
+      if (lowSpec && p.isLarge) {
+        return {
+          workspaceMinGapMs: 240,
+          blockXmlMinGapMs: 220,
+          previewMinGapMs: 280,
+          workspaceQueueMs: 210,
+          blockXmlQueueMs: 220,
+          previewQueueMs: 260,
+        };
+      }
+      if (lowSpec) {
+        return {
+          workspaceMinGapMs: 180,
+          blockXmlMinGapMs: 180,
+          previewMinGapMs: 260,
+          workspaceQueueMs: 150,
+          blockXmlQueueMs: 200,
+          previewQueueMs: 240,
         };
       }
       if (p.isExtreme) {
@@ -8140,14 +9080,22 @@ export default {
     },
     _shouldEnableViewportCulling(perf = null) {
       if (!this._isPerformanceModeEnabled()) return false;
-      if (!this.workspace || typeof this.workspace.getTopBlocks !== "function") {
+      if (
+        !this.workspace ||
+        typeof this.workspace.getTopBlocks !== "function"
+      ) {
         return false;
       }
       const p = perf || this._getWorkspacePerfProfile();
+      const activeDragging =
+        !!this._workspacePanActive ||
+        !!this._blockDragArmed ||
+        !!this._blockDragActive;
       return !!(
         p &&
         p.adaptiveEnabled &&
         (p.isHuge || p.isExtreme) &&
+        !activeDragging &&
         (this._isInteractionFreezePending() || this._isHeavyWorkSuppressed())
       );
     },
@@ -8157,30 +9105,42 @@ export default {
         const hidden = this._viewportCulledBlockIds;
         if (!(hidden instanceof Set) || hidden.size === 0) {
           if (force) this._viewportCulledBlockIds = new Set();
-          return;
+        } else {
+          if (!ws || typeof ws.getBlockById !== "function") {
+            this._viewportCulledBlockIds = new Set();
+          } else {
+            hidden.forEach((id) => {
+              try {
+                const block = ws.getBlockById(id);
+                const root =
+                  block && typeof block.getSvgRoot === "function"
+                    ? block.getSvgRoot()
+                    : null;
+                if (root && root.classList) {
+                  root.classList.remove("kbide-cull-hidden");
+                }
+              } catch (_) {}
+            });
+            this._viewportCulledBlockIds = new Set();
+          }
         }
-        if (!ws || typeof ws.getBlockById !== "function") {
-          this._viewportCulledBlockIds = new Set();
-          return;
-        }
-        hidden.forEach((id) => {
-          try {
-            const block = ws.getBlockById(id);
-            const root =
-              block && typeof block.getSvgRoot === "function"
-                ? block.getSvgRoot()
-                : null;
-            if (root && root.classList) {
-              root.classList.remove("kbide-cull-hidden");
-            }
-          } catch (_) {}
-        });
-        this._viewportCulledBlockIds = new Set();
+        // Fallback sweep: remove any stray kbide-cull-hidden not captured in tracked set.
+        try {
+          const blocklyDiv = document.getElementById("blocklyDiv");
+          if (blocklyDiv) {
+            blocklyDiv
+              .querySelectorAll(".kbide-cull-hidden")
+              .forEach((el) => el.classList.remove("kbide-cull-hidden"));
+          }
+        } catch (_) {}
       } catch (_) {}
     },
     _applyViewportCulling() {
       try {
-        if (!this.workspace || typeof this.workspace.getTopBlocks !== "function") {
+        if (
+          !this.workspace ||
+          typeof this.workspace.getTopBlocks !== "function"
+        ) {
           return;
         }
         const perf = this._getWorkspacePerfProfile();
@@ -8189,7 +9149,15 @@ export default {
           return;
         }
         const now = Date.now();
-        const minFrameMs = perf.isExtreme ? 36 : 52;
+        const minFrameMs = perf.isExtreme
+          ? this._isLowSpecDevice()
+            ? 84
+            : 68
+          : perf.isHuge
+          ? this._isLowSpecDevice()
+            ? 72
+            : 58
+          : 52;
         const elapsed = now - Number(this._lastViewportCullAt || 0);
         if (elapsed < minFrameMs && this._pendingViewportCull) {
           this._scheduleViewportCulling(Math.max(10, minFrameMs - elapsed));
@@ -8230,7 +9198,9 @@ export default {
         ) {
           selectedRoot = selectedRoot.getParent();
         }
-        const selectedRootId = selectedRoot ? String(selectedRoot.id || "") : "";
+        const selectedRootId = selectedRoot
+          ? String(selectedRoot.id || "")
+          : "";
 
         const hiddenIds = new Set();
         const topBlocks = ws.getTopBlocks(false) || [];
@@ -8290,6 +9260,21 @@ export default {
     },
     _scheduleViewportCulling(delay = 0) {
       try {
+        const activeDragging =
+          !!this._workspacePanActive ||
+          !!this._blockDragArmed ||
+          !!this._blockDragActive;
+        if (activeDragging) {
+          if (this._viewportCullTimer) {
+            clearTimeout(this._viewportCullTimer);
+            this._viewportCullTimer = null;
+          }
+          if (this._viewportCullRaf) {
+            try { window.cancelAnimationFrame(this._viewportCullRaf); } catch (_) {}
+            this._viewportCullRaf = null;
+          }
+          return;
+        }
         if (this._viewportCullTimer) {
           clearTimeout(this._viewportCullTimer);
           this._viewportCullTimer = null;
@@ -8315,6 +9300,7 @@ export default {
       } catch (_) {}
     },
     _scheduleWorkspaceStructureHint(delay = 320) {
+      if (!ENABLE_WORKSPACE_STRUCTURE_HINT) return;
       try {
         if (this._workspaceStructureHintTimer) {
           clearTimeout(this._workspaceStructureHintTimer);
@@ -8324,11 +9310,16 @@ export default {
           this._workspaceStructureHintTimer = null;
           const perf = this._getWorkspacePerfProfile();
           if (!perf || !perf.adaptiveEnabled || !perf.isLarge) return;
-          if (!this.workspace || typeof this.workspace.getTopBlocks !== "function")
+          if (
+            !this.workspace ||
+            typeof this.workspace.getTopBlocks !== "function"
+          )
             return;
           const roots = this.workspace.getTopBlocks(false) || [];
           const rootCount = roots.length;
-          const outOfScope = this._getOutOfScopeTopBlocks(this.workspace).length;
+          const outOfScope = this._getOutOfScopeTopBlocks(
+            this.workspace
+          ).length;
           const now = Date.now();
           if (now - Number(this._lastWorkspaceStructureHintAt || 0) < 12000) {
             return;
@@ -8368,6 +9359,66 @@ export default {
       this._clearAutoDisabledBlocks();
       this.scheduleApplyCategoryColors();
       this.$nextTick(() => this._refreshMutatorColorPanelForSelection());
+    },
+
+    _patchMutatorFlyoutReflow() {
+      try {
+        const proto =
+          Blockly &&
+          Blockly.VerticalFlyout &&
+          Blockly.VerticalFlyout.prototype &&
+          typeof Blockly.VerticalFlyout.prototype.reflowInternal_ === "function"
+            ? Blockly.VerticalFlyout.prototype
+            : null;
+        if (!proto || proto.__kbideFlyoutReflowPatched) return;
+
+        const origReflow = proto.reflowInternal_;
+        proto.reflowInternal_ = function () {
+          origReflow.call(this);
+          try {
+            // Only compact mutator flyouts (not the main toolbox flyout)
+            if (
+              !this.targetWorkspace_ ||
+              !this.targetWorkspace_.isMutator
+            )
+              return;
+            if (
+              !this.workspace_ ||
+              typeof this.workspace_.getTopBlocks !== "function"
+            )
+              return;
+
+            // Re-measure using getBBox — accurate after render(), unlike getHeightWidth()
+            let maxW = 0;
+            this.workspace_.getTopBlocks(false).forEach((b) => {
+              const svg = b.getSvgRoot ? b.getSvgRoot() : null;
+              if (svg) {
+                const bb = svg.getBBox();
+                if (bb && bb.width > 0) maxW = Math.max(maxW, bb.width);
+              }
+            });
+
+            if (maxW <= 0) return;
+            // Compact: block width + 16px gap (vs Blockly default ~35px+scrollbar)
+            const compact = Math.ceil(maxW) + 16;
+            if (compact < this.width_ - 4) {
+              this.width_ = compact;
+              // Must use targetWorkspace_.resize() not position_() directly —
+              // resize() also calls updateScreenCalculations_() which rebuilds
+              // the screen→workspace CTM needed for correct drag coordinates.
+              if (
+                this.targetWorkspace_ &&
+                typeof this.targetWorkspace_.resize === "function"
+              ) {
+                this.targetWorkspace_.resize();
+              }
+            }
+          } catch (_) {
+            // noop
+          }
+        };
+        proto.__kbideFlyoutReflowPatched = true;
+      } catch (_) {}
     },
 
     _patchMutatorBubbleColorHook() {
@@ -8458,6 +9509,17 @@ export default {
           const res = originalSetVisible.call(this, visible);
 
           try {
+            if (next && myself) {
+              const mutatorRef = this;
+              if (typeof myself._compactMutatorPopup === "function") {
+                // Run synchronously — JS blocks paint, so user never sees the wide state
+                myself._compactMutatorPopup(mutatorRef);
+                // Safety async pass in case getBBox wasn't ready yet on first call
+                setTimeout(() => {
+                  try { myself._compactMutatorPopup(mutatorRef); } catch (_) {}
+                }, 0);
+              }
+            }
             if (
               next &&
               myself &&
@@ -8529,10 +9591,7 @@ export default {
             this.__kbideDragMinFrameMs = 16;
             this.__kbideLastDragAt = 0;
             this.__kbideLastDragDelta = null;
-            if (this.__kbideDragDelayTimer) {
-              clearTimeout(this.__kbideDragDelayTimer);
-              this.__kbideDragDelayTimer = null;
-            }
+            this.__kbideDragDelayTimer = null;
             try {
               const ws = this.workspace_;
               const owner = ws && ws.__kbideOwner ? ws.__kbideOwner : null;
@@ -8542,15 +9601,15 @@ export default {
                   : 0;
               this.__kbideDragMinFrameMs =
                 blockCount >= 1200
-                  ? 50
-                  : blockCount >= 900
-                  ? 42
-                  : blockCount >= 700
-                  ? 36
-                  : blockCount >= 420
-                  ? 30
-                  : blockCount >= 220
                   ? 24
+                  : blockCount >= 900
+                  ? 22
+                  : blockCount >= 700
+                  ? 20
+                  : blockCount >= 420
+                  ? 18
+                  : blockCount >= 220
+                  ? 17
                   : 16;
               if (
                 owner &&
@@ -8559,17 +9618,24 @@ export default {
                 const perf = owner._getWorkspacePerfProfile();
                 if (perf && perf.isExtreme) {
                   this.__kbideDragMinFrameMs = Math.max(
-                    42,
+                    20,
                     this.__kbideDragMinFrameMs
                   );
                 } else if (perf && perf.isHuge) {
                   this.__kbideDragMinFrameMs = Math.max(
-                    34,
+                    18,
                     this.__kbideDragMinFrameMs
                   );
                 }
-                if (typeof owner._scheduleViewportCulling === "function") {
-                  owner._scheduleViewportCulling(0);
+                if (
+                  owner &&
+                  typeof owner._isLowSpecDevice === "function" &&
+                  owner._isLowSpecDevice()
+                ) {
+                  this.__kbideDragMinFrameMs = Math.max(
+                    perf && perf.isExtreme ? 24 : perf && perf.isHuge ? 22 : 18,
+                    this.__kbideDragMinFrameMs
+                  );
                 }
               }
             } catch (_) {
@@ -8585,54 +9651,15 @@ export default {
           }
           this.__kbideLastDragDelta = deltaXY;
           if (this.__kbideDragRafId) return;
-          if (!this.__kbideDrainDragRaf) {
-            this.__kbideDrainDragRaf = () => {
-              const nextDelta = this.__kbideLastDragDelta;
-              if (nextDelta == null) return;
-              const minMs = Math.max(
-                12,
-                Number(this.__kbideDragMinFrameMs || 16)
-              );
-              const now = Date.now();
-              const lastAt = Number(this.__kbideLastDragAt || 0);
-              if (lastAt > 0 && now - lastAt < minMs) {
-                const waitMs = Math.max(0, minMs - (now - lastAt));
-                if (!this.__kbideDragDelayTimer) {
-                  this.__kbideDragDelayTimer = setTimeout(() => {
-                    this.__kbideDragDelayTimer = null;
-                    if (this.__kbideDragRafId) return;
-                    this.__kbideDragRafId = raf(() => {
-                      this.__kbideDragRafId = null;
-                      if (this.__kbideDrainDragRaf) {
-                        this.__kbideDrainDragRaf();
-                      }
-                    });
-                  }, waitMs);
-                }
-                return;
-              }
-              this.__kbideLastDragDelta = null;
-              this.__kbideLastDragAt = now;
-              try {
-                originalDrag.call(this, nextDelta);
-                const owner =
-                  this.workspace_ && this.workspace_.__kbideOwner
-                    ? this.workspace_.__kbideOwner
-                    : null;
-                if (
-                  owner &&
-                  typeof owner._scheduleViewportCulling === "function"
-                ) {
-                  owner._scheduleViewportCulling(18);
-                }
-              } catch (_) {}
-            };
-          }
           this.__kbideDragRafId = raf(() => {
             this.__kbideDragRafId = null;
-            if (this.__kbideDrainDragRaf) {
-              this.__kbideDrainDragRaf();
-            }
+            const nextDelta = this.__kbideLastDragDelta;
+            if (nextDelta == null) return;
+            this.__kbideLastDragDelta = null;
+            this.__kbideLastDragAt = Date.now();
+            try {
+              originalDrag.call(this, nextDelta);
+            } catch (_) {}
           });
         };
 
@@ -8648,23 +9675,12 @@ export default {
             } catch (_) {}
             this.__kbideDragRafId = null;
           }
-          if (this.__kbideDragDelayTimer) {
-            clearTimeout(this.__kbideDragDelayTimer);
-            this.__kbideDragDelayTimer = null;
-          }
           this.__kbideImmediateDragFlush = true;
           try {
             return originalEndDrag.call(this, pending);
           } finally {
             this.__kbideImmediateDragFlush = false;
             this.__kbideLastDragAt = 0;
-            const owner =
-              this.workspace_ && this.workspace_.__kbideOwner
-                ? this.workspace_.__kbideOwner
-                : null;
-            if (owner && typeof owner._scheduleViewportCulling === "function") {
-              owner._scheduleViewportCulling(20);
-            }
           }
         };
 
@@ -8677,18 +9693,315 @@ export default {
               this.__kbideDragRafId = null;
             }
             if (this.__kbideDragDelayTimer) {
-              clearTimeout(this.__kbideDragDelayTimer);
+              try {
+                clearTimeout(this.__kbideDragDelayTimer);
+              } catch (_) {}
               this.__kbideDragDelayTimer = null;
             }
             this.__kbideLastDragDelta = null;
             this.__kbideImmediateDragFlush = false;
             this.__kbideLastDragAt = 0;
-            this.__kbideDrainDragRaf = null;
             return originalDispose.call(this);
           };
         }
 
         proto.__kbideWorkspaceDragRafPatched = true;
+      } catch (_) {}
+    },
+
+    // Before drag, some child block SVG groups can end up at canvas level instead
+    // of nested inside their logical parent's SVG group (triggered by rapid
+    // clicking). Fix: patch Gesture.prototype.startDraggingBlock_ to re-nest any
+    // detached child SVGs before moveToDragSurface_() is called.
+    // Also patch endBlockDrag for a bottom-up re-render after drop.
+    _patchBlockDragRenderFix() {
+      try {
+        const blockDraggerProto =
+          Blockly &&
+          Blockly.BlockDragger &&
+          Blockly.BlockDragger.prototype
+            ? Blockly.BlockDragger.prototype
+            : null;
+        if (!blockDraggerProto || blockDraggerProto.__kbideBlockDragRenderPatched) return;
+        if (typeof blockDraggerProto.endBlockDrag !== "function") return;
+
+        // Recursively re-nest detached child SVGs using childBlocks_ (includes shadow blocks).
+        // getDescendants() in this Blockly version may exclude shadow blocks, so we walk
+        // childBlocks_ directly which is maintained by setParent() for all block types.
+        const fixSvgNesting = (block) => {
+          if (!block) return;
+          const parentSvg =
+            typeof block.getSvgRoot === "function" ? block.getSvgRoot() : null;
+          if (!parentSvg) return;
+          const children = block.childBlocks_ || [];
+          children.forEach((child) => {
+            try {
+              const childSvg =
+                typeof child.getSvgRoot === "function" ? child.getSvgRoot() : null;
+              if (childSvg && childSvg.parentNode !== parentSvg) {
+                parentSvg.appendChild(childSvg);
+              }
+              fixSvgNesting(child);
+            } catch (_) {}
+          });
+        };
+
+        // Patch 1: Gesture.startDraggingBlock_ — fix SVG nesting before drag chain starts.
+        try {
+          const gestureProto =
+            Blockly &&
+            Blockly.Gesture &&
+            Blockly.Gesture.prototype
+              ? Blockly.Gesture.prototype
+              : null;
+          if (
+            gestureProto &&
+            !gestureProto.__kbideStartDraggingPatched &&
+            typeof gestureProto.startDraggingBlock_ === "function"
+          ) {
+            const originalStartDragging = gestureProto.startDraggingBlock_;
+            gestureProto.startDraggingBlock_ = function () {
+              try {
+                if (this.targetBlock_) {
+                  fixSvgNesting(this.targetBlock_);
+                  // Tag SVG roots with block type for disconnect animation logging
+                  const tagSvgTypes = (block) => {
+                    const root = block.getSvgRoot ? block.getSvgRoot() : null;
+                    if (root) root.__kbideBlockType = block.type;
+                    (block.childBlocks_ || []).forEach(tagSvgTypes);
+                  };
+                  tagSvgTypes(this.targetBlock_);
+                  // Tag disconnectGroup_ (last animated SVG) so we know what it is
+                  const dg = Blockly.BlockAnimations && Blockly.BlockAnimations.disconnectGroup_;
+                }
+              } catch (_) {}
+              return originalStartDragging.call(this);
+            };
+            gestureProto.__kbideStartDraggingPatched = true;
+          }
+        } catch (_) {}
+
+        // Patch 2a: BlockSvg.prototype.translate — set translate_ so disconnectUiEffect can
+        // reconstruct "translate(x,y)skewX(…)" instead of just "skewX(…)".
+        // BlockSvg.translate() sets the SVG attribute but not the translate_ property.
+        // disconnectUiStep_ uses a.translate_ + a.skew_ to write the transform attribute,
+        // so if translate_ is "" (cleared by setDragging and never restored), it overwrites
+        // the correct translate(cx,cy) with just skewX(…), making getRelativeToSurfaceXY()
+        // return {0,0} inside moveToDragSurface_.
+        try {
+          const blockSvgProto =
+            Blockly && Blockly.BlockSvg && Blockly.BlockSvg.prototype
+              ? Blockly.BlockSvg.prototype
+              : null;
+          if (
+            blockSvgProto &&
+            !blockSvgProto.__kbideTranslatePatched &&
+            typeof blockSvgProto.translate === "function"
+          ) {
+            const _origTranslate = blockSvgProto.translate;
+            blockSvgProto.translate = function (a, b) {
+              const root = this.getSvgRoot ? this.getSvgRoot() : null;
+              if (root) root.translate_ = "translate(" + a + "," + b + ")";
+              return _origTranslate.call(this, a, b);
+            };
+            blockSvgProto.__kbideTranslatePatched = true;
+          }
+        } catch (_) {}
+
+        // Patch 2b: BlockSvg.prototype.moveToDragSurface_ — fix child block transforms
+        // right before setBlocksAndShow() hands the SVG tree to the drag surface.
+        // Bug: disconnectUiStop() at the start of startBlockDrag fires on disconnectGroup_,
+        // which may be a child's SVG from a previous independent drag. setDragging(true)
+        // clears translate_ to "" on all blocks recursively; setDragging(false) never
+        // restores it. So disconnectUiStop sets child.transform = translate_ = "", placing
+        // it at (0,0) within the parent. tighten_() in render() is a no-op because
+        // connection positions haven't changed (delta=0 — block moved to exact same spot).
+        // Fix: recompute local child positions from connection offsets, which are set
+        // reliably by render() inside unplug() before disconnectUiEffect corrupts the
+        // parent's transform attribute.
+        try {
+          const blockSvgProto =
+            Blockly && Blockly.BlockSvg && Blockly.BlockSvg.prototype
+              ? Blockly.BlockSvg.prototype
+              : null;
+          if (
+            blockSvgProto &&
+            !blockSvgProto.__kbideMoveToDragSurfacePatched &&
+            typeof blockSvgProto.moveToDragSurface_ === "function"
+          ) {
+            const _origMoveToDragSurface = blockSvgProto.moveToDragSurface_;
+
+            const _fixChildren = (block, absX, absY) => {
+              const blockSvg = block.getSvgRoot ? block.getSvgRoot() : null;
+              (block.inputList || []).forEach((input) => {
+                const conn = input.connection;
+                if (!conn || !conn.isConnected()) return;
+                try {
+                  const child = conn.targetBlock();
+                  if (!child) return;
+                  const childSvg = child.getSvgRoot ? child.getSvgRoot() : null;
+                  if (!childSvg) return;
+                  // Re-nest if SVG was detached from parent
+                  if (blockSvg && childSvg.parentNode !== blockSvg) {
+                    blockSvg.appendChild(childSvg);
+                  }
+                  // Always recompute correct local position from connection offsets.
+                  // VALUE blocks use outputConnection offset; STATEMENT blocks use
+                  // previousConnection offset (≈ notch width, typically 30px).
+                  const childConnForOffset =
+                    child.outputConnection || child.previousConnection;
+                  const off =
+                    childConnForOffset && childConnForOffset.offsetInBlock_
+                      ? childConnForOffset.offsetInBlock_
+                      : { x: 0, y: 0 };
+                  const lx = conn.x_ - absX - off.x;
+                  const ly = conn.y_ - absY - off.y;
+                  const prevT = childSvg.getAttribute("transform");
+                  childSvg.setAttribute(
+                    "transform",
+                    "translate(" + lx + "," + ly + ")"
+                  );
+                  // Recurse into child using its corrected local position
+                  _fixChildren(child, absX + lx, absY + ly);
+                } catch (_) {}
+              });
+            };
+
+            blockSvgProto.moveToDragSurface_ = function () {
+              try {
+                // Prefer connection-based parent absolute position — more reliable than
+                // getRelativeToSurfaceXY() when the parent transform was overwritten by
+                // disconnectUiStep_ (leaves only "skewX(…)", no translate component).
+                let absX = null,
+                  absY = null;
+                for (const inp of this.inputList || []) {
+                  const c = inp.connection;
+                  if (c && c.x_ !== undefined && c.offsetInBlock_) {
+                    absX = c.x_ - c.offsetInBlock_.x;
+                    absY = c.y_ - c.offsetInBlock_.y;
+                    break;
+                  }
+                }
+                if (absX === null) {
+                  const p = this.getRelativeToSurfaceXY
+                    ? this.getRelativeToSurfaceXY()
+                    : null;
+                  if (p) {
+                    absX = p.x;
+                    absY = p.y;
+                  }
+                }
+                if (absX !== null) _fixChildren(this, absX, absY);
+              } catch (_) {}
+              const result = _origMoveToDragSurface.call(this);
+              // Patch setAttribute on child SVGs to catch any transform corruption during drag.
+              // Gives synchronous stack traces so we know exactly what caller changes transforms.
+              try {
+                const cleanupFns = [];
+                const watchBlock = (block) => {
+                  const root = block.getSvgRoot ? block.getSvgRoot() : null;
+                  if (!root || root.__kbideWatchPatched) return;
+                  root.__kbideBlockType = block.type;
+                  const _origSetAttr = root.setAttribute.bind(root);
+                  root.setAttribute = function (name, value) {
+                    if (name === "transform") {
+                      // debug hook disabled: keep patched setAttribute behavior silent.
+                    }
+                    return _origSetAttr(name, value);
+                  };
+                  root.__kbideWatchPatched = true;
+                  cleanupFns.push(() => {
+                    root.setAttribute = _origSetAttr;
+                    root.__kbideWatchPatched = false;
+                  });
+                  (block.childBlocks_ || []).forEach(watchBlock);
+                };
+                (this.childBlocks_ || []).forEach(watchBlock);
+                this.__kbideWatchCleanup = () => {
+                  cleanupFns.forEach((f) => { try { f(); } catch (_) {} });
+                  this.__kbideWatchCleanup = null;
+                };
+              } catch (_) {}
+              return result;
+            };
+            blockSvgProto.__kbideMoveToDragSurfacePatched = true;
+          }
+        } catch (_) {}
+
+        // Patch 2c: Blockly.BlockAnimations.disconnectUiStep_ — log what element the
+        // animation modifies, to see if it ever fires on child blocks.
+        try {
+          if (Blockly.BlockAnimations && !Blockly.BlockAnimations.__kbideDisconnectStepPatched &&
+              typeof Blockly.BlockAnimations.disconnectUiStep_ === "function") {
+            const _origStep = Blockly.BlockAnimations.disconnectUiStep_;
+            Blockly.BlockAnimations.disconnectUiStep_ = function (a, b, c) {
+              const d = (new Date() - c) / 200;
+              const angle = d < 1 ? Math.round(Math.sin(d * Math.PI * 3) * (1 - d) * b) : 0;
+              return _origStep.call(this, a, b, c);
+            };
+            Blockly.BlockAnimations.__kbideDisconnectStepPatched = true;
+          }
+        } catch (_) {}
+
+        // Patch 2d: BlockSvg.prototype.renderMoveConnections_ — skip when block is in drag surface.
+        // Two bugs occur when render() fires on a block that is on the drag surface (triggered
+        // by child block renders propagating upward via parentBlock.render(false)):
+        //
+        // Bug 1 — visual scatter: renderMoveConnections_ updates the PARENT's connection
+        // positions to the current drag position, then tighten_() computes child SVG offset as
+        // (parent_conn_new - child_conn_stale) → large delta → translate(438,-57) etc.
+        //
+        // Bug 2 — snap-to-connect broken: searchForClosest uses (conn.x_ + dragDelta) to find
+        // nearby connections. After renderMoveConnections_ has already moved conn.x_ to the
+        // current drag position, adding dragDelta again doubles the movement → search target is
+        // far from the actual block → no snap found → blocks can't be connected during drag.
+        //
+        // Fix: skip renderMoveConnections_ for any block whose SVG is inside the drag surface
+        // group (at any nesting depth). Connection positions stay at pre-drag values, and
+        // searchForClosest correctly uses (pre-drag conn.x_ + totalDelta) = current position.
+        try {
+          const blockSvgProto =
+            Blockly && Blockly.BlockSvg && Blockly.BlockSvg.prototype
+              ? Blockly.BlockSvg.prototype
+              : null;
+          if (
+            blockSvgProto &&
+            !blockSvgProto.__kbideRenderMoveConnPatched &&
+            typeof blockSvgProto.renderMoveConnections_ === "function"
+          ) {
+            const _origRMC = blockSvgProto.renderMoveConnections_;
+            blockSvgProto.renderMoveConnections_ = function () {
+              try {
+                if (this.workspace && this.workspace.blockDragSurface_) {
+                  const dragGroup =
+                    this.workspace.blockDragSurface_.getGroup &&
+                    this.workspace.blockDragSurface_.getGroup();
+                  const svgRoot = this.getSvgRoot && this.getSvgRoot();
+                  if (dragGroup && svgRoot && dragGroup.contains(svgRoot)) {
+                    return;
+                  }
+                }
+              } catch (_) {}
+              return _origRMC.call(this);
+            };
+            blockSvgProto.__kbideRenderMoveConnPatched = true;
+          }
+        } catch (_) {}
+
+        // Patch 3: endBlockDrag — stop transform watcher, re-render block tree after drop.
+        const originalEndBlockDrag = blockDraggerProto.endBlockDrag;
+        const self = this;
+        blockDraggerProto.endBlockDrag = function (a, b) {
+          const block = this.draggingBlock_;
+          try { if (block && block.__kbideWatchCleanup) block.__kbideWatchCleanup(); } catch (_) {}
+          originalEndBlockDrag.call(this, a, b);
+          try {
+            if (block && !self._isDestroyed && !self._isBeingDestroyed) {
+              self._renderBlockDownward(block, new Set());
+            }
+          } catch (_) {}
+        };
+        blockDraggerProto.__kbideBlockDragRenderPatched = true;
       } catch (_) {}
     },
 
@@ -8706,13 +10019,85 @@ export default {
         ) {
           const originalWorkspaceChanged = proto.workspaceChanged_;
           proto.workspaceChanged_ = function () {
+            console.log("[KBIDE-ProcFix] workspaceChanged_ called, block_=", this.block_ && this.block_.type, "queued=", this.__kbideWorkspaceChangedQueued);
             if (this.__kbideWorkspaceChangedQueued) return;
             this.__kbideWorkspaceChangedQueued = true;
             requestAnimationFrame(() => {
               this.__kbideWorkspaceChangedQueued = false;
+
+              // ── Snapshot proc caller ARG blocks before compose fires ───────────
+              const defBlock = this.block_;
+              const ws = defBlock && defBlock.workspace;
+              const _snapshots = [];
+              const _callerIds = [];
+              let _procName = null;
+              try {
+                if (
+                  defBlock &&
+                  ws &&
+                  typeof defBlock.getFieldValue === "function" &&
+                  Blockly.Procedures
+                ) {
+                  _procName = defBlock.getFieldValue("NAME");
+                  if (_procName) {
+                    const callers = Blockly.Procedures.getCallers(_procName, ws);
+                    console.log("[KBIDE-ProcFix] rAF fired, proc=", _procName, "callers=", callers.length);
+                    for (const caller of callers) {
+                      _callerIds.push(caller.id);
+                      const blks = [];
+                      for (let e = 0; ; e++) {
+                        const inp = caller.getInput("ARG" + e);
+                        if (!inp) break;
+                        const t =
+                          inp.connection && inp.connection.targetBlock();
+                        console.log("[KBIDE-ProcFix]   ARG" + e + " targetBlock=", t, "isShadow=", t && t.isShadow());
+                        if (t) blks.push({ block: t, isShadow: t.isShadow() });
+                      }
+                      if (blks.length) _snapshots.push(blks);
+                    }
+                  }
+                }
+              } catch (err) {
+                console.warn("[KBIDE-ProcFix] snapshot error:", err);
+              }
+
               try {
                 originalWorkspaceChanged.call(this);
-              } catch (_) {}
+              } catch (err) {
+                console.warn("[KBIDE-ProcFix] originalWorkspaceChanged error:", err);
+              }
+
+              // ── Dispose orphaned ARG blocks ────────────────────────────────────
+              try {
+                // Path A+B: blocks that were in slots (including shadows)
+                for (const blks of _snapshots) {
+                  for (const { block: blk, isShadow } of blks) {
+                    const parent = !blk.disposed && blk.getParent();
+                    console.log("[KBIDE-ProcFix] checking snapshotted block", blk.type, "isShadow=", isShadow, "disposed=", blk.disposed, "parent=", parent);
+                    if (!blk.disposed && !parent) {
+                      console.log("[KBIDE-ProcFix] disposing block", blk.type, blk.id);
+                      blk.dispose(false);
+                    }
+                  }
+                }
+                // Path C: blocks pre-evicted from slots
+                const orphanMap = ws && ws.__kbideProcArgOrphans;
+                if (orphanMap) {
+                  for (const callerId of _callerIds) {
+                    const orphanSet = orphanMap.get(callerId);
+                    if (!orphanSet) continue;
+                    for (const blk of orphanSet) {
+                      if (!blk.disposed && !blk.getParent()) {
+                        console.log("[KBIDE-ProcFix] disposing Path-C orphan", blk.type, blk.id);
+                        blk.dispose(false);
+                      }
+                    }
+                    orphanSet.clear();
+                  }
+                }
+              } catch (err) {
+                console.warn("[KBIDE-ProcFix] dispose error:", err);
+              }
             });
           };
           proto.__kbideWorkspaceChangedPatched = true;
@@ -8734,6 +10119,305 @@ export default {
             });
           };
           proto.__kbideResizeBubblePatched = true;
+        }
+      } catch (_) {}
+    },
+
+    _patchContextMenuCallbackFactory() {
+      try {
+        if (
+          !Blockly ||
+          !Blockly.ContextMenu ||
+          typeof Blockly.ContextMenu.callbackFactory !== "function" ||
+          Blockly.ContextMenu.__kbideCallbackFactoryPatched
+        )
+          return;
+        const origFactory = Blockly.ContextMenu.callbackFactory;
+        Blockly.ContextMenu.callbackFactory = function (sourceBlock, xmlBlock) {
+          return function () {
+            let created = null;
+            Blockly.Events.disable();
+            try {
+              created = Blockly.Xml.domToBlock(xmlBlock, sourceBlock.workspace);
+              const origin = sourceBlock.getRelativeToSurfaceXY();
+              let x = sourceBlock.RTL
+                ? origin.x - Blockly.SNAP_RADIUS
+                : origin.x + Blockly.SNAP_RADIUS;
+              let y = origin.y + 2 * Blockly.SNAP_RADIUS;
+              // Collision-avoidance: keep shifting until no block occupies the spot
+              let collision;
+              let guard = 0;
+              do {
+                collision = false;
+                const all = sourceBlock.workspace.getAllBlocks();
+                for (let i = 0; i < all.length; i++) {
+                  const bxy = all[i].getRelativeToSurfaceXY();
+                  if (Math.abs(x - bxy.x) <= 1 && Math.abs(y - bxy.y) <= 1) {
+                    collision = true;
+                    break;
+                  }
+                }
+                if (collision) {
+                  x = sourceBlock.RTL
+                    ? x - Blockly.SNAP_RADIUS
+                    : x + Blockly.SNAP_RADIUS;
+                  y += 2 * Blockly.SNAP_RADIUS;
+                }
+              } while (collision && ++guard < 20);
+              created.moveBy(x, y);
+            } finally {
+              Blockly.Events.enable();
+            }
+            if (
+              created &&
+              Blockly.Events.isEnabled() &&
+              !created.isShadow()
+            ) {
+              Blockly.Events.fire(new Blockly.Events.BlockCreate(created));
+            }
+            if (created) created.select();
+          };
+        };
+        Blockly.ContextMenu.__kbideCallbackFactoryPatched = true;
+      } catch (_) {}
+    },
+
+    _patchWorkspaceToDom() {
+      // Blockly.Xml.workspaceToDom uses allUsedVarModels() which only serializes
+      // variables that are referenced by at least one block. Variables created but
+      // not yet placed on the workspace are silently dropped from the saved XML.
+      // Patch to use workspace.getAllVariables() so every declared variable persists.
+      try {
+        if (
+          !Blockly ||
+          !Blockly.Xml ||
+          typeof Blockly.Xml.workspaceToDom !== "function" ||
+          Blockly.Xml.__kbideWorkspaceToDomPatched
+        )
+          return;
+        const origWorkspaceToDom = Blockly.Xml.workspaceToDom;
+        Blockly.Xml.workspaceToDom = function(workspace, opt_noId) {
+          // Call original to get correctly-formatted XML (preserves xmlns, goog.dom elements, etc.)
+          const xml = origWorkspaceToDom.call(this, workspace, opt_noId);
+          try {
+            if (typeof workspace.getAllVariables !== "function") return xml;
+            const allVars = workspace.getAllVariables();
+            const usedVars = Blockly.Variables.allUsedVarModels
+              ? Blockly.Variables.allUsedVarModels(workspace) : [];
+            // Only replace <variables> section when there are unused variables to add
+            if (allVars.length <= usedVars.length) return xml;
+            const newVarsEl = Blockly.Xml.variablesToDom(allVars);
+            // variablesToDom result is always the first child of the xml element
+            const firstChild = xml.firstChild;
+            if (
+              firstChild &&
+              firstChild.nodeName &&
+              firstChild.nodeName.toLowerCase() === "variables"
+            ) {
+              xml.replaceChild(newVarsEl, firstChild);
+            } else {
+              xml.insertBefore(newVarsEl, xml.firstChild);
+            }
+          } catch (e) {
+            console.warn("[_patchWorkspaceToDom] variables patch failed:", e);
+          }
+          return xml;
+        };
+        Blockly.Xml.__kbideWorkspaceToDomPatched = true;
+      } catch (_) {}
+    },
+
+    _patchGestureSetTargetBlock() {
+      // Blockly.Gesture.setTargetBlock_ crashes when a shadow block's parent is null:
+      //   a.isShadow() ? this.setTargetBlock_(a.getParent()) : ...
+      // If getParent() returns null, the recursive call hits null.isShadow() → TypeError.
+      // Guard against null so clicking an orphaned shadow block doesn't crash the app.
+      try {
+        if (
+          !Blockly ||
+          !Blockly.Gesture ||
+          typeof Blockly.Gesture.prototype.setTargetBlock_ !== "function" ||
+          Blockly.Gesture.__kbideSetTargetBlockPatched
+        )
+          return;
+        const orig = Blockly.Gesture.prototype.setTargetBlock_;
+        Blockly.Gesture.prototype.setTargetBlock_ = function(block) {
+          if (!block) return;
+          orig.call(this, block);
+        };
+        Blockly.Gesture.__kbideSetTargetBlockPatched = true;
+      } catch (_) {}
+    },
+
+    _patchProcedureCallerRemoveInput() {
+      // Three paths cause floating blocks when procedure params change:
+      //   Path A (mutator open):  block is IN the ARG slot when param removed
+      //                           → setProcedureParameters_ disconnect()+bumpNeighbours_()
+      //   Path B (mutator closed): block is IN the ARG slot when param removed
+      //                           → removeInput() → unplug()
+      //   Path C (pre-evicted):   user drags block OUT of ARG slot first,
+      //                           then removes the param → slot is already empty
+      //                           → snapshot misses the floating block
+      //
+      // Fix:
+      //   • Paths A+B: wrap compose() (Patch 1) + wrap mutateCallers() (Patch 2 fallback)
+      //     — snapshot blocks IN slots before mutation, dispose orphans after.
+      //   • Path C:    workspace change listener tracks blocks that LEAVE proc ARG slots.
+      //     When compose() later removes the param, also dispose those tracked orphans.
+      try {
+        if (!Blockly || !Blockly.Blocks || !Blockly.Procedures) return;
+
+        const mainWs = this.workspace; // Vue component workspace (main workspace)
+
+        // ── Path C: track blocks that leave procedure caller ARG slots ───────────
+        if (mainWs && !mainWs.__kbideProcOrphansTracked) {
+          mainWs.__kbideProcOrphansTracked = true;
+          mainWs.__kbideProcArgOrphans = new Map(); // callerId → Set<block>
+          mainWs.addChangeListener((event) => {
+            try {
+              if (event.type !== Blockly.Events.BLOCK_MOVE) return;
+              const blk = mainWs.getBlockById(event.blockId);
+              if (!blk || blk.disposed || blk.isShadow()) return;
+
+              if (
+                !event.newParentId &&
+                event.oldParentId &&
+                event.oldInputName &&
+                /^ARG\d+$/.test(event.oldInputName)
+              ) {
+                // Block just left a proc caller ARG slot — track it
+                const oldParent = mainWs.getBlockById(event.oldParentId);
+                if (
+                  oldParent &&
+                  (oldParent.type === "procedures_callnoreturn" ||
+                    oldParent.type === "procedures_callreturn")
+                ) {
+                  if (!mainWs.__kbideProcArgOrphans.has(event.oldParentId)) {
+                    mainWs.__kbideProcArgOrphans.set(
+                      event.oldParentId,
+                      new Set()
+                    );
+                  }
+                  mainWs.__kbideProcArgOrphans
+                    .get(event.oldParentId)
+                    .add(blk);
+                }
+              } else if (event.newParentId) {
+                // Block reconnected somewhere — no longer an orphan
+                for (const blkSet of mainWs.__kbideProcArgOrphans.values()) {
+                  blkSet.delete(blk);
+                }
+              }
+            } catch (_) {}
+          });
+        }
+
+        // ── Shared helpers ────────────────────────────────────────────────────────
+        const snapshotCallers = (getCallersFn) => {
+          const snapshots = [];
+          const callerIds = [];
+          try {
+            for (const caller of getCallersFn()) {
+              callerIds.push(caller.id);
+              const blocks = [];
+              for (let e = 0; ; e++) {
+                const inp = caller.getInput("ARG" + e);
+                if (!inp) break;
+                const target =
+                  inp.connection && inp.connection.targetBlock();
+                if (target) blocks.push(target); // include shadows too
+              }
+              if (blocks.length) snapshots.push(blocks);
+            }
+          } catch (_) {}
+          return { snapshots, callerIds };
+        };
+
+        const disposeOrphans = (snapshots, callerIds) => {
+          try {
+            // Paths A+B: blocks that were in slots (real or shadow)
+            for (const blocks of snapshots) {
+              for (const blk of blocks) {
+                const parent = !blk.disposed && blk.getParent();
+                console.log("[KBIDE-ProcFix] disposeOrphans check", blk.type, "shadow=", blk.isShadow(), "disposed=", blk.disposed, "parent=", parent);
+                if (!blk.disposed && !parent) {
+                  console.log("[KBIDE-ProcFix] disposeOrphans DISPOSING", blk.type, blk.id);
+                  blk.dispose(false);
+                }
+              }
+            }
+            // Path C: blocks that were previously evicted from slots
+            if (mainWs && mainWs.__kbideProcArgOrphans && callerIds) {
+              for (const callerId of callerIds) {
+                const orphanSet =
+                  mainWs.__kbideProcArgOrphans.get(callerId);
+                if (!orphanSet) continue;
+                for (const blk of orphanSet) {
+                  if (!blk.disposed && !blk.getParent()) {
+                    console.log("[KBIDE-ProcFix] disposeOrphans DISPOSING Path-C", blk.type, blk.id);
+                    blk.dispose(false);
+                  }
+                }
+                orphanSet.clear();
+              }
+            }
+          } catch (err) {
+            console.warn("[KBIDE-ProcFix] disposeOrphans error:", err);
+          }
+        };
+
+        // ── Patch 1: wrap compose() on the definition object ─────────────────────
+        // Applies to all future block instances (created after mounted() via goog.mixin).
+        if (!Blockly.Blocks.__kbideProcComposePatched) {
+          const wrapCompose = (orig) => {
+            if (typeof orig !== "function") return orig;
+            return function kbideProcCompose(containerBlock) {
+              const ws = this.workspace;
+              const { snapshots, callerIds } = snapshotCallers(() => {
+                const name =
+                  this.getFieldValue && this.getFieldValue("NAME");
+                return name && ws
+                  ? Blockly.Procedures.getCallers(name, ws)
+                  : [];
+              });
+              orig.call(this, containerBlock);
+              disposeOrphans(snapshots, callerIds);
+            };
+          };
+          if (Blockly.Blocks.procedures_defnoreturn) {
+            Blockly.Blocks.procedures_defnoreturn.compose = wrapCompose(
+              Blockly.Blocks.procedures_defnoreturn.compose
+            );
+          }
+          if (Blockly.Blocks.procedures_defreturn) {
+            Blockly.Blocks.procedures_defreturn.compose = wrapCompose(
+              Blockly.Blocks.procedures_defreturn.compose
+            );
+          }
+          Blockly.Blocks.__kbideProcComposePatched = true;
+        }
+
+        // ── Patch 2: wrap mutateCallers() as fallback ─────────────────────────────
+        // Covers block instances whose compose() was mixed in before Patch 1 applied.
+        if (
+          !Blockly.Procedures.__kbideMutateCallersPatched &&
+          typeof Blockly.Procedures.mutateCallers === "function"
+        ) {
+          const origMC = Blockly.Procedures.mutateCallers;
+          Blockly.Procedures.mutateCallers = function(defBlock) {
+            const name = defBlock.getProcedureDef && defBlock.getProcedureDef()[0];
+            console.log("[KBIDE-ProcFix] mutateCallers called, proc=", name);
+            const { snapshots, callerIds } = snapshotCallers(() => {
+              return name
+                ? Blockly.Procedures.getCallers(name, defBlock.workspace)
+                : [];
+            });
+            console.log("[KBIDE-ProcFix] mutateCallers snapshot:", snapshots.map(b => b.map(x => x.type + (x.isShadow() ? "[shadow]" : ""))));
+            origMC.call(this, defBlock);
+            console.log("[KBIDE-ProcFix] mutateCallers after origMC, checking orphans");
+            disposeOrphans(snapshots, callerIds);
+          };
+          Blockly.Procedures.__kbideMutateCallersPatched = true;
         }
       } catch (_) {}
     },
@@ -8895,21 +10579,39 @@ export default {
           } else if (typeof pending.fallbackFn === "function") {
             fallback = String(pending.fallbackFn() || "");
           } else {
-            fallback = String(
-              pending.fallback != null ? pending.fallback : ""
-            );
+            fallback = String(pending.fallback != null ? pending.fallback : "");
           }
           pending.resolve(fallback);
         } catch (_) {}
       });
       pendingMap.clear();
     },
+    _dropPreviewBacklog({ terminateWorker = false } = {}) {
+      const pendingCount =
+        this._previewFormatPending instanceof Map
+          ? this._previewFormatPending.size
+          : 0;
+      try {
+        this._previewFormatRefreshSeq += 1;
+      } catch (_) {}
+      try {
+        this._flushPreviewFormatPending("");
+      } catch (_) {}
+      if (!terminateWorker || pendingCount <= 0) return;
+      const worker = this._previewFormatWorker;
+      this._previewFormatWorker = null;
+      if (!worker || typeof worker.terminate !== "function") return;
+      try {
+        worker.terminate();
+      } catch (_) {}
+    },
     _disposePreviewFormatWorker() {
       try {
         this._previewFormatRefreshSeq += 1;
       } catch (_) {}
       try {
-        this._flushPreviewFormatPending();
+        // Do not execute fallbackFn for stale tasks; drop them immediately.
+        this._flushPreviewFormatPending("");
       } catch (_) {}
       const worker = this._previewFormatWorker;
       this._previewFormatWorker = null;
@@ -8922,10 +10624,7 @@ export default {
       if (this._previewFormatWorker) return this._previewFormatWorker;
       try {
         const workerThreads = util.requireFunc("worker_threads");
-        if (
-          !workerThreads ||
-          typeof workerThreads.Worker !== "function"
-        ) {
+        if (!workerThreads || typeof workerThreads.Worker !== "function") {
           return null;
         }
         const workerSource = [
@@ -8947,12 +10646,12 @@ export default {
           '  const cwd = path.join(packageDir, "kbide-package-clang-format");',
           '  if (!fs.existsSync(exe)) throw new Error("clang_format_binary_missing");',
           '  const cmd = `"${exe}" -style="file" -sort-includes="false"`;',
-          "  const out = execSync(cmd, { input: String(source || \"\"), cwd });",
-          "  return String(out != null ? out : \"\");",
+          '  const out = execSync(cmd, { input: String(source || ""), cwd });',
+          '  return String(out != null ? out : "");',
           "}",
           "function runPreviewPipeline(payload) {",
           "  const p = payload || {};",
-          "  const codegenPath = String(p.codegenPath || \"\");",
+          '  const codegenPath = String(p.codegenPath || "");',
           '  if (!codegenPath) throw new Error("missing_codegen_path");',
           "  const utilDirs = p.utilDirs || {};",
           "  const globalData = p.globalData || {};",
@@ -8972,9 +10671,9 @@ export default {
           "  };",
           "  const codegen = require(codegenPath);",
           "  const generated =",
-          "    codegen && typeof codegen.generate === \"function\"",
-          "      ? codegen.generate(String(p.rawCode || \"\"))",
-          "      : { sourceCode: \"\" };",
+          '    codegen && typeof codegen.generate === "function"',
+          '      ? codegen.generate(String(p.rawCode || ""))',
+          '      : { sourceCode: "" };',
           '  const source = generated && generated.sourceCode != null ? String(generated.sourceCode) : "";',
           "  return formatSource(source);",
           "}",
@@ -8986,10 +10685,10 @@ export default {
           "    const output =",
           '      type === "preview"',
           "        ? runPreviewPipeline(msg.payload || {})",
-          "        : formatSource(msg.source || \"\");",
+          '        : formatSource(msg.source || "");',
           "    parentPort.postMessage({ id, ok: true, output });",
           "  } catch (err) {",
-          "    parentPort.postMessage({ id, ok: false, error: err && err.message ? err.message : String(err || \"format_failed\") });",
+          '    parentPort.postMessage({ id, ok: false, error: err && err.message ? err.message : String(err || "format_failed") });',
           "  }",
           "});",
         ].join("\n");
@@ -9115,7 +10814,83 @@ export default {
         }
       });
     },
+    _syncDualModeEditorContent() {
+      try {
+        if (!this.$global || !this.$global.editor) return;
+        if (this.$global.editor.mode !== 2) return;
+        const cm = this.getCm();
+        if (!cm || typeof cm.setValue !== "function") return;
+        const next = this.$global.editor.rawCodeMode
+          ? String(this.$global.editor.rawCode || "")
+          : String(this.$global.editor.previewSourceCode || "");
+        this._setEditorValue(cm, next, true);
+      } catch (_) {}
+    },
+    _forceDualModeSyncFromWorkspace(reason = "") {
+      try {
+        if (!this.$global || !this.$global.editor) return;
+        if (this.$global.editor.mode !== 2) return;
+        if (!this.workspace) return;
+        const raw = String(this._buildWorkspaceRawCode() || "");
+        this.$global.editor.rawCode = raw;
+        this._lastWorkspaceCodeSyncAt = Date.now();
+        this._syncBlockXmlNow();
+        if (this.$global.editor.rawCodeMode) {
+          this._syncDualModeEditorContent();
+        } else {
+          this._refreshPreviewFromCurrentRawCode(reason || "force-sync");
+        }
+      } catch (_) {}
+    },
+    _refreshPreviewFromCurrentRawCode(reason = "") {
+      try {
+        if (!this.$global || !this.$global.editor) return;
+        const rawCode = String(this.$global.editor.rawCode || "");
+        const perf = this._getWorkspacePerfProfile();
+        const timeoutMs = perf.isExtreme
+          ? 14000
+          : perf.isHuge
+          ? 11000
+          : perf.isLarge
+          ? 8000
+          : 5000;
+        const token = `refresh_${Date.now()}_${Math.random()
+          .toString(36)
+          .slice(2)}`;
+        this._previewManualRefreshToken = token;
+        this._dropPreviewBacklog({
+          terminateWorker:
+            this._isLowSpecDevice() || perf.isHuge || perf.isExtreme,
+        });
+        this._requestPreviewPipelineWorker(rawCode, timeoutMs).then((prev) => {
+          if (this._previewManualRefreshToken !== token) return;
+          if (!this.$global || !this.$global.editor) return;
+          if (this.$global.editor.rawCodeMode === true) return;
+          const next = String(prev || "");
+          this.$global.editor.previewSourceCode = next;
+          this.$global.editor.sourceCode = next;
+          this._syncDualModeEditorContent();
+          this._lastPreviewSourceRawCode = `${String(
+            (this.$global &&
+              this.$global.board &&
+              this.$global.board.board_info &&
+              this.$global.board.board_info.name) ||
+              ""
+          )}\n${rawCode}`;
+          this._lastPreviewSourceRefreshAt = Date.now();
+        });
+      } catch (_) {
+        if (!this.$global || !this.$global.editor) return;
+        const fallback = String(this.$global.editor.previewSourceCode || "");
+        this.$global.editor.sourceCode = fallback;
+        this._syncDualModeEditorContent();
+      }
+      if (reason) {
+        // reason reserved for future diagnostics hooks.
+      }
+    },
     _queuePreviewSourceRefresh(delay = 40) {
+      const seq = (this._previewSyncSeq = Number(this._previewSyncSeq || 0) + 1);
       clearTimeout(this._previewSyncTimer);
       const perf = this._getWorkspacePerfProfile();
       const debounce = this._getBatchDebounceProfile(perf);
@@ -9124,7 +10899,9 @@ export default {
       const elapsed = now - Number(this._lastPreviewSourceRefreshAt || 0);
       const cooldownWait = elapsed >= minGapMs ? 0 : minGapMs - elapsed;
       this._previewSyncTimer = setTimeout(() => {
+        if (seq !== Number(this._previewSyncSeq || 0)) return;
         window.requestIdleCallback(() => {
+          if (seq !== Number(this._previewSyncSeq || 0)) return;
           if (this._mutatorOpen || this._isHeavyWorkSuppressed()) {
             this._pendingWorkspaceSyncAfterMutator = true;
             if (this._isInteractionFreezePending()) {
@@ -9133,7 +10910,9 @@ export default {
             return;
           }
           const rawCode = String(
-            (this.$global && this.$global.editor && this.$global.editor.rawCode) ||
+            (this.$global &&
+              this.$global.editor &&
+              this.$global.editor.rawCode) ||
               ""
           );
           const boardKey = String(
@@ -9158,8 +10937,11 @@ export default {
           }
           this._lastPreviewSourceRawCode = previewKey;
           this._lastPreviewSourceRefreshAt = Date.now();
+          this._dropPreviewBacklog({
+            terminateWorker:
+              this._isLowSpecDevice() || perf.isHuge || perf.isExtreme,
+          });
           const refreshSeq = (this._previewFormatRefreshSeq += 1);
-          this._flushPreviewFormatPending("");
           const timeoutMs = perf.isExtreme
             ? 14000
             : perf.isHuge
@@ -9169,8 +10951,19 @@ export default {
             : 5000;
           this._requestPreviewPipelineWorker(rawCode, timeoutMs).then(
             (prev) => {
+              if (seq !== Number(this._previewSyncSeq || 0)) return;
               if (refreshSeq !== this._previewFormatRefreshSeq) return;
-              this.$global.editor.previewSourceCode = String(prev || "");
+              const next = String(prev || "");
+              this.$global.editor.previewSourceCode = next;
+              if (
+                this.$global &&
+                this.$global.editor &&
+                this.$global.editor.mode === 2 &&
+                !this.$global.editor.rawCodeMode
+              ) {
+                this.$global.editor.sourceCode = next;
+              }
+              this._syncDualModeEditorContent();
             }
           );
         });
@@ -9179,6 +10972,7 @@ export default {
 
     _queueBlockXmlSync(delay = 260) {
       if (this._bulkWorkspaceLoad) return;
+      const seq = (this._blockXmlSyncSeq = Number(this._blockXmlSyncSeq || 0) + 1);
       clearTimeout(this._blockXmlSyncTimer);
       const perf = this._getWorkspacePerfProfile();
       const debounce = this._getBatchDebounceProfile(perf);
@@ -9187,13 +10981,23 @@ export default {
       const elapsed = now - Number(this._lastBlockXmlSyncAt || 0);
       const cooldownWait = elapsed >= minGapMs ? 0 : minGapMs - elapsed;
       this._blockXmlSyncTimer = setTimeout(() => {
+        if (seq !== Number(this._blockXmlSyncSeq || 0)) return;
         window.requestIdleCallback(
           () => {
+            if (seq !== Number(this._blockXmlSyncSeq || 0)) return;
             if (this._mutatorOpen || this._isHeavyWorkSuppressed()) {
               this._pendingWorkspaceSyncAfterMutator = true;
               if (this._isInteractionFreezePending()) {
                 this._pendingSyncAfterInteraction = true;
               }
+              const retryDelay = perf.isExtreme
+                ? 180
+                : perf.isHuge
+                ? 140
+                : perf.isLarge
+                ? 100
+                : 70;
+              this._queueWorkspaceSync(retryDelay);
               return;
             }
             this._syncBlockXmlNow();
@@ -9205,11 +11009,47 @@ export default {
     _syncBlockXmlNow() {
       try {
         if (!this.workspace || !this.$global || !this.$global.editor) return;
+
+        // Guard: if safeXml stripping preserved the original XML, suppress all writes
+        // until the user intentionally edits the workspace (updatecode clears this flag).
+        // This prevents _endBulkWorkspaceLoad callbacks and deferred sync timers from
+        // permanently overwriting the preserved XML with a partial stripped snapshot.
+        if (this._preserveBlockCode) {
+          console.warn("[_syncBlockXmlNow] skipped: preserving original blockCode after safeXml strip");
+          return;
+        }
+
         const xmlDom = Blockly.Xml.workspaceToDom(this.workspace);
         this._attachMutatorColorStateToXmlDom(xmlDom);
-        this.$global.editor.blockCode = Blockly.Xml.domToText(xmlDom);
+        const xmlStr = Blockly.Xml.domToText(xmlDom);
+
+        // Guard: don't overwrite a non-empty saved blockCode with an empty/minimal workspace.
+        // An empty workspace produces '<xml xmlns="https://developers.google.com/blockly/xml"></xml>'
+        // which is ~70 chars. If the new XML has no <block elements but the stored one does, skip.
+        const isNewEmpty = !/<block[\s>]/.test(xmlStr);
+        if (isNewEmpty) {
+          const stored = this.$global.editor.blockCode || "";
+          const storedHasBlocks = /<block[\s>]/.test(stored);
+          if (storedHasBlocks) {
+            console.warn("[_syncBlockXmlNow] skipped: workspace appears empty but stored blockCode has blocks — preserving stored XML");
+            return;
+          }
+        }
+
+        this.$global.editor.blockCode = xmlStr;
+        localStorage.setItem("editor.blockCode", JSON.stringify(xmlStr));
         this._lastBlockXmlSyncAt = Date.now();
-      } catch (_) {}
+      } catch (e) {
+        if (e && e.name === "QuotaExceededError") {
+          if (this.$global && this.$global.ui && this.$global.ui.snackbar) {
+            this.$global.ui.snackbar(
+              "พื้นที่จัดเก็บเต็ม — บันทึกโปรเจกต์ล้มเหลว กรุณาบันทึกไฟล์เพื่อป้องกันข้อมูลสูญหาย",
+              "error"
+            );
+          }
+          console.error("[_syncBlockXmlNow] QuotaExceededError:", e);
+        }
+      }
     },
 
     _isCodeAffectingEvent(e) {
@@ -9353,6 +11193,7 @@ export default {
 
     _queueWorkspaceSync(delay = 0) {
       if (this._bulkWorkspaceLoad) return;
+      const seq = (this._workspaceSyncSeq = Number(this._workspaceSyncSeq || 0) + 1);
       const perf = this._getWorkspacePerfProfile();
       const debounce = this._getBatchDebounceProfile(perf);
       const minGapMs = debounce.workspaceMinGapMs;
@@ -9361,6 +11202,7 @@ export default {
       const cooldownWait = elapsed >= minGapMs ? 0 : minGapMs - elapsed;
       clearTimeout(this._workspaceSyncTimer);
       this._workspaceSyncTimer = setTimeout(() => {
+        if (seq !== Number(this._workspaceSyncSeq || 0)) return;
         const activePerf = this._getWorkspacePerfProfile();
         const idleTimeout = activePerf.isExtreme
           ? 520
@@ -9371,6 +11213,7 @@ export default {
           : 80;
         window.requestIdleCallback(
           () => {
+            if (seq !== Number(this._workspaceSyncSeq || 0)) return;
             if (this._mutatorOpen || this._isHeavyWorkSuppressed()) {
               this._pendingWorkspaceSyncAfterMutator = true;
               if (this._isInteractionFreezePending()) {
@@ -9380,20 +11223,24 @@ export default {
             }
             if (!this.workspace) return;
             this._scheduleHideBrokenFieldImages(180);
-            this.$global.editor.rawCode = Blockly.JavaScript.workspaceToCode(
-              this.workspace
-            );
-            this._lastWorkspaceCodeSyncAt = Date.now();
+            this._forceDualModeSyncFromWorkspace("queue-sync");
+            if (this.$global.editor.mode !== 2) {
+              this.$global.editor.rawCode = this._buildWorkspaceRawCode();
+              this._lastWorkspaceCodeSyncAt = Date.now();
+            }
+            if (
+              this.$global.editor.rawCodeMode &&
+              this.$global.editor.mode === 2
+            ) {
+              this._syncDualModeEditorContent();
+            }
             const activeDebounce = this._getBatchDebounceProfile(activePerf);
             const xmlSyncFloor = activeDebounce.blockXmlQueueMs;
             this._queueBlockXmlSync(
               Math.max(xmlSyncFloor, Number(delay || 0) + 80)
             );
 
-            if (
-              !this.$global.editor.rawCodeMode &&
-              this.$global.editor.mode === 2
-            ) {
+            if (this.$global.editor.mode === 2) {
               const previewDelay = activeDebounce.previewQueueMs;
               this._queuePreviewSourceRefresh(previewDelay);
             }
@@ -9407,12 +11254,21 @@ export default {
       if (!e) return;
       if (this._bulkWorkspaceLoad) return;
       if (e.type === Blockly.Events.UI) return;
+      // User made a real edit — allow _syncBlockXmlNow to write normally again
+      if (this._preserveBlockCode) this._preserveBlockCode = false;
       if (
         this._isPerformanceModeEnabled() &&
         this._isHeavyWorkSuppressed() &&
         e.type === Blockly.Events.MOVE
       ) {
-        if (this._isInteractionFreezePending()) {
+        const moveChangedStructure =
+          (e.oldParentId || null) !== (e.newParentId || null) ||
+          (e.oldInputName || null) !== (e.newInputName || null);
+        if (
+          this._isInteractionFreezePending() &&
+          !this._workspacePanActive &&
+          moveChangedStructure
+        ) {
           this._pendingSyncAfterInteraction = true;
         }
         return;
@@ -9951,6 +11807,17 @@ export default {
       }
     },
 
+    /* ===== Block file saved-as callback from ActionbarSaveFile ===== */
+    _onBlockFileSavedAs(filePath) {
+      const f = this.activeFile;
+      if (!f || !filePath) return;
+      this.$set(f, "filePath", filePath);
+      f.name = path.basename(filePath);
+      f.dirty = false;
+      this.$set(f, "__pendingRename", false);
+      this.$global && (this.$global.__lastSaveDir = path.dirname(filePath));
+    },
+
     /* ===== Save current tab ===== */
     async saveActiveTab() {
       const f = this.activeFile;
@@ -10062,7 +11929,6 @@ export default {
         force: true,
       });
       if (!filePath) {
-        this._snackbar && this._snackbar("Canceled");
         return;
       }
 
@@ -10457,16 +12323,30 @@ export default {
 
     _isAllowedRootType(type) {
       const t = String(type || "");
+      const lower = t.toLowerCase();
+      // Board packages can name setup/loop roots differently
+      // (e.g. loop, main_loop, xxx_setup). Keep them in compile scope.
+      if (/(^|_)(setup|loop)(_|$)/.test(lower)) {
+        return true;
+      }
       return (
         t === "arduino_init" ||
         t === "arduino_loop" ||
-        t.startsWith("procedures_def")
+        t.startsWith("procedures_def") ||
+        t === "FunctionTextDef"
       );
     },
 
     _isAllowedRootBlock(block) {
       if (!block) return false;
       if (this._isAllowedRootType(block.type || "")) return true;
+      try {
+        const label =
+          typeof block.toString === "function"
+            ? String(block.toString() || "").toLowerCase()
+            : "";
+        if (/^\s*(setup|loop)\b/.test(label)) return true;
+      } catch (_) {}
 
       // Generic event/hat root support:
       // - no previous connection (cannot be chained from another statement)
@@ -10584,14 +12464,7 @@ export default {
         if (this.$global.editor.mode >= 3) return;
         const outOfScope = this._getOutOfScopeTopBlocks();
         if (!outOfScope || outOfScope.length === 0) return;
-
-        const now = Date.now();
-        if (now - (this._scopeWarnLastAt || 0) < 1200) return;
-        this._scopeWarnLastAt = now;
-        const count = outOfScope.length;
-        this._snackbar(
-          `Found ${count} block(s) outside setup/loop/functions/event roots. They are excluded from compile/upload.`
-        );
+        // UX request: keep scope filtering behavior but suppress the toast warning.
       } catch (_) {}
     },
 
@@ -10671,8 +12544,8 @@ export default {
         (t) => getThemeName && t === getThemeName.name
       ) && this.cssTextDark();
       setTimeout(() => {
-        this.lightThemeArray.find(
-          (t) => getThemeName && t === getThemeName.name
+        this.lightThemeArray.find( 
+          (t) => getThemeName && t === getThemeName.name99
         ) && this.cssTextLight();
         this.darkThemeArray.find(
           (t) => getThemeName && t === getThemeName.name
@@ -10826,6 +12699,20 @@ export default {
   fill: #ffffff !important;
 }
 
+#blocklyDiv.kbide-workspace-bg-image {
+  background-size: contain !important;
+  background-position: center center !important;
+  background-repeat: no-repeat !important;
+}
+
+#blocklyDiv.kbide-workspace-bg-image .blocklySvg {
+  background-color: transparent !important;
+}
+
+#blocklyDiv.kbide-workspace-bg-image .blocklyMainBackground {
+  fill: transparent !important;
+}
+
 #blocklyDiv .blocklyGrid {
   display: block !important;
   opacity: 1 !important;
@@ -10890,29 +12777,79 @@ export default {
 }
 
 /* Persistent low-complexity rendering on heavy workspace. */
+#blocklyDiv.kbide-perf-large {
+  --kb-toolbox-shell-glow: transparent;
+  --kb-toolbox-active-glow: transparent;
+  --kb-toolbox-icon-circle-end: var(--kb-toolbox-icon-circle-start);
+}
+
+#blocklyDiv.kbide-perf-large .blocklyPath,
 #blocklyDiv.kbide-perf-huge .blocklyPath,
 #blocklyDiv.kbide-perf-extreme .blocklyPath {
   filter: none !important;
   shape-rendering: geometricPrecision;
 }
 
+#blocklyDiv.kbide-perf-extreme .blocklyPathLight,
+#blocklyDiv.kbide-perf-extreme .blocklyPathDark {
+  display: none !important;
+  opacity: 0 !important;
+}
+
+#blocklyDiv.kbide-perf-huge .blocklyDraggable,
+#blocklyDiv.kbide-perf-extreme .blocklyDraggable {
+  transition: none !important;
+}
+
+#blocklyDiv.kbide-perf-large .blocklySelected > .blocklyPath,
+#blocklyDiv.kbide-perf-huge .blocklySelected > .blocklyPath,
+#blocklyDiv.kbide-perf-extreme .blocklySelected > .blocklyPath,
+#blocklyDiv.kbide-perf-large .blocklyDragging > .blocklyPath,
+#blocklyDiv.kbide-perf-huge .blocklyDragging > .blocklyPath,
+#blocklyDiv.kbide-perf-extreme .blocklyDragging > .blocklyPath {
+  filter: none !important;
+}
+
+#blocklyDiv.kbide-perf-large .blocklyTreeRow,
+#blocklyDiv.kbide-perf-huge .blocklyTreeRow,
+#blocklyDiv.kbide-perf-extreme .blocklyTreeRow {
+  box-shadow: none !important;
+  filter: none !important;
+  background-image: none !important;
+}
+
+#blocklyDiv.kbide-perf-large .blocklyTreeRow:hover,
+#blocklyDiv.kbide-perf-huge .blocklyTreeRow:hover,
+#blocklyDiv.kbide-perf-extreme .blocklyTreeRow:hover {
+  filter: none !important;
+}
+
+#blocklyDiv.kbide-perf-large [class*="blocklyTreeIcon"],
+#blocklyDiv.kbide-perf-huge [class*="blocklyTreeIcon"],
+#blocklyDiv.kbide-perf-extreme [class*="blocklyTreeIcon"] {
+  display: none !important;
+}
+
+#blocklyDiv.kbide-perf-large .blocklyTreeLabel,
+#blocklyDiv.kbide-perf-huge .blocklyTreeLabel,
+#blocklyDiv.kbide-perf-extreme .blocklyTreeLabel {
+  text-shadow: none !important;
+}
+
 #blocklyDiv.kbide-perf-huge .blocklyText {
-  font-size: 11.5px !important;
   text-rendering: optimizeSpeed;
 }
 
 #blocklyDiv.kbide-perf-extreme .blocklyText {
-  font-size: 10.5px !important;
   text-rendering: optimizeSpeed;
-}
-
-#blocklyDiv.kbide-perf-extreme .kbide-mutator-inline-color {
-  opacity: 0.72 !important;
 }
 
 /* ====== DARK for Blockly workspace ====== */
 .kbide-dark-page #blocklyDiv .blocklyMainBackground {
   fill: #1f2430 !important;
+}
+.kbide-dark-page #blocklyDiv.kbide-workspace-bg-image .blocklyMainBackground {
+  fill: transparent !important;
 }
 .kbide-dark-page #blocklyDiv .blocklyGrid {
   display: block !important;
@@ -10962,7 +12899,7 @@ export default {
 }
 
 .kbide-dark-page #blocklyDiv {
-  background: #1f2430 !important;
+  background-color: #1f2430 !important;
 }
 
 /* NOTE: comment cleaned (garbled encoding). */
@@ -11017,6 +12954,25 @@ export default {
   border-color: rgba(95, 127, 174, 0.3) !important;
 }
 
+.kbide-dark-page #themeSetting .workspace-bg-preview {
+  background-color: rgba(25, 35, 52, 0.92) !important;
+  border-color: rgba(95, 127, 174, 0.34) !important;
+  color: #b6c7e4 !important;
+}
+
+.kbide-dark-page #themeSetting .workspace-bg-preview--empty {
+  background-image: linear-gradient(
+    135deg,
+    #1a273a 0%,
+    #1d2f45 100%
+  ) !important;
+}
+
+.kbide-dark-page #themeSetting .workspace-bg-status,
+.kbide-dark-page #themeSetting .workspace-bg-hint {
+  color: #9eb6dc !important;
+}
+
 /* ====== Toolbox redesign ====== */
 :root {
   --kb-toolbox-shell-top: transparent;
@@ -11033,7 +12989,7 @@ export default {
   --kb-toolbox-active-bg: transparent;
   --kb-toolbox-active-ring: rgba(255, 255, 255, 0.86);
   --kb-toolbox-active-glow: rgba(255, 255, 255, 0.22);
-  --kb-flyout-panel-color: rgba(255, 255, 255, 0.8);
+  --kb-flyout-panel-color: rgba(255, 255, 255, 0.72);
 }
 
 #blocklyDiv .blocklyToolboxDiv {
@@ -11128,7 +13084,7 @@ export default {
 
 #blocklyDiv .blocklyFlyoutBackground {
   fill: var(--kb-flyout-panel-color) !important;
-  fill-opacity: 0.78 !important;
+  fill-opacity: 0.74 !important;
   stroke: none !important;
   stroke-width: 0 !important;
   transform: none !important;
@@ -11235,6 +13191,12 @@ export default {
 #blocklyDiv .blocklyToolboxDiv .blocklyTreeRow.kb-toolbox-row-plugins {
   margin-left: 0 !important;
   width: 100% !important;
+}
+
+/* Subcategory rows — indented under parent category (class added via JS _tagSubcategoryRows) */
+#blocklyDiv .blocklyToolboxDiv .blocklyTreeRow.kbide-subcategory-row {
+  margin-left: 20px !important;
+  width: calc(100% - 20px) !important;
 }
 
 #blocklyDiv .blocklyToolboxDiv .blocklyTreeRow:hover {
@@ -11557,6 +13519,44 @@ export default {
   border: 0;
 }
 
+.kb-flyout-resize-handle {
+  position: absolute;
+  z-index: 320;
+  width: 10px;
+  min-height: 56px;
+  transform: translateX(-50%);
+  border-radius: 999px;
+  border: 1px solid rgba(108, 153, 219, 0.38);
+  background: linear-gradient(
+    180deg,
+    rgba(236, 245, 255, 0.78) 0%,
+    rgba(195, 216, 247, 0.74) 100%
+  );
+  box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.38), 0 4px 12px rgba(4, 22, 52, 0.22);
+  cursor: col-resize;
+  opacity: 0.74;
+  transition: opacity 120ms ease, box-shadow 120ms ease, background 120ms ease;
+}
+
+.kb-flyout-resize-handle:hover,
+.kb-flyout-resize-handle--active {
+  opacity: 1;
+  background: linear-gradient(
+    180deg,
+    rgba(246, 251, 255, 0.92) 0%,
+    rgba(207, 226, 251, 0.9) 100%
+  );
+  box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.52), 0 6px 16px rgba(3, 16, 40, 0.28);
+}
+
+body.kbide-flyout-resizing {
+  cursor: col-resize !important;
+}
+
+body.kbide-flyout-resizing * {
+  cursor: col-resize !important;
+}
+
 .mutator-color-panel {
   position: absolute;
   z-index: 1200;
@@ -11622,12 +13622,42 @@ export default {
 .mutator-color-wheel {
   position: absolute;
   z-index: 1260;
-  width: 148px;
+  width: 150px;
+  box-sizing: border-box;
   padding: 8px;
+  overflow: hidden;
   border-radius: 10px;
   border: 1px solid rgba(126, 168, 220, 0.8);
   background: rgba(248, 251, 255, 0.97);
   box-shadow: 0 10px 24px rgba(8, 27, 58, 0.28);
+}
+
+.mutator-color-wheel__header {
+  display: flex;
+  justify-content: flex-end;
+  margin-bottom: 4px;
+}
+
+.mutator-color-wheel__close {
+  width: 18px;
+  height: 18px;
+  padding: 0;
+  border: none;
+  background: none;
+  cursor: pointer;
+  font-size: 15px;
+  font-weight: 700;
+  line-height: 1;
+  color: rgba(21, 49, 95, 0.6);
+  border-radius: 4px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.mutator-color-wheel__close:hover {
+  color: #15315f;
+  background: rgba(0, 0, 0, 0.08);
 }
 
 .mutator-color-wheel__disc {
@@ -11679,7 +13709,10 @@ export default {
 }
 
 .mutator-color-wheel__lightness input[type="range"] {
-  flex: 1 1 auto;
+  flex: 1 1 0;
+  min-width: 0;
+  width: 0;
+  box-sizing: border-box;
 }
 
 .mutator-color-panel__auto {
@@ -11791,14 +13824,13 @@ export default {
   border-radius: 9px;
 }
 
-/* Mutator popup (opened from gear icon) theme refresh. */
+/* Mutator popup (opened from gear icon) — light theme */
 #blocklyDiv .blocklyBubbleCanvas .blocklyMutatorBackground {
   fill: #f8fbff !important;
   stroke: rgba(126, 168, 220, 0.88) !important;
   stroke-width: 2px !important;
   filter: drop-shadow(0 8px 18px rgba(8, 27, 58, 0.2));
 }
-
 #blocklyDiv
   .blocklyBubbleCanvas
   .blocklyMutatorBackground
@@ -11807,24 +13839,54 @@ export default {
   stroke: rgba(126, 168, 220, 0.88) !important;
   stroke-width: 1.4px !important;
 }
-
-/* Mutator internal left/right panels */
+/* Left palette panel */
 #blocklyDiv .blocklyBubbleCanvas .blocklyFlyoutBackground {
   fill: #edf4ff !important;
-  fill-opacity: 0.96 !important;
+  fill-opacity: 1 !important;
 }
-
+/* Right workspace panel */
 #blocklyDiv .blocklyBubbleCanvas .blocklyMainBackground {
   fill: #ffffff !important;
-  fill-opacity: 0.98 !important;
+  fill-opacity: 1 !important;
 }
-
 #blocklyDiv .blocklyBubbleCanvas .blocklyScrollbarBackground {
   fill: rgba(106, 133, 171, 0.18) !important;
 }
-
 #blocklyDiv .blocklyBubbleCanvas .blocklyScrollbarHandle {
   fill: rgba(68, 92, 132, 0.42) !important;
+}
+
+/* Mutator popup — dark theme */
+.kbide-dark-page #blocklyDiv .blocklyBubbleCanvas .blocklyMutatorBackground {
+  fill: #1e2535 !important;
+  stroke: rgba(72, 108, 172, 0.7) !important;
+  stroke-width: 1.5px !important;
+  filter: drop-shadow(0 8px 24px rgba(0, 0, 0, 0.55));
+}
+.kbide-dark-page
+  #blocklyDiv
+  .blocklyBubbleCanvas
+  .blocklyMutatorBackground
+  ~ .blocklyBubbleArrow {
+  fill: #1e2535 !important;
+  stroke: rgba(72, 108, 172, 0.7) !important;
+  stroke-width: 1.2px !important;
+}
+/* Left palette panel — deepest dark */
+.kbide-dark-page #blocklyDiv .blocklyBubbleCanvas .blocklyFlyoutBackground {
+  fill: #161c2b !important;
+  fill-opacity: 1 !important;
+}
+/* Right workspace panel — slightly lighter */
+.kbide-dark-page #blocklyDiv .blocklyBubbleCanvas .blocklyMainBackground {
+  fill: #202b40 !important;
+  fill-opacity: 1 !important;
+}
+.kbide-dark-page #blocklyDiv .blocklyBubbleCanvas .blocklyScrollbarBackground {
+  fill: rgba(255, 255, 255, 0.07) !important;
+}
+.kbide-dark-page #blocklyDiv .blocklyBubbleCanvas .blocklyScrollbarHandle {
+  fill: rgba(130, 155, 205, 0.38) !important;
 }
 
 /* Hide horizontal scrollbar of main workspace (user requested). */
@@ -12028,15 +14090,15 @@ export default {
 }
 
 .block-search-preview-svg {
-  display: inline-block;
-  max-width: none;
-  overflow: visible;
+  display: block;
+  max-width: 100%;
+  overflow: hidden;
   vertical-align: top;
 }
 
 .block-search-preview-svg svg {
   display: block;
-  max-width: none;
+  max-width: 100%;
   height: auto;
 }
 
@@ -12073,14 +14135,14 @@ export default {
 }
 
 .block-search-dialog .v-card {
-  background: #ffffff !important;
-  border: 1px solid rgba(126, 168, 220, 0.34);
+  background: linear-gradient(180deg, #111b2c 0%, #0f1826 100%) !important;
+  border: 1px solid rgba(95, 127, 174, 0.42);
   border-radius: 12px !important;
   box-shadow: 0 14px 34px rgba(0, 0, 0, 0.35),
-    inset 0 1px 0 rgba(255, 255, 255, 0.08) !important;
+    inset 0 1px 0 rgba(255, 255, 255, 0.05) !important;
   -webkit-backdrop-filter: none;
   backdrop-filter: none;
-  color: #1f2937 !important;
+  color: #d9e7ff !important;
 }
 
 .block-search-dialog .v-card__title,
@@ -12090,13 +14152,13 @@ export default {
 }
 
 .block-search-dialog .v-card .headline {
-  color: #162d54 !important;
+  color: #e8f1ff !important;
   font-weight: 700;
   letter-spacing: 0.2px;
 }
 
 .block-search-dialog .v-divider {
-  border-color: rgba(153, 188, 230, 0.28) !important;
+  border-color: rgba(95, 127, 174, 0.38) !important;
 }
 
 .block-search-dialog .v-text-field .v-label {
@@ -12108,18 +14170,18 @@ export default {
 }
 
 .block-search-dialog .v-text-field input {
-  color: #1f2937 !important;
-  caret-color: #1f2937 !important;
+  color: #e8f1ff !important;
+  caret-color: #e8f1ff !important;
 }
 
 .block-search-dialog .v-text-field input::placeholder {
-  color: #6b7280 !important;
+  color: #9eb6dc !important;
   opacity: 1 !important;
 }
 
 .block-search-dialog .v-text-field .v-input__slot {
-  background: #f2f6fc !important;
-  border: 1px solid rgba(167, 196, 236, 0.6) !important;
+  background: #16243a !important;
+  border: 1px solid rgba(95, 127, 174, 0.5) !important;
   border-radius: 10px !important;
   min-height: 42px !important;
   padding: 0 10px !important;
@@ -12133,14 +14195,14 @@ export default {
 }
 
 .block-search-dialog .v-text-field:hover .v-input__slot {
-  background: #f7faff !important;
-  border-color: rgba(190, 215, 245, 0.85) !important;
+  background: #1b2d46 !important;
+  border-color: rgba(126, 160, 212, 0.75) !important;
 }
 
 .block-search-dialog .v-text-field.v-input--is-focused .v-input__slot {
-  background: #ffffff !important;
-  border-color: #9dc9ff !important;
-  box-shadow: 0 0 0 2px rgba(123, 177, 245, 0.28) !important;
+  background: #1b2d46 !important;
+  border-color: #6ba8ff !important;
+  box-shadow: 0 0 0 2px rgba(107, 168, 255, 0.24) !important;
 }
 
 .block-search-dialog .block-search-input .v-input__prepend-outer,
@@ -12157,7 +14219,7 @@ export default {
 .block-search-dialog .v-text-field .v-input__append-inner .v-icon,
 .block-search-dialog .v-text-field .v-input__prepend-outer .v-icon,
 .block-search-dialog .v-text-field .v-input__append-outer .v-icon {
-  color: #4b628a !important;
+  color: #9eb6dc !important;
   margin-top: 0 !important;
   opacity: 1 !important;
 }
@@ -12168,7 +14230,7 @@ export default {
 }
 
 .block-search-dialog .v-card__actions .v-btn {
-  color: #37507a !important;
+  color: #e8f1ff !important;
 }
 
 .block-search-dialog .v-card__actions .block-search-close-btn {
@@ -12187,13 +14249,58 @@ export default {
 }
 
 .block-search-dialog .v-card__actions .block-search-close-btn:hover {
-  background: #15315f !important;
-  border-color: #2e548d !important;
+  background: #1a457b !important;
+  border-color: #3c72b3 !important;
 }
 
 .block-search-dialog .v-card__actions .block-search-close-btn:focus {
-  box-shadow: 0 0 0 2px rgba(109, 168, 245, 0.44),
+  box-shadow: 0 0 0 2px rgba(107, 168, 255, 0.3),
     0 1px 0 rgba(255, 255, 255, 0.12) inset, 0 3px 10px rgba(8, 27, 58, 0.28) !important;
+}
+
+.block-search-dialog .block-search-results {
+  border: 1px solid rgba(95, 127, 174, 0.42) !important;
+  background: linear-gradient(180deg, #121f33 0%, #101a2b 100%) !important;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.04),
+    0 6px 14px rgba(3, 16, 40, 0.26) !important;
+  scrollbar-color: #4f668d rgba(8, 18, 34, 0.35) !important;
+}
+
+.block-search-dialog .block-search-results.block-search-results-empty {
+  border: 1px solid rgba(95, 127, 174, 0.42) !important;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.04),
+    0 4px 10px rgba(3, 12, 26, 0.35) !important;
+  background: #121f33 !important;
+}
+
+.block-search-dialog .block-search-results .v-list__tile {
+  background: rgba(24, 39, 62, 0.92) !important;
+  border: 1px solid rgba(91, 121, 167, 0.5) !important;
+  box-shadow: 0 1px 2px rgba(3, 12, 26, 0.32) !important;
+}
+
+.block-search-dialog .block-search-results .v-list__tile:hover {
+  background: rgba(30, 50, 79, 0.97) !important;
+  border-color: rgba(107, 168, 255, 0.5) !important;
+  box-shadow: 0 4px 12px rgba(3, 12, 26, 0.42),
+    inset 0 0 0 1px rgba(107, 168, 255, 0.24) !important;
+}
+
+.block-search-dialog .block-search-results .v-list__tile__title {
+  color: #e8f1ff !important;
+}
+
+.block-search-dialog .block-search-results .v-list__tile__sub-title {
+  color: #9eb6dc !important;
+}
+
+.block-search-dialog .block-search-preview-fallback {
+  color: #c7d9f4 !important;
+}
+
+.block-search-dialog .block-search-results::-webkit-scrollbar-thumb,
+.block-search-dialog .block-search-preview-row::-webkit-scrollbar-thumb {
+  background: #4f668d !important;
 }
 
 /* Setup board dialog style (same tone as Search Box Code / Mode dialog). */
@@ -12480,7 +14587,7 @@ export default {
 }
 
 .kbide-dark-page .block-search-dialog .v-card {
-  background: #ffffff !important;
+  background: linear-gradient(180deg, #111b2c 0%, #0f1826 100%) !important;
 }
 
 .kbide-dark-page .kbide-theme-dialog .v-card {
@@ -12488,19 +14595,176 @@ export default {
 }
 
 .kbide-dark-page .block-search-dialog .block-search-results {
-  background: linear-gradient(180deg, #edf4ff 0%, #e6eefc 100%);
+  background: linear-gradient(180deg, #121f33 0%, #101a2b 100%) !important;
 }
 
 .kbide-dark-page .block-search-results .v-list__tile__title {
-  color: #162d54 !important;
+  color: #e8f1ff !important;
 }
 
 .kbide-dark-page .block-search-results .v-list__tile__sub-title {
-  color: #3f5a84 !important;
+  color: #9eb6dc !important;
 }
 
 .kbide-dark-page .block-search-preview-fallback {
-  color: #4b5563;
+  color: #c7d9f4 !important;
+}
+
+.kbide-dark-page .setup-board-dialog .setup-board-card,
+.kbide-dark-page .setup-board-dialog .v-card {
+  background: linear-gradient(180deg, #111b2c 0%, #0f1826 100%) !important;
+  border: 1px solid rgba(95, 127, 174, 0.42) !important;
+  color: #d9e7ff !important;
+}
+
+.kbide-dark-page .setup-board-dialog .setup-board-title .headline,
+.kbide-dark-page .setup-board-dialog .v-card__title {
+  color: #e8f1ff !important;
+}
+
+.kbide-dark-page .setup-board-dialog .v-divider {
+  border-color: rgba(95, 127, 174, 0.38) !important;
+}
+
+.kbide-dark-page .setup-board-dialog .setup-board-body,
+.kbide-dark-page .setup-board-dialog .v-card__text,
+.kbide-dark-page .setup-board-dialog .setup-board-subheader {
+  color: #b8cdee !important;
+}
+
+.kbide-dark-page .setup-board-dialog .setup-board-field .v-input__slot,
+.kbide-dark-page .setup-board-dialog .v-combobox .v-input__slot,
+.kbide-dark-page .setup-board-dialog .v-card__text .v-input .v-input__slot {
+  background: #16243a !important;
+  border: 1px solid rgba(95, 127, 174, 0.5) !important;
+}
+
+.kbide-dark-page .setup-board-dialog .setup-board-field .v-input__slot input,
+.kbide-dark-page .setup-board-dialog .v-combobox .v-input__slot input,
+.kbide-dark-page .setup-board-dialog .v-card__text .v-input .v-input__slot input,
+.kbide-dark-page .setup-board-dialog .v-select__selection {
+  color: #e8f1ff !important;
+}
+
+.kbide-dark-page .setup-board-dialog .setup-board-field .v-label,
+.kbide-dark-page .setup-board-dialog .v-combobox .v-label,
+.kbide-dark-page .setup-board-dialog .v-card__text .v-input .v-label {
+  color: #9eb6dc !important;
+}
+
+.kbide-dark-page .setup-board-dialog .v-input__icon .v-icon {
+  color: #9eb6dc !important;
+}
+
+.kbide-dark-page .setup-board-dialog .setup-board-field.v-input--is-focused .v-input__slot,
+.kbide-dark-page .setup-board-dialog .v-combobox.v-input--is-focused .v-input__slot,
+.kbide-dark-page .setup-board-dialog .v-card__text .v-input.v-input--is-focused .v-input__slot {
+  background: #1b2d46 !important;
+  border-color: #6ba8ff !important;
+  box-shadow: 0 0 0 2px rgba(107, 168, 255, 0.24) !important;
+}
+
+.kbide-dark-page .setup-board-dialog .setup-board-close-btn,
+.kbide-dark-page .setup-board-dialog .v-card__actions .v-btn {
+  background: #113360 !important;
+  border-color: #2b5d97 !important;
+}
+
+.kbide-dark-page .setup-board-dialog .setup-board-close-btn:hover,
+.kbide-dark-page .setup-board-dialog .v-card__actions .v-btn:hover {
+  background: #1a457b !important;
+  border-color: #3c72b3 !important;
+}
+
+/* Setup board dropdown menu (COM port / baudrate) in dark mode. */
+body.kbide-dark-page:has(.setup-board-dialog.v-dialog__content--active)
+  .v-menu__content.menuable__content__active {
+  background: #121f33 !important;
+  border: 1px solid rgba(95, 127, 174, 0.46) !important;
+  box-shadow: 0 12px 28px rgba(3, 12, 26, 0.58) !important;
+}
+
+body.kbide-dark-page:has(.setup-board-dialog.v-dialog__content--active)
+  .v-menu__content.menuable__content__active
+  .v-list {
+  background: #121f33 !important;
+  color: #e8f1ff !important;
+  padding: 4px !important;
+}
+
+body.kbide-dark-page:has(.setup-board-dialog.v-dialog__content--active)
+  .v-menu__content.menuable__content__active
+  .v-list__tile {
+  border-radius: 8px !important;
+}
+
+body.kbide-dark-page:has(.setup-board-dialog.v-dialog__content--active)
+  .v-menu__content.menuable__content__active
+  .v-list__tile__title,
+body.kbide-dark-page:has(.setup-board-dialog.v-dialog__content--active)
+  .v-menu__content.menuable__content__active
+  .v-list__tile__sub-title {
+  color: #e8f1ff !important;
+}
+
+body.kbide-dark-page:has(.setup-board-dialog.v-dialog__content--active)
+  .v-menu__content.menuable__content__active
+  .v-list__tile:hover {
+  background: rgba(107, 168, 255, 0.18) !important;
+}
+
+body.kbide-dark-page:has(.setup-board-dialog.v-dialog__content--active)
+  .v-menu__content.menuable__content__active
+  .v-list__tile--active,
+body.kbide-dark-page:has(.setup-board-dialog.v-dialog__content--active)
+  .v-menu__content.menuable__content__active
+  .v-list__tile.v-list__tile--link.theme--light.primary--text {
+  background: rgba(107, 168, 255, 0.24) !important;
+}
+
+body.kbide-dark-page:has(.setup-board-dialog.v-dialog__content--active)
+  .v-menu__content.menuable__content__active
+  .v-list__tile--active
+  .v-list__tile__title,
+body.kbide-dark-page:has(.setup-board-dialog.v-dialog__content--active)
+  .v-menu__content.menuable__content__active
+  .primary--text {
+  color: #b9d6ff !important;
+}
+
+/* Fallback for runtimes where :has() is not supported. */
+.kbide-dark-page .v-menu__content.menuable__content__active {
+  background: #121f33 !important;
+  border: 1px solid rgba(95, 127, 174, 0.46) !important;
+  box-shadow: 0 12px 28px rgba(3, 12, 26, 0.58) !important;
+}
+
+.kbide-dark-page .v-menu__content.menuable__content__active .v-list,
+.kbide-dark-page .v-menu__content.menuable__content__active .theme--light.v-list {
+  background: #121f33 !important;
+  color: #e8f1ff !important;
+}
+
+.kbide-dark-page .v-menu__content.menuable__content__active .v-list__tile,
+.kbide-dark-page .v-menu__content.menuable__content__active .theme--light.v-list .v-list__tile {
+  border-radius: 8px !important;
+}
+
+.kbide-dark-page .v-menu__content.menuable__content__active .v-list__tile__title,
+.kbide-dark-page .v-menu__content.menuable__content__active .v-list__tile__sub-title,
+.kbide-dark-page .v-menu__content.menuable__content__active .theme--light.v-list .v-list__tile__title,
+.kbide-dark-page .v-menu__content.menuable__content__active .theme--light.v-list .v-list__tile__sub-title {
+  color: #e8f1ff !important;
+}
+
+.kbide-dark-page .v-menu__content.menuable__content__active .v-list__tile:hover,
+.kbide-dark-page .v-menu__content.menuable__content__active .theme--light.v-list .v-list__tile:hover {
+  background: rgba(107, 168, 255, 0.18) !important;
+}
+
+.kbide-dark-page .v-menu__content.menuable__content__active .v-list__tile--active,
+.kbide-dark-page .v-menu__content.menuable__content__active .primary--text {
+  color: #b9d6ff !important;
 }
 
 .kbide-dark-page
@@ -12523,7 +14787,7 @@ export default {
   .v-text-field
   .v-input__append-outer
   .v-icon {
-  color: #4b628a !important;
+  color: #9eb6dc !important;
   opacity: 1 !important;
 }
 
@@ -12633,5 +14897,148 @@ export default {
   flex: 1 1 auto;
   min-height: 0; /* Prevent overflow issues when Monaco enables scroll. */
   height: auto !important; /* Override forced height so flex sizing can control it. */
+}
+
+/* ===== Dark mode: Compile Program dialog ===== */
+.kbide-dark-page .v-dialog:has(.compile-dialog-card),
+.kbide-dark-page .v-dialog .compile-dialog-card,
+.kbide-dark-page .v-dialog:has(.compile-dialog-card) .v-card {
+  background: #101721 !important;
+  border: 1px solid rgba(87, 117, 161, 0.32) !important;
+  color: #d8e3f4 !important;
+}
+
+.kbide-dark-page .v-dialog .compile-dialog-card .compile-dialog-title .headline {
+  color: #e8f0ff !important;
+}
+
+.kbide-dark-page .v-dialog .compile-dialog-card .compile-dialog-body {
+  color: #c0d0e8 !important;
+}
+
+.kbide-dark-page .v-dialog .compile-dialog-card .compile-dialog-body .v-stepper__label {
+  color: #c0d0e8 !important;
+}
+
+.kbide-dark-page .v-dialog .compile-dialog-card .compile-dialog-body .v-stepper__content,
+.kbide-dark-page .v-dialog .compile-dialog-card .compile-dialog-body .caption {
+  color: #8aafd4 !important;
+}
+
+/* Stepper line/step background */
+.kbide-dark-page .v-dialog .compile-dialog-card .v-stepper {
+  background: transparent !important;
+  box-shadow: none !important;
+}
+
+.kbide-dark-page .v-dialog .compile-dialog-card .v-stepper__step__step {
+  background: #1e50a0 !important;
+  border-color: #2563c8 !important;
+}
+
+.kbide-dark-page .v-dialog .compile-dialog-card .v-stepper__step--complete .v-stepper__step__step {
+  background: #1a7a42 !important;
+  border-color: #1f964a !important;
+}
+
+.kbide-dark-page .v-dialog .compile-dialog-card .v-divider {
+  border-color: rgba(87, 117, 161, 0.25) !important;
+}
+
+/* Success icon */
+.kbide-dark-page .v-dialog .compile-dialog-success-icon {
+  color: #7ab2e8 !important;
+  filter: drop-shadow(0 2px 8px rgba(100, 160, 240, 0.35)) !important;
+}
+
+/* RECOMPILE button (green) */
+.kbide-dark-page .v-dialog .compile-dialog-btn.compile-dialog-btn--primary.v-btn {
+  background: #1a7a42 !important;
+  background-color: #1a7a42 !important;
+  border-color: #22a652 !important;
+}
+
+.kbide-dark-page .v-dialog .compile-dialog-btn.compile-dialog-btn--primary.v-btn:hover {
+  background: #1f964a !important;
+  background-color: #1f964a !important;
+}
+
+/* CLOSE button */
+.kbide-dark-page .v-dialog .compile-dialog-btn.v-btn:not(.compile-dialog-btn--primary) {
+  background: #1a2845 !important;
+  background-color: #1a2845 !important;
+  border-color: rgba(87, 117, 161, 0.4) !important;
+  color: #c8daf4 !important;
+}
+
+.kbide-dark-page .v-dialog .compile-dialog-btn.v-btn:not(.compile-dialog-btn--primary):hover {
+  background: #243252 !important;
+  background-color: #243252 !important;
+}
+
+/* Disabled button */
+.kbide-dark-page .v-dialog .compile-dialog-btn.v-btn.v-btn--disabled {
+  background: #1a2033 !important;
+  background-color: #1a2033 !important;
+  border-color: rgba(87, 117, 161, 0.2) !important;
+  color: #4a6080 !important;
+}
+
+/* =====================================================
+   Dark mode — kbide-theme-dialog (variable, file, actions dialogs)
+   ===================================================== */
+.kbide-dark-page .kbide-theme-dialog .v-card {
+  background: #1e2d4a !important;
+  background-color: #1e2d4a !important;
+}
+
+.kbide-dark-page .kbide-theme-dialog .v-card .v-card__title,
+.kbide-dark-page .kbide-theme-dialog .v-card .headline {
+  color: #e8f0ff !important;
+}
+
+.kbide-dark-page .kbide-theme-dialog .v-card .v-card__text {
+  color: #c8daf4 !important;
+}
+
+.kbide-dark-page .kbide-theme-dialog .v-card .v-divider {
+  border-color: rgba(87, 117, 161, 0.3) !important;
+}
+
+/* Text field — input, label, underline, counter, hint */
+.kbide-dark-page .kbide-theme-dialog .v-card .v-text-field input {
+  color: #e8f0ff !important;
+  caret-color: #7ab2e8 !important;
+}
+
+.kbide-dark-page .kbide-theme-dialog .v-card .v-label {
+  color: #8aafd4 !important;
+}
+
+.kbide-dark-page .kbide-theme-dialog .v-card .v-input__slot::before {
+  border-color: rgba(100, 140, 200, 0.45) !important;
+}
+
+.kbide-dark-page .kbide-theme-dialog .v-card .v-input__slot::after {
+  border-color: #7ab2e8 !important;
+}
+
+.kbide-dark-page .kbide-theme-dialog .v-card .v-counter,
+.kbide-dark-page .kbide-theme-dialog .v-card .v-messages__message {
+  color: #8aafd4 !important;
+}
+
+/* Clear icon inside text field */
+.kbide-dark-page .kbide-theme-dialog .v-card .v-input__icon--clear .v-icon {
+  color: #8aafd4 !important;
+}
+
+/* Flat action buttons (Close / Save) */
+.kbide-dark-page .kbide-theme-dialog .v-card .v-btn.v-btn--flat {
+  color: #7ab2e8 !important;
+}
+
+.kbide-dark-page .kbide-theme-dialog .v-card .v-btn.v-btn--flat.v-btn--disabled {
+  color: #3d5575 !important;
 }
 </style>

@@ -68,8 +68,7 @@
                 </v-card-text>
                 <v-card-actions class="compile-dialog-actions">
                     <v-spacer></v-spacer>
-                    <v-btn class="compile-dialog-btn compile-dialog-btn--secondary" @click="compileDialog = false"
-                           :disabled="compileStep < 4 && failed === false">Close
+                    <v-btn class="compile-dialog-btn compile-dialog-btn--secondary" @click="compileDialog = false">Close
                     </v-btn>
                 </v-card-actions>
             </v-card>
@@ -80,8 +79,19 @@
 <script>
   const engine = Vue.prototype.$engine;
   const G = Vue.prototype.$global;
-  var path = `${G.board.board_info.dir}/compiler.js`;
-  var boardCompiler = engine.util.requireFunc(path);
+  const getBoardCompiler = () => {
+    const boardDir =
+      G &&
+      G.board &&
+      G.board.board_info &&
+      G.board.board_info.dir
+        ? G.board.board_info.dir
+        : "";
+    if (!boardDir) {
+      throw new Error("board directory is not ready");
+    }
+    return engine.util.requireFunc(`${boardDir}/compiler.js`);
+  };
 
   var comport = "";
   var baudrate = 230400;
@@ -197,6 +207,7 @@
           // Keep full compile details in console only.
           console.log(`[compile] ${status}`);
         };
+        const boardCompiler = getBoardCompiler();
         boardCompiler.compile(rawCode, boardName, compileConfig, compileCb).then(() => {
           G.$emit("compile-success"); //<<<<< fire event
           this.stepResult["2"].msg = "Compile done!";

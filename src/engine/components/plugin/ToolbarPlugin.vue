@@ -2,6 +2,7 @@
   <div>
     <v-tooltip bottom>
       <v-btn
+        id="kbide-tour-plugin-btn"
         color="primary darken-2"
         slot="activator"
         icon
@@ -131,18 +132,9 @@
               <v-list three-line>
                 <template v-for="(data, index) in localPlugin">
                   <v-list-tile :key="data.name" avatar class="list-title">
-                    <v-list-tile-avatar size="60px">
+                    <v-list-tile-avatar size="80px">
                       <template v-if="data.category.image">
-                        <v-img
-                          contain
-                          v-if="data.category.image.startsWith('http') === true"
-                          :src="data.category.image"
-                        />
-                        <v-img
-                          contain
-                          v-else
-                          :src="`file:///${data.directory}/${data.category.image}`"
-                        />
+                        <v-img contain :src="getLocalPluginImagePath(data)" />
                       </template>
                       <v-img contain v-else src="/static/images/noimage.jpg" />
                     </v-list-tile-avatar>
@@ -270,11 +262,8 @@
               <v-list three-line v-else>
                 <template v-for="(data, index) in onlinePlugin">
                   <v-list-tile :key="data.name" avatar class="list-title">
-                    <v-list-tile-avatar size="60px">
-                      <v-img
-                        contain
-                        :src="getOnlinePluginImagePath(data)"
-                      />
+                    <v-list-tile-avatar size="80px">
+                      <v-img contain :src="getOnlinePluginImagePath(data)" />
                     </v-list-tile-avatar>
 
                     <v-list-tile-content class="ml-2">
@@ -330,14 +319,14 @@
 
         <v-card-actions class="plugin-dialog-actions">
           <v-spacer></v-spacer>
-          <v-btn
+          <!-- <v-btn
             v-if="$global.setting.devMode === true"
             class="btn-primary"
             flat
             @click.native="publishNewPlugin"
           >
             Publish your plugin
-          </v-btn>
+          </v-btn> -->
           <v-btn class="btn-danger" flat @click.native="pluginDialog = false">
             Close
           </v-btn>
@@ -352,8 +341,6 @@ import SmoothScrollbar from "../../views/widgets/list/SmoothScrollbar";
 import PluginPublishForm from "./PluginPublishForm";
 
 const { shell } = require("electron");
-const fs = require("fs");
-const path = require("path");
 const request = require("request-promise");
 
 import util from "@/engine/utils";
@@ -439,6 +426,16 @@ export default {
   },
 
   methods: {
+    rewriteRepoAssetUrl(url) {
+      const text = String(url || "").trim();
+      const legacyBase = "https://woottinan.github.io/kbide-board-repo/";
+      const hostBase = "https://www.princebot.co.th/downloads/kbide/";
+      if (!text) return "";
+      if (text.startsWith(legacyBase)) {
+        return `${hostBase}${text.slice(legacyBase.length)}`;
+      }
+      return text;
+    },
     getPluginByName(name) {
       return this.localPlugin.find((obj) => {
         return obj.category && obj.category.name === name;
@@ -452,17 +449,21 @@ export default {
     openLink(url) {
       if (url) shell.openExternal(url);
     },
+    getLocalPluginImagePath(data) {
+      const image = this.rewriteRepoAssetUrl(
+        data && data.category ? data.category.image : ""
+      );
+      if (!image) return "/static/images/noimage.jpg";
+      if (/^https?:\/\//i.test(image)) return image;
+      return `file:///${data.directory}/${image}`;
+    },
     getOnlinePluginImagePath(data) {
-      const image = String((data && data.image) || "").trim();
+      const image = this.rewriteRepoAssetUrl(data && data.image);
       if (!image) {
         return "/static/images/noimage.jpg";
       }
       if (image.startsWith("file://")) {
         return image;
-      }
-      const localMirrorImage = this.resolveRepoMirrorAsset(image);
-      if (localMirrorImage) {
-        return localMirrorImage;
       }
       if (/^https?:\/\//i.test(image)) {
         return image;
@@ -471,35 +472,6 @@ export default {
         return `${data.git}/raw/master/${image}`;
       }
       return "/static/images/noimage.jpg";
-    },
-    resolveRepoMirrorAsset(url) {
-      if (!/^https?:\/\//i.test(String(url || ""))) {
-        return null;
-      }
-      const m = String(url).match(
-        /^https?:\/\/woottinan\.github\.io\/kbide-board-repo\/(.+)$/i
-      );
-      if (!m || !m[1]) {
-        return null;
-      }
-      const localAppData = process && process.env ? process.env.LOCALAPPDATA : "";
-      const repoRoots = [
-        path.resolve(process.cwd(), "..", "kbide-board-repo"),
-        localAppData
-          ? path.resolve(localAppData, "Programs", "kbide-board-repo")
-          : "",
-        localAppData
-          ? path.resolve(localAppData, "Programs", "KBProIDE", "..", "kbide-board-repo")
-          : "",
-      ].filter(Boolean);
-      const relPath = m[1].replace(/\//g, path.sep);
-      for (const root of [...new Set(repoRoots)]) {
-        const abs = path.resolve(root, relPath);
-        if (fs.existsSync(abs)) {
-          return "file:///" + abs.replace(/\\/g, "/");
-        }
-      }
-      return null;
     },
 
     isOnline() {
@@ -582,6 +554,7 @@ export default {
               if (obj.version > f.category.version && obj.status !== "draft") {
                 f.status = "UPDATABLE";
                 f.nextVersion = obj.version;
+                if (obj.download_url) f.onlineDownloadUrl = obj.download_url;
               }
             } else {
               obj.status =
@@ -670,6 +643,7 @@ export default {
         .then(() => {
           b.status = "INSTALLED";
           this.statusText = "";
+          pm.clearListedPlugin();
           this.listAllPlugins();
           this.$dialog.notify.info("Install success");
           this.$global.$emit("board-change", this.$global.board.board_info);
@@ -739,7 +713,10 @@ export default {
             this.statusText = "Downloading";
             this.statusProgress = 0;
 
-            return pm.installOnlinePlugin(p.category, (progress) => {
+            const categoryForInstall = p.onlineDownloadUrl
+              ? { ...p.category, download_url: p.onlineDownloadUrl }
+              : p.category;
+            return pm.installOnlinePlugin(categoryForInstall, (progress) => {
               if (progress.status === "DOWNLOAD") {
                 this.statusText = `Downloading ... ${util.humanFileSize(
                   progress.state.size.transferred
@@ -1035,5 +1012,121 @@ export default {
 .search-board {
   width: 40px;
   margin-bottom: -10px !important;
+}
+
+/* ===== Dark mode overrides for plugin dialog ===== */
+.kbide-dark-page .kbide-plugin-dialog > .v-card {
+  background: #101721 !important;
+  border: 1px solid rgba(87, 117, 161, 0.32) !important;
+  box-shadow: 0 14px 34px rgba(0, 0, 0, 0.6) !important;
+  color: #d8e3f4 !important;
+}
+
+.kbide-dark-page .kbide-plugin-dialog .plugin-dialog-title {
+  color: #e8f0ff !important;
+}
+
+.kbide-dark-page .kbide-plugin-dialog > .v-card > .v-divider,
+.kbide-dark-page .kbide-plugin-dialog .v-divider {
+  border-color: rgba(87, 117, 161, 0.3) !important;
+}
+
+/* Search input */
+.kbide-dark-page .kbide-plugin-dialog .search-board .v-label {
+  color: #7a9cc4 !important;
+}
+
+.kbide-dark-page .kbide-plugin-dialog .search-board .v-input__slot {
+  background: #182032 !important;
+  border: 1px solid rgba(87, 117, 161, 0.35) !important;
+}
+
+.kbide-dark-page .kbide-plugin-dialog .search-board:hover .v-input__slot {
+  background: #1e2d45 !important;
+  border-color: rgba(109, 155, 215, 0.5) !important;
+}
+
+.kbide-dark-page .kbide-plugin-dialog .search-board.v-input--is-focused .v-input__slot {
+  background: #1a2840 !important;
+  border-color: #4d8fd6 !important;
+  box-shadow: 0 0 0 2px rgba(77, 143, 214, 0.25) !important;
+}
+
+.kbide-dark-page .kbide-plugin-dialog .search-board input {
+  color: #d8e3f4 !important;
+}
+
+.kbide-dark-page .kbide-plugin-dialog .search-board .v-input__prepend-outer .v-icon,
+.kbide-dark-page .kbide-plugin-dialog .search-board .v-input__append-outer .v-icon,
+.kbide-dark-page .kbide-plugin-dialog .search-board .v-input__append-inner .v-icon {
+  color: #7a9cc4 !important;
+}
+
+/* Section subheaders */
+.kbide-dark-page .kbide-plugin-dialog .v-subheader {
+  color: #94b3d6 !important;
+}
+
+/* Plugin list items */
+.kbide-dark-page .kbide-plugin-dialog .list-title {
+  background-color: transparent !important;
+}
+
+.kbide-dark-page .kbide-plugin-dialog .list-title:hover {
+  background: rgba(87, 117, 161, 0.12) !important;
+}
+
+.kbide-dark-page .kbide-plugin-dialog .v-list {
+  background: transparent !important;
+}
+
+.kbide-dark-page .kbide-plugin-dialog .v-list__tile__title {
+  color: #d8e3f4 !important;
+}
+
+.kbide-dark-page .kbide-plugin-dialog .v-list__tile__title strong {
+  color: #e8f0ff !important;
+}
+
+.kbide-dark-page .kbide-plugin-dialog .v-list__tile__title .body-1 {
+  color: #7a9cc4 !important;
+}
+
+.kbide-dark-page .kbide-plugin-dialog .v-list__tile__title a {
+  color: #60a5fa !important;
+}
+
+.kbide-dark-page .kbide-plugin-dialog .v-list__tile__sub-title {
+  color: #7a9cc4 !important;
+}
+
+/* Disabled action buttons */
+.kbide-dark-page .kbide-plugin-dialog .plugin-dialog-actions .v-btn.v-btn--disabled {
+  background: #1e2d3f !important;
+  border-color: rgba(87, 117, 161, 0.3) !important;
+  color: #4a6080 !important;
+  box-shadow: none !important;
+  text-shadow: none !important;
+}
+
+/* text-info-status */
+.kbide-dark-page .kbide-plugin-dialog .text-info-status {
+  background-color: #182032 !important;
+  color: #94b3d6 !important;
+}
+
+/* Download button — make visible against dark background */
+.kbide-dark-page .kbide-plugin-dialog .download-fab-btn {
+  background-color: #2563eb !important;
+  border-color: #1d4ed8 !important;
+}
+
+.kbide-dark-page .kbide-plugin-dialog .download-fab-btn:hover {
+  background-color: #3b82f6 !important;
+  border-color: #2563eb !important;
+}
+
+.kbide-dark-page .kbide-plugin-dialog .download-fab-btn .v-icon {
+  color: #ffffff !important;
 }
 </style>

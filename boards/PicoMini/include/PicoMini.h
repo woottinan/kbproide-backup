@@ -7,17 +7,12 @@
 
 const int MOTOR_PWM_FREQ = 2000;
 const int MOTOR_PWM_RES  = 8;
-const int CH_M1B = 0;
-const int CH_M2B = 1;
 
 const int SERVO_FREQ   = 50;
 const int SERVO_RES    = 14;
 const int SERVO_TAU_US = 20000;
 const int SERVO_MIN_US = 500;
 const int SERVO_MAX_US = 2500;
-const int CH_SRV5 = 2;
-const int CH_SRV6 = 3;
-const int CH_SRV7 = 4; 
 
 int _sensorPins[20];
 int _NumofSensor = 0;
@@ -41,9 +36,9 @@ static inline uint32_t _usToDuty(int us) {
 
 static int _servoChannelForPin(uint8_t pin) {
   switch (pin) {
-    case 5: return CH_SRV5;
-    case 6: return CH_SRV6;
-    case 7: return CH_SRV7;
+    case 5: return 0;
+    case 6: return 1;
+    case 7: return 2;
     default: return -1;
   }
 }
@@ -54,8 +49,7 @@ static bool _servoEnsureAttached(uint8_t pin) {
 
   bool* flag = (pin == 5) ? &_srv5_attached : (pin == 6) ? &_srv6_attached : &_srv7_attached;
   if (!*flag) {
-    ledcSetup(ch, SERVO_FREQ, SERVO_RES);
-    ledcAttachPin(pin, ch);
+    ledcAttach(pin, SERVO_FREQ, SERVO_RES);
     ledcWrite(pin, _usToDuty(1500)); // center 90°
     *flag = true;
   }
@@ -73,7 +67,7 @@ void servo(uint8_t pin, int angle) {
 void servoDetach(uint8_t pin) {
   int ch = _servoChannelForPin(pin);
   if (ch < 0) return;
-  ledcDetachPin(pin);
+  ledcDetach(pin);
   if (pin == 5) _srv5_attached = false;
   else if (pin == 6) _srv6_attached = false;
   else _srv7_attached = false;
@@ -107,11 +101,9 @@ void PicoMini() {
   pinMode(motor1A, OUTPUT);
   pinMode(motor2A, OUTPUT);
 
-  // ตั้งค่า PWM มอเตอร์ (Timer ชุดมอเตอร์: 2 kHz / 8-bit)
-  ledcSetup(CH_M1B, MOTOR_PWM_FREQ, MOTOR_PWM_RES);
-  ledcSetup(CH_M2B, MOTOR_PWM_FREQ, MOTOR_PWM_RES);
-  ledcAttachPin(motor1B, CH_M1B);  // 20 -> ch0
-  ledcAttachPin(motor2B, CH_M2B);  //  8 -> ch1
+  // ตั้งค่า PWM มอเตอร์ (2 kHz / 8-bit)
+  ledcAttach(motor1B, MOTOR_PWM_FREQ, MOTOR_PWM_RES);  // pin 20
+  ledcAttach(motor2B, MOTOR_PWM_FREQ, MOTOR_PWM_RES);  // pin 8
 
   motor(1, 0);
   motor(2, 0);

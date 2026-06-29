@@ -9,7 +9,7 @@
   "author": "block by PrinceBot",
   "email": "",
   "url": "https://blynk.io/",
-  "version": "1.0.5",
+  "version": "1.0.8",
   "platform": ["arduino-esp32","arduino-esp32c3","arduino-pico","arduino-rp2350"],
   "image" : "/static/kb-ble.png"
 }

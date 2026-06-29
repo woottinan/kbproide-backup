@@ -82,7 +82,6 @@
           </v-btn>
           <v-btn class="compile-dialog-btn compile-dialog-btn--secondary"
             @click="compileDialog = false"
-            :disabled="compileStep <= 2 && failed === false"
             >Close
           </v-btn>
         </v-card-actions>
@@ -94,8 +93,19 @@
 <script>
 const engine = Vue.prototype.$engine;
 const G = Vue.prototype.$global;
-var path = `${G.board.board_info.dir}/compiler.js`;
-var boardCompiler = engine.util.requireFunc(path);
+const getBoardCompiler = () => {
+  const boardDir =
+    G &&
+    G.board &&
+    G.board.board_info &&
+    G.board.board_info.dir
+      ? G.board.board_info.dir
+      : "";
+  if (!boardDir) {
+    throw new Error("board directory is not ready");
+  }
+  return engine.util.requireFunc(`${boardDir}/compiler.js`);
+};
 
 var mac = "";
 var boardName = "";
@@ -192,13 +202,15 @@ export default {
         console.log("---> step 2 <---");
         this.stepResult["2"].msg = "Compile board ... ";
         //------ just update it prevent unupdated data -------//
-        G.editor.rawCode = G.editor.Blockly.JavaScript.workspaceToCode(
-          G.editor.workspace
-        );
-        var xml = G.editor.Blockly.Xml.domToText(
-          G.editor.Blockly.Xml.workspaceToDom(G.editor.Blockly.mainWorkspace)
-        );
-        G.editor.blockCode = xml;
+        if (G.editor.Blockly) {
+          G.editor.rawCode = G.editor.Blockly.JavaScript.workspaceToCode(
+            G.editor.workspace
+          );
+          var xml = G.editor.Blockly.Xml.domToText(
+            G.editor.Blockly.Xml.workspaceToDom(G.editor.Blockly.mainWorkspace)
+          );
+          G.editor.blockCode = xml;
+        }
         //----------------------------------------------------//
         var rawCode =
           G.editor.mode >= 3 ? G.editor.sourceCode : G.editor.rawCode;
@@ -208,6 +220,7 @@ export default {
           isSourceCode: isSourceCode,
           comport: realComPort,
         };
+        const boardCompiler = getBoardCompiler();
         return boardCompiler.compile(rawCode, boardName, config, (status) => {
           this.updateCompileStep(2);
           // Keep full compile details in console only.
@@ -374,5 +387,4 @@ export default {
   color: #3e557a;
 }
 </style>
-
 

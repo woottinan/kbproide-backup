@@ -27,6 +27,9 @@ export default {
   created() {
     electron.ipcRenderer.on("file-open", this.openFilePopUp);
   },
+  beforeDestroy() {
+    electron.ipcRenderer.removeListener("file-open", this.openFilePopUp);
+  },
   methods: {
     _readFileUtf8(filePath) {
       return new Promise((resolve, reject) => {

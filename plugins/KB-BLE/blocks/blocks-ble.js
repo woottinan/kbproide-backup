@@ -3,7 +3,7 @@
 Blockly.Blocks['pb_blegamepad_init'] = {
     init: function () {
         this.appendDummyInput()
-            .appendField('start BLE name')
+            .appendField('Start App PB Controller (BLE name)')
             .appendField(new Blockly.FieldTextInput('PB-01'), 'NAME');
         this.setPreviousStatement(true, null);
         this.setNextStatement(true, null);
@@ -18,10 +18,10 @@ Blockly.Blocks['pb_blegamepad_init'] = {
 Blockly.Blocks['pb_blegamepad_get_cmd'] = {
     init: function () {
         this.appendDummyInput()
-            .appendField('read BLE buttons byte');
+            .appendField('Read CMD byte from App PB Controller');
         this.setOutput(true, 'Number');
         this.setColour("#6A1B9A"); // Deep Purple
-        this.setTooltip('Get BLE buttons low byte (0-255).');
+        this.setTooltip('Get Cmd byte (0-255) from PB Controller.');
         this.setHelpUrl('');
     }
 };
@@ -29,10 +29,10 @@ Blockly.Blocks['pb_blegamepad_get_cmd'] = {
 Blockly.Blocks['pb_blegamepad_get_drive_speed'] = {
     init: function () {
         this.appendDummyInput()
-            .appendField('read BLE drive spd (0-100)');
+            .appendField('Read DRV 0-100');
         this.setOutput(true, 'Number');
         this.setColour("#6A1B9A"); // Deep Purple
-        this.setTooltip('Get drive speed (0-100) from binary axis.');
+        this.setTooltip('Get Cmd DRV (0-100) from PB Controller.');
         this.setHelpUrl('');
     }
 };
@@ -40,10 +40,10 @@ Blockly.Blocks['pb_blegamepad_get_drive_speed'] = {
 Blockly.Blocks['pb_blegamepad_get_turn_speed'] = {
     init: function () {
         this.appendDummyInput()
-            .appendField('read BLE turn spd (0-100)');
+            .appendField('Read TRN 0-100');
         this.setOutput(true, 'Number');
         this.setColour("#6A1B9A"); // Deep Purple
-        this.setTooltip('Get turn speed (0-100) from binary axis.');
+        this.setTooltip('Get Cmd TRN (0-100) from PB Controller.');
         this.setHelpUrl('');
     }
 };
@@ -51,7 +51,7 @@ Blockly.Blocks['pb_blegamepad_get_turn_speed'] = {
 Blockly.Blocks['pb_blegamepad_get_speed_level'] = {
     init: function () {
         this.appendDummyInput()
-            .appendField('read BLE speed bit (Lo/Med/Hi)');
+            .appendField('Read Lo/Med/Hi');
         this.setOutput(true, 'Number');
         this.setColour("#6A1B9A"); // Deep Purple
         this.setTooltip('Get speed bit: 0=none, 1=Lo, 2=Med, 4=Hi.');

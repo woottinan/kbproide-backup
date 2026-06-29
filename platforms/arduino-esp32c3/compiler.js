@@ -223,6 +223,23 @@ function buildCommand(executable, args, options = {}) {
   return {cmd: command, rsp: rspPath};
 }
 
+// Returns a build directory guaranteed to contain only ASCII chars.
+// GCC toolchains on Windows cannot handle non-ASCII (Thai, CJK, etc.) in paths
+// even when quoted. If boardDirectory is unsafe, redirect to C:\ProgramData\KBProIDE\build\
+function getSafeBuildDir(boardDirectory, boardName) {
+  const preferred = path.join(boardDirectory, 'build', boardName);
+  if (!/[^\x00-\x7F]/.test(preferred)) {
+    return preferred;
+  }
+  // boardDirectory (or its parents) contains non-ASCII — use ProgramData instead.
+  // C:\ProgramData is a system path that never contains username components.
+  const base = process.env.PROGRAMDATA || process.env.ALLUSERSPROFILE || 'C:\\ProgramData';
+  const crypto = require('crypto');
+  // Use a short hash of boardDirectory so different boards get different dirs
+  const hash = crypto.createHash('sha1').update(boardDirectory).digest('hex').slice(0, 10);
+  return path.join(base, 'KBProIDE', 'build', hash, boardName);
+}
+
 function cleanupTempFiles(files) {
   if (!files || !files.length) {
     return;
@@ -807,7 +824,7 @@ function compile(rawCode, boardName, config, cb) {
     }
     log('>>> Generate Code ...');
     //---- inc folder ----//
-    let app_dir = `${boardDirectory}/build/${boardName}`;
+    let app_dir = getSafeBuildDir(boardDirectory, boardName);
     let inc_src = [];
     let inc_switch = [];
     //--- step 1 load template and create full code ---//
@@ -861,14 +878,32 @@ function compile(rawCode, boardName, config, cb) {
         (path.extname(file) === ".cpp" || path.extname(file) === ".c")
         && inc_src.find(el=>el.endsWith(path.basename(file))) == null
     ));
-    //------ clear build folder and create new one (optional clean) --------//
-    const FORCE_CLEAN = String(process.env.KBIDE_FORCE_CLEAN || "").trim() === "1";
+    //------ clear build folder and create new one --------//
+    const cleanEnvRaw = String(process.env.KBIDE_FORCE_CLEAN || "").trim().toLowerCase();
+    const forceCleanEnv = cleanEnvRaw === "1" || cleanEnvRaw === "true";
+    const disableCleanEnv = cleanEnvRaw === "0" || cleanEnvRaw === "false";
+    // Clean only when board/platform changes, not on every build.
+    // user_app.cpp is in alwaysRebuildBasenames so user code is always fresh.
+    const boardSigFile = path.join(app_dir, ".board_sig");
+    let appVersion = "";
+    try {
+      const installedFile = path.resolve(engine.util.platformDir, "..", "INSTALLED");
+      appVersion = fs.readFileSync(installedFile, "utf8").trim();
+    } catch {}
+    const currentSig = `${boardName}|${boardDirectory}|${platformDirectory}|${appVersion}|${os.hostname()}`;
+    let lastSig = "";
+    try { lastSig = fs.readFileSync(boardSigFile, "utf8").trim(); } catch {}
+    const boardChanged = currentSig !== lastSig;
+    const shouldCleanBuildDir = forceCleanEnv || (!disableCleanEnv && boardChanged);
     if (!fs.existsSync(app_dir)) {
       mkdirp.sync(app_dir);
-    } else if (FORCE_CLEAN) {
+    } else if (shouldCleanBuildDir) {
+      log(`Clean build dir => ${app_dir}`);
       engine.util.rmdirf(app_dir);
       mkdirp.sync(app_dir);
     }
+    try { fs.writeFileSync(boardSigFile, currentSig, "utf8"); } catch {}
+    G.forceRebuild = shouldCleanBuildDir;
     const seenSources = new Set(inc_src);
     const includeDirsSet = new Set(
         inc_switch.map(dir => {
@@ -1104,7 +1139,7 @@ const compileFiles = function(sources, boardCppOptions, boardcflags,
   return new Promise(async (resolve, reject) => {
     const rspFiles = G.tempFiles || (G.tempFiles = []);
     const FORCE_REBUILD = String(process.env.KBIDE_FORCE_REBUILD || "").trim() === "1";
-    const incremental = !FORCE_REBUILD;
+    const incremental = !(FORCE_REBUILD || G.forceRebuild);
     const tasks = [];
     let cflagsList = [].concat(G.cflags || [], boardcflags || []).filter(Boolean);
     let cppOptionsList = [].concat(G.cpp_options || [], boardCppOptions || []).filter(Boolean);

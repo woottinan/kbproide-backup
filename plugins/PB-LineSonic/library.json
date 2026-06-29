@@ -11,5 +11,5 @@
   "url": "",
   "version": "1.0.1",
   "platform": ["arduino-esp32c3"],
-  "image" : "/static/pb-linesonic.svg"
+  "image" : "https://princebot-kbide.sgp1.cdn.digitaloceanspaces.com/plugins/PB-LineSonic/PB-LineSonic.png"
 }

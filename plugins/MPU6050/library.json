@@ -11,6 +11,6 @@
   "platform": ["arduino-esp32"],
   "category" : "Sensors",
   "license": "MIT",
-  "image" : "/static/display.jpg",
+  "image" : "/static/display.png",
   "homepage": "https://github.com/Tockn/MPU6050_tockn/"
 }

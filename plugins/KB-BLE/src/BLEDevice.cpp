@@ -1049,7 +1049,7 @@ void BLEDevice::onSync() {
   }
 
   int rc = ble_hs_util_ensure_addr(0);
-  if (rc == 0) {
+  if (rc != 0) {
     rc = ble_hs_util_ensure_addr(1);
   }
 

@@ -89,9 +89,10 @@ Blockly.JavaScript['IMU_getData'] = function(block) {
   var dropdown_axis = block.getFieldValue('axis');
 
   var code = ``;
-  if(dropdown_axis == '0'){code += `getPitch()`}
-    if(dropdown_axis == '1'){code += `getRoll()`}
-      if(dropdown_axis == '2'){code += `getYaw()`}
+  // Use loop1-cached IMU values to avoid extra reads in loop().
+  if(dropdown_axis == '0'){code += `pitch_loop1`}
+    if(dropdown_axis == '1'){code += `roll_loop1`}
+      if(dropdown_axis == '2'){code += `yaw_loop1`}
   return [code, Blockly.JavaScript.ORDER_ATOMIC];
 };
 Blockly.JavaScript['IMU_set_dataFor_turnDirection'] = function(block) {

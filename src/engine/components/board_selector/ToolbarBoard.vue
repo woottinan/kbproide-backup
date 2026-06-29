@@ -2,6 +2,7 @@
   <div>
     <v-tooltip bottom>
       <v-btn
+        id="kbide-tour-board-btn"
         color="primary darken-2"
         slot="activator"
         icon
@@ -411,14 +412,14 @@
         </smooth-scrollbar>
         <v-card-actions class="board-dialog-actions">
           <v-spacer></v-spacer>
-          <v-btn
+          <!-- <v-btn
             v-if="$global.setting.devMode == true"
             class="btn-primary"
             flat
             @click.native="publishNewBoard"
           >
             Publish your board
-          </v-btn>
+          </v-btn> -->
           <v-btn
             :class="{
               'btn-gray-400':
@@ -445,7 +446,6 @@
 
 <script>
 const { shell } = require("electron");
-const fs = require("fs");
 const path = require("path");
 import bm from "@/engine/BoardManager";
 import util from "@/engine/utils";
@@ -470,7 +470,7 @@ export default {
       selectingBoard: this.$global.board.board_info,
       boardDialog: false,
       searchText: "",
-      boardOrderBy: this.$global.board_selector.sortby,
+      boardOrderBy: "recommended",
       installedBoard: [],
       localBoards: {},
       onlineBoards: {},
@@ -510,7 +510,6 @@ export default {
         sorted["Recommended"] = [];
         obj.forEach((el) => {
           let key =
-            el.title.toLowerCase().includes("kidbright") ||
             el.recommended === "ilovekbide"
               ? "Recommended"
               : defaultName;
@@ -521,6 +520,12 @@ export default {
         });
         if (sorted["Recommended"].length === 0) {
           delete sorted["Recommended"];
+        } else {
+          sorted["Recommended"].sort((a, b) => {
+            const oa = Number.isFinite(Number(a.order)) ? Number(a.order) : 9999;
+            const ob = Number.isFinite(Number(b.order)) ? Number(b.order) : 9999;
+            return oa - ob;
+          });
         }
         return sorted;
       } else if (orderBy === "name") {
@@ -558,10 +563,7 @@ export default {
       if (data.image && data.image.startsWith("file://")) return data.image;
 
       const baseDir = data.dir || ""; // absolute path
-      const imagePath = path.join(
-        baseDir,
-        data.image || "static/display.jpg"
-      );
+      const imagePath = path.join(baseDir, data.image || "static/display.jpg");
       return "file://" + imagePath.replace(/\\/g, "/"); // for Windows path
     },
     getOnlineBoardImagePath(data) {
@@ -572,10 +574,6 @@ export default {
       if (image.startsWith("file://")) {
         return image;
       }
-      const localMirrorImage = this.resolveRepoMirrorAsset(image);
-      if (localMirrorImage) {
-        return localMirrorImage;
-      }
       if (/^https?:\/\//i.test(image)) {
         return image;
       }
@@ -583,35 +581,6 @@ export default {
         return `${data.git}raw/master/${image}`;
       }
       return "/static/images/noimage.jpg";
-    },
-    resolveRepoMirrorAsset(url) {
-      if (!/^https?:\/\//i.test(String(url || ""))) {
-        return null;
-      }
-      const m = String(url).match(
-        /^https?:\/\/woottinan\.github\.io\/kbide-board-repo\/(.+)$/i
-      );
-      if (!m || !m[1]) {
-        return null;
-      }
-      const localAppData = process && process.env ? process.env.LOCALAPPDATA : "";
-      const repoRoots = [
-        path.resolve(process.cwd(), "..", "kbide-board-repo"),
-        localAppData
-          ? path.resolve(localAppData, "Programs", "kbide-board-repo")
-          : "",
-        localAppData
-          ? path.resolve(localAppData, "Programs", "KBProIDE", "..", "kbide-board-repo")
-          : "",
-      ].filter(Boolean);
-      const relPath = m[1].replace(/\//g, path.sep);
-      for (const root of [...new Set(repoRoots)]) {
-        const abs = path.resolve(root, relPath);
-        if (fs.existsSync(abs)) {
-          return "file:///" + abs.replace(/\\/g, "/");
-        }
-      }
-      return null;
     },
 
     openLink(url) {
@@ -659,15 +628,15 @@ export default {
             const online = res.boards.find(
               (obj) => obj.name.toLowerCase() === local.name.toLowerCase()
             );
-            if (
-              online &&
-              online.version > local.version &&
-              online.status !== "draft"
-            ) {
-              return {
-                ...local,
-                status: "UPDATABLE",
-              };
+            if (online) {
+              const merged = { ...local };
+              if (online.recommended) merged.recommended = online.recommended;
+              if (online.order !== undefined) merged.order = online.order;
+              if (online.download_url) merged.download_url = online.download_url;
+              if (online.version > local.version && online.status !== "draft") {
+                merged.status = "UPDATABLE";
+              }
+              return merged;
             }
             return local;
           });
@@ -1286,10 +1255,13 @@ export default {
 .board-image {
     display: block;
     max-width: 100%;
+    width: 100%;
     margin-left: auto;
     margin-right: auto;
     line-height: 0;
-    height: 150px;
+    height: 240px;
+    object-fit: contain;
+    filter: brightness(1.1) contrast(1.05) drop-shadow(0 4px 8px rgba(0, 0, 0, 0.9));
 }
 
 .selected-board-icon {
@@ -1325,5 +1297,131 @@ export default {
 .fade-enter, .fade-leave-to /* .fade-leave-active below version 2.1.8 */
 {
     opacity: 0;
+}
+
+/* ===== Dark mode overrides for board dialog ===== */
+.kbide-dark-page .kbide-board-dialog .v-card {
+    background: #101721 !important;
+    border: 1px solid rgba(87, 117, 161, 0.32) !important;
+    box-shadow: 0 14px 34px rgba(0, 0, 0, 0.6) !important;
+    color: #d8e3f4 !important;
+}
+
+.kbide-dark-page .kbide-board-dialog .board-dialog-title {
+    color: #e8f0ff !important;
+}
+
+.kbide-dark-page .kbide-board-dialog .v-divider {
+    border-color: rgba(87, 117, 161, 0.3) !important;
+}
+
+/* Search input */
+.kbide-dark-page .kbide-board-dialog .search-board .v-label {
+    color: #7a9cc4 !important;
+}
+
+.kbide-dark-page .kbide-board-dialog .search-board .v-input__slot {
+    background: #182032 !important;
+    border: 1px solid rgba(87, 117, 161, 0.35) !important;
+}
+
+.kbide-dark-page .kbide-board-dialog .search-board:hover .v-input__slot {
+    background: #1e2d45 !important;
+    border-color: rgba(109, 155, 215, 0.5) !important;
+}
+
+.kbide-dark-page .kbide-board-dialog .search-board.v-input--is-focused .v-input__slot {
+    background: #1a2840 !important;
+    border-color: #4d8fd6 !important;
+    box-shadow: 0 0 0 2px rgba(77, 143, 214, 0.25) !important;
+}
+
+.kbide-dark-page .kbide-board-dialog .search-board input {
+    color: #d8e3f4 !important;
+}
+
+.kbide-dark-page .kbide-board-dialog .search-board .v-input__prepend-outer .v-icon,
+.kbide-dark-page .kbide-board-dialog .search-board .v-input__append-outer .v-icon,
+.kbide-dark-page .kbide-board-dialog .search-board .v-input__append-inner .v-icon {
+    color: #7a9cc4 !important;
+}
+
+/* Section subheaders (Recommended, Installed, Online available) */
+.kbide-dark-page .kbide-board-dialog .v-subheader,
+.kbide-dark-page .kbide-board-dialog h3 {
+    color: #94b3d6 !important;
+}
+
+/* Board item cards (nested inside dialog) */
+.kbide-dark-page .kbide-board-dialog .v-card .v-card {
+    background: #182032 !important;
+    border: 1px solid rgba(87, 117, 161, 0.22) !important;
+}
+
+.kbide-dark-page .kbide-board-dialog .v-card .v-card:hover {
+    background: #1e2d45 !important;
+    border-color: rgba(87, 117, 161, 0.4) !important;
+}
+
+.kbide-dark-page .kbide-board-dialog .v-card .v-card.elevation-8,
+.kbide-dark-page .kbide-board-dialog .v-card .v-card.elevation-12 {
+    background: #1a3050 !important;
+    border-color: rgba(109, 168, 245, 0.5) !important;
+    box-shadow: 0 4px 16px rgba(59, 130, 246, 0.2) !important;
+}
+
+/* Board card header - unselected */
+.kbide-dark-page .board-card-header.bg-gray-400 {
+    background: linear-gradient(180deg, #1a2745 0%, #162038 100%) !important;
+    border-bottom: 1px solid rgba(87, 117, 161, 0.35) !important;
+}
+
+.kbide-dark-page .board-card-title {
+    color: #c8dbf4 !important;
+}
+
+/* Board description text */
+.kbide-dark-page .kbide-board-dialog .board-desc-text {
+    color: #94a3b8 !important;
+}
+
+/* Version text */
+.kbide-dark-page .kbide-board-dialog .v-card__actions strong {
+    color: #94b3d6 !important;
+}
+
+/* text-info-status */
+.kbide-dark-page .kbide-board-dialog .text-info-status {
+    background-color: #182032 !important;
+    color: #94b3d6 !important;
+}
+
+/* Divider inside board cards */
+.kbide-dark-page .kbide-board-dialog .v-card .v-card .v-divider {
+    border-color: rgba(87, 117, 161, 0.25) !important;
+}
+
+/* Dropdown menu (order by) */
+.kbide-dark-page .kbide-board-dialog .v-menu__content {
+    background: #1a2745 !important;
+    border: 1px solid rgba(87, 117, 161, 0.32) !important;
+}
+
+.kbide-dark-page .kbide-board-dialog .v-menu__content .v-list__tile__title {
+    color: #d8e3f4 !important;
+}
+
+.kbide-dark-page .kbide-board-dialog .v-menu__content .v-list {
+    background: transparent !important;
+}
+
+/* Disabled action buttons (dark variant) */
+.kbide-dark-page .kbide-board-dialog .board-dialog-actions .v-btn.btn-gray-400,
+.kbide-dark-page .kbide-board-dialog .board-dialog-actions .v-btn.v-btn--disabled {
+    background: #1e2d3f !important;
+    border-color: rgba(87, 117, 161, 0.3) !important;
+    color: #4a6080 !important;
+    box-shadow: none !important;
+    text-shadow: none !important;
 }
 </style>
