@@ -29,38 +29,6 @@ Blockly.Blocks['sfmqtt_run'] = {
   }
 };
 
-Blockly.Blocks['sfmqtt_publish_kv'] = {
-  init: function() {
-    this.jsonInit({
-      message0: 'IoTConsole publish key %1 value %2',
-      args0: [
-        { type: 'field_input', name: 'key', text: 'value1' },
-        { type: 'field_number', name: 'value', value: 0 }
-      ],
-      output: null,
-      colour: '#23c08c',
-      tooltip: 'Send a key-value pair to the dashboard',
-      helpUrl: ''
-    });
-  }
-};
-
-Blockly.Blocks['sfmqtt_publish_vpin'] = {
-  init: function() {
-    this.jsonInit({
-      message0: 'IoTConsole publish virtual pin V %1 value %2',
-      args0: [
-        { type: 'field_number', name: 'pin', value: 0, min: 0, max: 255, precision: 1 },
-        { type: 'field_number', name: 'value', value: 0 }
-      ],
-      output: null,
-      colour: '#23c08c',
-      tooltip: 'Send a value to the dashboard',
-      helpUrl: ''
-    });
-  }
-};
-
 Blockly.Blocks['sfmqtt_publish_kv_stmt'] = {
   init: function() {
     this.jsonInit({
@@ -95,6 +63,45 @@ Blockly.Blocks['sfmqtt_publish_vpin_stmt'] = {
   }
 };
 
+Blockly.Blocks['sfmqtt_get_vpin'] = {
+  init: function() {
+    this.jsonInit({
+      message0: 'IoTConsole get virtual pin V %1 value',
+      args0: [
+        { type: 'field_number', name: 'pin', value: 0, min: 0, max: 31, precision: 1 }
+      ],
+      output: 'Number',
+      colour: '#23c08c',
+      tooltip: 'Read the latest value received from IoT dashboard on this V pin',
+      helpUrl: ''
+    });
+  }
+};
+
+Blockly.Blocks['sfmqtt_received_number'] = {
+  init: function() {
+    this.jsonInit({
+      message0: 'IoTConsole get received number data',
+      output: 'Number',
+      colour: '#23c08c',
+      tooltip: 'The received value as float/number (use inside on Virtual Pin block)',
+      helpUrl: ''
+    });
+  }
+};
+
+Blockly.Blocks['sfmqtt_received_text'] = {
+  init: function() {
+    this.jsonInit({
+      message0: 'IoTConsole get received text data',
+      output: 'String',
+      colour: '#23c08c',
+      tooltip: 'The received value as text/string (use inside on Virtual Pin block)',
+      helpUrl: ''
+    });
+  }
+};
+
 Blockly.Blocks['sfmqtt_on_command'] = {
   init: function() {
     this.jsonInit({
@@ -103,8 +110,6 @@ Blockly.Blocks['sfmqtt_on_command'] = {
       args1: [
         { type: 'input_statement', name: 'callback' }
       ],
-      previousStatement: null,
-      nextStatement: null,
       colour: '#23c08c',
       tooltip: 'Runs when any command is received from the dashboard',
       helpUrl: ''
@@ -123,22 +128,8 @@ Blockly.Blocks['sfmqtt_on_vpin_received'] = {
       args1: [
         { type: 'input_statement', name: 'callback' }
       ],
-      previousStatement: null,
-      nextStatement: null,
       colour: '#23c08c',
       tooltip: 'Runs when data is received on this V pin from the dashboard',
-      helpUrl: ''
-    });
-  }
-};
-
-Blockly.Blocks['sfmqtt_received_integer'] = {
-  init: function() {
-    this.jsonInit({
-      message0: 'IoTConsole get received integer data',
-      output: 'Number',
-      colour: '#23c08c',
-      tooltip: 'The received value as integer (use inside on Virtual Pin block)',
       helpUrl: ''
     });
   }

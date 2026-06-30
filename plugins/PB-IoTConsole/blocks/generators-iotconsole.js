@@ -10,6 +10,55 @@ function sfmqttSafeSuffix(block) {
     .slice(-24);
 }
 
+function _sfmqttSharedState() {
+  var c = '';
+  c += '#VARIABLE void (*sf_mqtt_user_handler)(String, String) = nullptr;#END\n';
+  c += '#FUNCTION\n';
+  c += 'String sf_mqtt_json_text(const String& payload, const String& key, const String& defaultValue) {\n';
+  c += '  String pattern = "\\\"" + key + "\\\"";\n';
+  c += '  int keyPos = payload.indexOf(pattern);\n';
+  c += '  if (keyPos < 0) return defaultValue;\n';
+  c += '  int colonPos = payload.indexOf(":", keyPos + pattern.length());\n';
+  c += '  if (colonPos < 0) return defaultValue;\n';
+  c += '  int start = colonPos + 1;\n';
+  c += '  while (start < payload.length() && (payload[start] == 32 || payload[start] == 9)) start++;\n';
+  c += '  if (start >= payload.length()) return defaultValue;\n';
+  c += '  if (payload[start] == 34) {\n';
+  c += '    start++;\n';
+  c += '    int endQuote = payload.indexOf("\\\"", start);\n';
+  c += '    if (endQuote < 0) return defaultValue;\n';
+  c += '    return payload.substring(start, endQuote);\n';
+  c += '  }\n';
+  c += '  int end = start;\n';
+  c += '  while (end < payload.length()) {\n';
+  c += '    char ch = payload[end];\n';
+  c += '    if (ch == 44 || ch == 125 || ch == 93) break;\n';
+  c += '    end++;\n';
+  c += '  }\n';
+  c += '  String raw = payload.substring(start, end);\n';
+  c += '  raw.trim();\n';
+  c += '  if (raw.length() == 0) return defaultValue;\n';
+  c += '  if (raw == "true") return String("1");\n';
+  c += '  if (raw == "false") return String("0");\n';
+  c += '  return raw;\n';
+  c += '}\n';
+  c += '#END\n';
+  c += '#FUNCTION\n';
+  c += 'bool sf_mqtt_json_has_key(const String& payload, const String& key) {\n';
+  c += '  String pattern = "\\\"" + key + "\\\"";\n';
+  c += '  return payload.indexOf(pattern) >= 0;\n';
+  c += '}\n';
+  c += '#END\n';
+  c += '#FUNCTION\n';
+  c += 'double sf_mqtt_json_number(const String& payload, const String& key, double defaultValue) {\n';
+  c += '  String raw = sf_mqtt_json_text(payload, key, "");\n';
+  c += '  if (raw.length() == 0) return defaultValue;\n';
+  c += '  return raw.toFloat();\n';
+  c += '}\n';
+  c += '#END\n';
+  return c;
+}
+
 var _sfMQTTClientHeader = (function() {
   try {
     var nodeFs = require('fs');
@@ -58,54 +107,8 @@ Blockly.JavaScript['sfmqtt_setup'] = function(block) {
   code += '#VARIABLE String sf_mqtt_last_topic = "";#END\n';
   code += '#VARIABLE String sf_mqtt_last_payload = "";#END\n';
   code += '#VARIABLE unsigned long sf_mqtt_last_reconnect = 0;#END\n';
-  code += '#VARIABLE void (*sf_mqtt_user_handler)(String, String) = nullptr;#END\n';
+  code += _sfmqttSharedState();
   code += '#VARIABLE double sf_vpin_vals[32] = {0};#END\n';
-
-  code += '#FUNCTION\n';
-  code += 'String sf_mqtt_json_text(const String& payload, const String& key, const String& defaultValue) {\n';
-  code += '  String pattern = "\\\"" + key + "\\\"";\n';
-  code += '  int keyPos = payload.indexOf(pattern);\n';
-  code += '  if (keyPos < 0) return defaultValue;\n';
-  code += '  int colonPos = payload.indexOf(":", keyPos + pattern.length());\n';
-  code += '  if (colonPos < 0) return defaultValue;\n';
-  code += '  int start = colonPos + 1;\n';
-  code += '  while (start < payload.length() && (payload[start] == 32 || payload[start] == 9)) start++;\n';
-  code += '  if (start >= payload.length()) return defaultValue;\n';
-  code += '  if (payload[start] == 34) {\n';
-  code += '    start++;\n';
-  code += '    int endQuote = payload.indexOf("\\\"", start);\n';
-  code += '    if (endQuote < 0) return defaultValue;\n';
-  code += '    return payload.substring(start, endQuote);\n';
-  code += '  }\n';
-  code += '  int end = start;\n';
-  code += '  while (end < payload.length()) {\n';
-  code += '    char c = payload[end];\n';
-  code += '    if (c == 44 || c == 125 || c == 93) break;\n';
-  code += '    end++;\n';
-  code += '  }\n';
-  code += '  String raw = payload.substring(start, end);\n';
-  code += '  raw.trim();\n';
-  code += '  if (raw.length() == 0) return defaultValue;\n';
-  code += '  if (raw == "true") return String("1");\n';
-  code += '  if (raw == "false") return String("0");\n';
-  code += '  return raw;\n';
-  code += '}\n';
-  code += '#END\n';
-
-  code += '#FUNCTION\n';
-  code += 'bool sf_mqtt_json_has_key(const String& payload, const String& key) {\n';
-  code += '  String pattern = "\\\"" + key + "\\\"";\n';
-  code += '  return payload.indexOf(pattern) >= 0;\n';
-  code += '}\n';
-  code += '#END\n';
-
-  code += '#FUNCTION\n';
-  code += 'double sf_mqtt_json_number(const String& payload, const String& key, double defaultValue) {\n';
-  code += '  String raw = sf_mqtt_json_text(payload, key, "");\n';
-  code += '  if (raw.length() == 0) return defaultValue;\n';
-  code += '  return raw.toFloat();\n';
-  code += '}\n';
-  code += '#END\n';
 
   code += '#FUNCTION\n';
   code += 'void sf_mqtt_callback(char* topic, uint8_t* payload, unsigned int length) {\n';
@@ -198,32 +201,6 @@ Blockly.JavaScript['sfmqtt_run'] = function(block) {
   return code;
 };
 
-Blockly.JavaScript['sfmqtt_publish_kv'] = function(block) {
-  var key = sfmqttEscapeCppString(block.getFieldValue('key'));
-  var value = block.getFieldValue('value') || '0';
-
-  var code = '';
-  code += 'if (sf_mqtt_client.connected()) {\n';
-  code += '  String payload = String("{\\\"' + key + '\\\":") + String(' + value + ') + String("}");\n';
-  code += '  sf_mqtt_client.publish(sf_mqtt_topic_telemetry.c_str(), payload.c_str());\n';
-  code += '}\n';
-  return code;
-};
-
-Blockly.JavaScript['sfmqtt_publish_vpin'] = function(block) {
-  var pin = Number(block.getFieldValue('pin'));
-  var key = 'V' + pin;
-  var value = block.getFieldValue('value') || '0';
-
-  var code = '';
-  code += 'if (sf_mqtt_client.connected()) {\n';
-  code += '  String payload = String("{\\\"' + key + '\\\":") + String(' + value + ') + String("}");\n';
-  code += '  sf_mqtt_client.publish(sf_mqtt_topic_telemetry.c_str(), payload.c_str());\n';
-  code += '}\n';
-  return code;
-};
-
-
 Blockly.JavaScript['sfmqtt_publish_kv_stmt'] = function(block) {
   var key = sfmqttEscapeCppString(block.getFieldValue('key'));
   var value = Blockly.JavaScript.valueToCode(block, 'value', Blockly.JavaScript.ORDER_ATOMIC) || '0';
@@ -255,6 +232,7 @@ Blockly.JavaScript['sfmqtt_on_command'] = function(block) {
   var statements = Blockly.JavaScript.statementToCode(block, 'callback');
 
   var code = '';
+  code += _sfmqttSharedState();
   code += '#VARIABLE void (*' + prevFn + ')(String, String) = nullptr;#END\n';
   code += '#VARIABLE bool ' + registeredFlag + ' = false;#END\n';
   code += '#FUNCTION\n';
@@ -281,6 +259,7 @@ Blockly.JavaScript['sfmqtt_on_vpin_received'] = function(block) {
   var statements = Blockly.JavaScript.statementToCode(block, 'callback');
 
   var code = '';
+  code += _sfmqttSharedState();
   code += '#VARIABLE void (*' + prevFn + ')(String, String) = nullptr;#END\n';
   code += '#VARIABLE bool ' + registeredFlag + ' = false;#END\n';
   code += '#FUNCTION\n';
@@ -315,10 +294,6 @@ Blockly.JavaScript['sfmqtt_received_number'] = function(block) {
 
 Blockly.JavaScript['sfmqtt_received_text'] = function(block) {
   return ['sf_received_text', Blockly.JavaScript.ORDER_NONE];
-};
-
-Blockly.JavaScript['sfmqtt_received_integer'] = function(block) {
-  return ['(int)sf_received_value', Blockly.JavaScript.ORDER_NONE];
 };
 
 Blockly.JavaScript['sfmqtt_get_vpin'] = function(block) {

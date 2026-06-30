@@ -24,7 +24,7 @@
 #endif
 
 #ifndef SF_MQTT_SOCKET_TIMEOUT
-#define SF_MQTT_SOCKET_TIMEOUT 15
+#define SF_MQTT_SOCKET_TIMEOUT 5
 #endif
 
 #define SF_MQTT_CONNECTION_TIMEOUT  -4
@@ -77,6 +77,7 @@ private:
     uint32_t previousMillis = millis();
     while (!_client->available()) {
       if (millis() - previousMillis >= (uint32_t)(SF_MQTT_SOCKET_TIMEOUT * 1000)) return false;
+      yield();
     }
     *result = _client->read();
     return true;
@@ -218,6 +219,10 @@ public:
 
   boolean publish(const char* topic, const char* payload) {
     return publish(topic, (const uint8_t*)payload, strlen(payload), false);
+  }
+
+  boolean publish(const char* topic, const char* payload, boolean retained) {
+    return publish(topic, (const uint8_t*)payload, strlen(payload), retained);
   }
 
   boolean publish(const char* topic, const uint8_t* payload, unsigned int plength, boolean retained = false) {
