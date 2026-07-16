@@ -9,6 +9,7 @@ module.exports = {
             blocks: [
                 'sw1_press',
                 'sw1_press_one',
+                'show_reset_reason',
                 'button_1_status',
                 'Light_Sensor',
                 {

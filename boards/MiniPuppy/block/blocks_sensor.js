@@ -13,6 +13,17 @@ Blockly.Blocks['sw1_press'] = {
  this.setHelpUrl("");
   }
 };
+Blockly.Blocks['show_reset_reason'] = {
+  init: function() {
+    this.appendDummyInput()
+        .appendField("Show Reset Reason on Display");
+    this.setPreviousStatement(true, null);
+    this.setNextStatement(true, null);
+    this.setColour(65);
+    this.setTooltip("แสดงสาเหตุของการ Reset ครั้งล่าสุดบนจอ Display");
+    this.setHelpUrl("");
+  }
+};
 Blockly.Blocks['sw1_press_one'] = {
   init: function() {
     this.appendDummyInput()

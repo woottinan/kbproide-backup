@@ -544,7 +544,30 @@ void wait_SW1_ALL() {
   // buzzer(1000,100);
   // delay(200);
   buzzer(2000,100);
-  
+
+}
+
+void showResetReason() {
+  tft_.setRotation(3);
+  RP2040::resetReason_t r = rp2040.getResetReason();
+  const char* s;
+  int waitMs = 10000;
+  switch (r) {
+    case RP2040::PWRON_RESET:    s = "POWER-ON";  waitMs = 5000; break;
+    case RP2040::SOFT_RESET:     s = "SOFTWARE";  waitMs = 5000; break;
+    case RP2040::RUN_PIN_RESET:  s = "RUN PIN";   break;
+    case RP2040::WDT_RESET:      s = "WATCHDOG";  break;
+    case RP2040::DEBUG_RESET:    s = "DEBUG";     break;
+    case RP2040::GLITCH_RESET:   s = "GLITCH";    break;
+    case RP2040::BROWNOUT_RESET: s = "BROWNOUT";  break;
+    default:                     s = "UNKNOWN";   break;
+  }
+  tft_.fillScreen(ST77XX_BLACK);
+  tft_.setTextSize(1);
+  tft_.setTextColor(ST77XX_YELLOW, ST77XX_BLACK);
+  drawString(String("RST: ") + s, 10, 50);
+  Serial.print("Reset reason: "); Serial.println(s);
+  delay(waitMs);
 }
 
 void motor(int pin, int speed_Motor) {

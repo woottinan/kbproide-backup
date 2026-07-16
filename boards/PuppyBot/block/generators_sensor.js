@@ -459,6 +459,8 @@ module.exports = function (Blockly) {
     return code;
   };
 
-
+  Blockly.JavaScript['show_reset_reason'] = function(block) {
+    return '#SETUP showResetReason(); #END\n';
+  };
 
 }

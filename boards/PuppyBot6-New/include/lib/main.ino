@@ -17,6 +17,8 @@ void setup() {
   delay(1000);
   puppybot_setup();
   Serial.begin(115200);
+
+  showResetReason();
 }
 
 void loop() {
@@ -46,9 +48,4 @@ void loop1() {
     resetGyro();
     status_resetYaw180 = 0;
   }
-  TCS_R = Read_Color_TCS_B_Raw(0);
-  TCS_G = Read_Color_TCS_B_Raw(1);
-  TCS_B = Read_Color_TCS_B_Raw(2);
-  TCS_T = Read_Color_TCS_B_Raw(3);
-  TCS_L = Read_Color_TCS_B_Raw(4);
 }

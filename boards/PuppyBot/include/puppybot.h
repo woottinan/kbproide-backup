@@ -342,7 +342,30 @@ void wait_SW1() {
   // buzzer(1000,100);
   // delay(200);
   buzzer(2000,100);
-  
+
+}
+
+void showResetReason() {
+  tft_.setRotation(3);
+  // RP2040 CHIP_RESET register: bit8=POR, bit16=RUN pin, bit20=PSM restart (SW/WDT/debug)
+  uint32_t r = *(volatile uint32_t*)0x40064008;
+  const char* s;
+  int waitMs = 10000;
+  if (r & (1u << 8)) {
+    s = "POWER-ON"; waitMs = 5000;
+  } else if (r & (1u << 16)) {
+    s = "RUN PIN";
+  } else if (r & (1u << 20)) {
+    s = "SOFTWARE"; waitMs = 5000;
+  } else {
+    s = "UNKNOWN";
+  }
+  tft_.fillScreen(ST77XX_BLACK);
+  tft_.setTextSize(1);
+  tft_.setTextColor(ST77XX_YELLOW, ST77XX_BLACK);
+  drawString(String("RST: ") + s, 10, 50);
+  Serial.print("Reset reason: "); Serial.println(s);
+  delay(waitMs);
 }
 
 void motor(int pin, int speed_Motor) {

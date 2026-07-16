@@ -15,6 +15,7 @@ module.exports = {
                 'sw1_press',
                 'sw1_press_one',
                 'sw1_press_select',
+                'show_reset_reason',
                 'button_1_status',
                 'Light_Sensor',
                 'Light_Sensor_F',

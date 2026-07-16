@@ -27,8 +27,9 @@ Blockly.JavaScript['TCS_color_config'] = function(block) {
   var dropdown_pinSDA = block.getFieldValue('pin_SDA');
   var dropdown_pinSCL = block.getFieldValue('pin_SCL');
   var code = `
-              #SETUP  Wire1.setSDA(${dropdown_pinSDA});Wire1.setSCL(${dropdown_pinSCL});if (tcsB.begin(0x29,&Wire1)) {Serial.println("Found sensor");} #END `;
-              // (Read_Color_TCS(${dropdown_pin}))`;
+    #SETUP Wire1.setSDA(${dropdown_pinSDA});Wire1.setSCL(${dropdown_pinSCL});if (tcsB.begin(0x29,&Wire1)) {Serial.println("Found sensor");} #END
+    #LOOP1_CODE TCS_R = Read_Color_TCS_B_Raw(0);TCS_G = Read_Color_TCS_B_Raw(1);TCS_B = Read_Color_TCS_B_Raw(2);TCS_T = Read_Color_TCS_B_Raw(3);TCS_L = Read_Color_TCS_B_Raw(4); #END
+  `;
   return code;
 };
 

@@ -860,5 +860,16 @@ module.exports = function (Blockly) {
     }
   };
 
+  Blockly.Blocks['show_reset_reason'] = {
+    init: function () {
+      this.appendDummyInput()
+        .appendField("Show Reset Reason on Display");
+      this.setPreviousStatement(true, null);
+      this.setNextStatement(true, null);
+      this.setColour(65);
+      this.setTooltip("Show reset reason on TFT display");
+      this.setHelpUrl("");
+    }
+  };
 
 }
