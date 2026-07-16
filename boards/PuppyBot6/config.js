@@ -10,7 +10,7 @@ module.exports = {
   download_url:
     "https://woottinan.github.io/kbide-board-repo/boards/PuppyBot6/PuppyBot6.zip",
   image: "/static/cover.png",
-  version: "3.5.4",
+  version: "3.5.5",
   recommended: "ilovekbide",
   order: 2,
   fqbn: "rp2040:rp2040:puppybot6",

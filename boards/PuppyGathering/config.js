@@ -10,7 +10,7 @@ module.exports = {
   download_url:
     "https://princebot-kbide.sgp1.cdn.digitaloceanspaces.com/boards/PuppyGathering/PuppyGathering.zip",
   image: "/static/cover.png",
-  version: "1.0.4",
+  version: "1.0.5",
   recommended: "ilovekbide",
   order: 15,
   fqbn: "rp2040:rp2040:puppybot6",

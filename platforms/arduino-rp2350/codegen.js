@@ -46,9 +46,9 @@ module.exports = {
     createCodeContext : function(rawCode,config,plugins)
     {
         let source_code = rawCode;
-        let finds = ["#EXTINC","#VARIABLE","#FUNCTION","#LOOP_EXT_CODE","#SETUP","#BLOCKSETUP"];
+        let finds = ["#EXTINC","#VARIABLE","#FUNCTION","#LOOP_EXT_CODE","#SETUP","#BLOCKSETUP","#LOOP1_CODE"];
         let preinit = {
-          "#EXTINC" : [],"#VARIABLE" : [],"#FUNCTION" : [],"#LOOP_EXT_CODE" : [],"#SETUP" : [],"#BLOCKSETUP" : []
+          "#EXTINC" : [],"#VARIABLE" : [],"#FUNCTION" : [],"#LOOP_EXT_CODE" : [],"#SETUP" : [],"#BLOCKSETUP" : [],"#LOOP1_CODE" : []
         };
         let pluginInfo = G.plugin.pluginInfo;
         let plugins_includes_switch = [];
@@ -87,6 +87,7 @@ module.exports = {
           BLOCKSETUP : res.res["#BLOCKSETUP"].join('\n'),
           LOOP_CODE : source_code,
           LOOP_EXT_CODE : res.res["#LOOP_EXT_CODE"].join('\n'),
+          LOOP1_CODE : res.res["#LOOP1_CODE"].join('\n'),
           plugins_includes_switch : plugins_includes_switch,
           plugins_sources : plugins_sources,
         }

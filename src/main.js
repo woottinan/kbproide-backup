@@ -318,16 +318,43 @@ try {
   if (global.config.file && (await checkFileExists(global.config.file))) {
     let targetFile = global.config.file;
     if (targetFile.endsWith(".bly")) {
-      let contentFile = await fs.readFile(targetFile, "utf8");
-      Vue.prototype.$global.editor.blockCode =
-        util.b64DecodeUnicode(contentFile);
+      // Try localStorage first (has unsaved edits from last session)
+      let restored = false;
+      try {
+        const raw = localStorage.getItem("editor.blockCode");
+        if (raw) {
+          const saved = JSON.parse(raw);
+          if (saved && typeof saved === "string" && /<block[\s>]/.test(saved)) {
+            Vue.prototype.$global.editor.blockCode = saved;
+            restored = true;
+          }
+        }
+      } catch (_) {}
+      // Fall back to the file if localStorage was empty
+      if (!restored) {
+        let contentFile = await fs.readFile(targetFile, "utf8");
+        Vue.prototype.$global.editor.blockCode =
+          util.b64DecodeUnicode(contentFile);
+      }
     } else if (global.config.file.endsWith(".ino")) {
       Vue.prototype.$global.editor.sourceCode = await fs.readFile(
         targetFile,
         "utf8"
       );
     }
+  } else {
+    // No file argument — restore from localStorage
+    try {
+      const raw = localStorage.getItem("editor.blockCode");
+      if (raw) {
+        const saved = JSON.parse(raw);
+        if (saved && typeof saved === "string" && /<block[\s>]/.test(saved)) {
+          Vue.prototype.$global.editor.blockCode = saved;
+        }
+      }
+    } catch (_) {}
   }
+
   if (global.config.persistence === "false") {
     document.title +=
       " << Example Mode :: this mode will not save persistence data >>";

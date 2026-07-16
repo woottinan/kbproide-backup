@@ -4,6 +4,19 @@
 module.exports = function(Blockly){
   'use strict';
 
+Blockly.Blocks['picomini_board_version'] = {
+  init: function() {
+    this.appendDummyInput()
+      .appendField("PicoMini Board Version")
+      .appendField(new Blockly.FieldDropdown([["New", "new"], ["Old", "old"]]), "version");
+    this.setPreviousStatement(true, null);
+    this.setNextStatement(true, null);
+    this.setColour(180);
+    this.setTooltip("เลือกเวอร์ชั่นของบอร์ด PicoMini — New: motor2A=10, motor2B=8 / Old: motor2A=8, motor2B=10");
+    this.setHelpUrl("");
+  }
+};
+
 Blockly.Blocks['NKP_motor'] = {
   init: function() {
     this.appendDummyInput()

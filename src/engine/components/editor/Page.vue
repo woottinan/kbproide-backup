@@ -2516,39 +2516,10 @@ export default {
     this._boundBeforeUnload = this.onBeforeUnloadHandler.bind(this);
     window.addEventListener("beforeunload", this._boundBeforeUnload);
 
-    this._blockCodeAutoSaveTimer = setInterval(() => {
-      try {
-        if (
-          this.$global &&
-          this.$global.editor &&
-          this.$global.editor.mode < 3 &&
-          this.$global.editor.blockCode
-        ) {
-          localStorage.setItem(
-            "editor.blockCode",
-            JSON.stringify(this.$global.editor.blockCode)
-          );
-        }
-      } catch (e) {
-        if (e && e.name === "QuotaExceededError") {
-          if (this.$global && this.$global.ui && this.$global.ui.snackbar) {
-            this.$global.ui.snackbar(
-              "พื้นที่จัดเก็บเต็ม — บันทึกอัตโนมัติล้มเหลว กรุณาบันทึกไฟล์เพื่อป้องกันข้อมูลสูญหาย",
-              "error"
-            );
-          }
-          console.error("[autoSaveTimer] QuotaExceededError:", e);
-        }
-      }
-    }, 30000);
   },
 
   beforeDestroy() {
     try {
-      if (this._blockCodeAutoSaveTimer) {
-        clearInterval(this._blockCodeAutoSaveTimer);
-        this._blockCodeAutoSaveTimer = null;
-      }
     } catch (_) {}
     try {
       if (this.__sessionTimer) {
@@ -8178,8 +8149,7 @@ export default {
             this.$global.editor.blockCode) ||
           "";
         var isEmptyDefault =
-          rawBlockXml ===
-          '<xml xmlns="http://www.w3.org/1999/xhtml"><variables></variables></xml>';
+          !rawBlockXml || !/<block[\s>]/.test(rawBlockXml);
         var hasRestoredMutatorColors = false;
 
         if (rawBlockXml && !isEmptyDefault) {
@@ -14918,6 +14888,10 @@ body.kbide-dark-page:has(.setup-board-dialog.v-dialog__content--active)
 
 .kbide-dark-page .v-dialog .compile-dialog-card .compile-dialog-body .v-stepper__label {
   color: #c0d0e8 !important;
+}
+
+.kbide-dark-page .v-dialog .compile-dialog-card .compile-dialog-body .v-stepper__label small {
+  color: #8aafd4 !important;
 }
 
 .kbide-dark-page .v-dialog .compile-dialog-card .compile-dialog-body .v-stepper__content,

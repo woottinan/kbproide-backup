@@ -1,9 +1,9 @@
 #include <Arduino.h>
 
-#define motor1A  21 
-#define motor1B  20 
-#define motor2A  10  
-#define motor2B   8 
+int motor1A = 21;
+int motor1B = 20;
+int motor2A = 10;
+int motor2B = 8;
 
 const int MOTOR_PWM_FREQ = 2000;
 const int MOTOR_PWM_RES  = 8;

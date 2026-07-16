@@ -575,8 +575,7 @@ module.exports = {
             //icon: "/static/icons/icons8_workflow_128px.png",
             icon: `file:///${dirIcon}/static/motor.png`,
             blocks : [
-
-                
+                'picomini_board_version',
                 { 
                     xml : 
                     `<block type="NKP_servo">

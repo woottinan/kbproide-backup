@@ -985,7 +985,7 @@ function compile(rawCode, boardName, config, cb) {
     addSourcesFromDir(path.join(librariesDir, "Wire", "src"));
     // gather user includes to decide which libraries to compile
     const FORCE_ALL_LIBS = String(process.env.KBIDE_FORCE_ALL_LIBS || "").trim() === "1";
-    const ALWAYS_LIBS = new Set(["Adafruit_BusIO", "Adafruit_UnifiedSensor", "Wire"]);
+    const ALWAYS_LIBS = new Set(["Adafruit_BusIO", "Adafruit_UnifiedSensor", "Wire", "Network", "NetworkClientSecure", "WiFi", "WiFiClientSecure"]);
     const libraryMatches = (libRoot) => {
       if (FORCE_ALL_LIBS) return true;
       try {
@@ -994,7 +994,7 @@ function compile(rawCode, boardName, config, cb) {
         const files = engine.util.walk(srcDir);
         for (let i = 0; i < files.length; i++) {
           const f = files[i];
-          if (!/\\.(h|hpp)$/i.test(f)) continue;
+          if (!/\.(h|hpp)$/i.test(f)) continue;
           const base = path.basename(f);
           if (includeHeaders.has(base)) return true;
         }

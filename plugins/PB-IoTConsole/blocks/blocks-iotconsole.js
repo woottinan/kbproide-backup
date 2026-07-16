@@ -10,7 +10,7 @@ Blockly.Blocks['sfmqtt_setup'] = {
       previousStatement: null,
       nextStatement: null,
       colour: '#23c08c',
-      tooltip: 'Connect WiFi and MQTT — place in Setup',
+      tooltip: 'เชื่อมต่อ WiFi และ MQTT broker ของ IoTConsole\n• ใส่ชื่อ WiFi, รหัสผ่าน และ Token จาก dashboard\n• ต้องวางใน Setup เสมอ\n• Token หาได้จากหน้า IoTConsole dashboard',
       helpUrl: ''
     });
   }
@@ -23,7 +23,7 @@ Blockly.Blocks['sfmqtt_run'] = {
       previousStatement: null,
       nextStatement: null,
       colour: '#23c08c',
-      tooltip: 'Keep MQTT connection alive — place in Loop',
+      tooltip: 'รักษาการเชื่อมต่อ MQTT ให้คงอยู่\n• ต้องวางใน Loop เสมอ\n• ถ้าขาดบล็อกนี้ บอร์ดจะขาดการเชื่อมต่อจาก dashboard',
       helpUrl: ''
     });
   }
@@ -40,7 +40,7 @@ Blockly.Blocks['sfmqtt_publish_kv_stmt'] = {
       previousStatement: null,
       nextStatement: null,
       colour: '#23c08c',
-      tooltip: 'Send a key-value pair to the dashboard',
+      tooltip: 'ส่งค่าขึ้น dashboard ในรูปแบบ key-value\n• key คือชื่อ field ใน dashboard เช่น "temp", "humidity"\n• value คือค่าตัวเลขหรือข้อความที่ต้องการส่ง\n• ใช้ใน Loop พร้อม delay เพื่อควบคุมความถี่การส่ง',
       helpUrl: ''
     });
   }
@@ -57,7 +57,7 @@ Blockly.Blocks['sfmqtt_publish_vpin_stmt'] = {
       previousStatement: null,
       nextStatement: null,
       colour: '#23c08c',
-      tooltip: 'Send a value to the dashboard',
+      tooltip: 'ส่งค่าไปแสดงบน dashboard ผ่าน Virtual Pin\n• V0-V31 ตรงกับ Widget บน dashboard\n• ใช้ใน Loop พร้อม delay เพื่อควบคุมความถี่การส่ง\n• เหมาะสำหรับส่งค่าเซนเซอร์ เช่น อุณหภูมิ, ความชื้น',
       helpUrl: ''
     });
   }
@@ -72,7 +72,7 @@ Blockly.Blocks['sfmqtt_get_vpin'] = {
       ],
       output: 'Number',
       colour: '#23c08c',
-      tooltip: 'Read the latest value received from IoT dashboard on this V pin',
+      tooltip: 'อ่านค่าล่าสุดที่รับมาจาก dashboard บน Virtual Pin นี้ (Polling)\n• คืนค่าล่าสุดที่ dashboard ส่งมา แม้ไม่มีการส่งใหม่\n• ใช้ใน Loop เพื่ออ่านค่าซ้ำๆ\n• ต่างจากบล็อก event — บล็อกนี้ทำงานทุก loop ไม่ว่าจะมีข้อมูลใหม่หรือไม่',
       helpUrl: ''
     });
   }
@@ -84,7 +84,7 @@ Blockly.Blocks['sfmqtt_received_number'] = {
       message0: 'IoTConsole get received number data',
       output: 'Number',
       colour: '#23c08c',
-      tooltip: 'The received value as float/number (use inside on Virtual Pin block)',
+      tooltip: 'ดึงค่าตัวเลขที่เพิ่งได้รับมาจาก dashboard\n• ใช้ได้เฉพาะภายในบล็อก "on Virtual Pin received" เท่านั้น\n• คืนค่าเป็น float/double\n• ถ้าใช้นอกบล็อก event จะได้ค่า 0',
       helpUrl: ''
     });
   }
@@ -96,7 +96,7 @@ Blockly.Blocks['sfmqtt_received_text'] = {
       message0: 'IoTConsole get received text data',
       output: 'String',
       colour: '#23c08c',
-      tooltip: 'The received value as text/string (use inside on Virtual Pin block)',
+      tooltip: 'ดึงค่าข้อความที่เพิ่งได้รับมาจาก dashboard\n• ใช้ได้เฉพาะภายในบล็อก "on Virtual Pin received" หรือ "on command received"\n• คืนค่าเป็น String\n• เหมาะสำหรับรับคำสั่งข้อความ เช่น "ON", "OFF"',
       helpUrl: ''
     });
   }
@@ -111,7 +111,7 @@ Blockly.Blocks['sfmqtt_on_command'] = {
         { type: 'input_statement', name: 'callback' }
       ],
       colour: '#23c08c',
-      tooltip: 'Runs when any command is received from the dashboard',
+      tooltip: 'ทำงานทันทีเมื่อได้รับคำสั่งใดๆ จาก dashboard (Event)\n• วางบน workspace โดยตรง ไม่ต้องอยู่ใน Setup/Loop\n• ใช้ "get received text" ภายในบล็อกนี้เพื่ออ่านคำสั่ง\n• ทำงานแบบ event — ตอบสนองทันทีที่ได้รับข้อมูล',
       helpUrl: ''
     });
   }
@@ -129,7 +129,7 @@ Blockly.Blocks['sfmqtt_on_vpin_received'] = {
         { type: 'input_statement', name: 'callback' }
       ],
       colour: '#23c08c',
-      tooltip: 'Runs when data is received on this V pin from the dashboard',
+      tooltip: 'ทำงานทันทีเมื่อ dashboard ส่งค่ามาที่ Virtual Pin นี้ (Event)\n• วางบน workspace โดยตรง ไม่ต้องอยู่ใน Setup/Loop\n• ใช้ "get received number" ภายในบล็อกนี้เพื่ออ่านค่า\n• ต่างจาก get V pin — บล็อกนี้ทำงานเฉพาะตอนมีข้อมูลใหม่เท่านั้น',
       helpUrl: ''
     });
   }
@@ -141,7 +141,7 @@ Blockly.Blocks['sfmqtt_connected'] = {
       message0: 'IoTConsole MQTT connected',
       output: ['Number', 'Boolean'],
       colour: '#23c08c',
-      tooltip: 'Returns 1 when MQTT is connected',
+      tooltip: 'ตรวจสอบสถานะการเชื่อมต่อ MQTT\n• คืนค่า 1 (true) เมื่อเชื่อมต่อ dashboard สำเร็จ\n• คืนค่า 0 (false) เมื่อยังไม่ได้เชื่อมต่อหรือขาดการเชื่อมต่อ\n• ใช้ใน if เพื่อตรวจสอบก่อนส่งข้อมูล',
       helpUrl: ''
     });
   }

@@ -1,5 +1,13 @@
 module.exports = function(Blockly) {
 
+  Blockly.JavaScript['picomini_board_version'] = function(block) {
+    var version = block.getFieldValue('version');
+    if (version === 'old') {
+      return '#BOARD_CONFIG motor2A = 8; motor2B = 10; #END\n';
+    }
+    return '';
+  };
+
   Blockly.JavaScript['NKP_motor'] = function(block) {
     var dropdown_ch = block.getFieldValue('ch');
     var dropdown_dir = block.getFieldValue('dir');

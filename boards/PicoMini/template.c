@@ -14,6 +14,7 @@ void setup()
 {
   pinMode(7,OUTPUT);
   digitalWrite(7, HIGH);
+  ${BOARD_CONFIG}
   PicoMini();
   Serial.begin(115200);
 

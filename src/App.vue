@@ -1713,6 +1713,10 @@ body.kbide-dark-page .compile-dialog-stepper .v-stepper__step--complete .v-stepp
   color: #c0d0e8 !important;
 }
 
+body.kbide-dark-page .compile-dialog-stepper .v-stepper__label small {
+  color: #8aafd4 !important;
+}
+
 body.kbide-dark-page .compile-dialog-stepper .v-stepper__content {
   color: #8aafd4 !important;
   border-left-color: rgba(87, 117, 161, 0.3) !important;
