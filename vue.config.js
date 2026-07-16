@@ -22,7 +22,7 @@ const BOARD_SETS = {
   full:    null,
   esp32:   ["NKP_ONE","NKP_V2","NKP_WIFI","ESPRobotV2","Rapbit32","RapbitPro","kidbright","kidbright-arduino","PicoMini","LineSonic","arduino-uno","arduino-nano","arduino-mega"],
   esp32c3: ["PicoMini","arduino-uno","arduino-nano","arduino-mega"],
-  pico:    ["GenieBot","GenieBotV2","PuppyBot","PuppyBot6","TitanBot","MiniPuppy","PuppyGathering"],
+  pico:    ["GenieBot","GenieBotV2","PuppyBot","PuppyBot6","PuppyBot6-New","TitanBot","MiniPuppy","PuppyGathering"],
 };
 
 function buildExtraResources() {
@@ -102,6 +102,7 @@ module.exports = {
         appId: "com.makerasia.ide",
         "mac": {
           "category": "public.app-category.productivity",
+          "target": ["dmg"],
         },
         "dmg": {},
         "copyright": "Copyright © 2019 MakerAsia Co.,Ltd",
@@ -117,6 +118,7 @@ module.exports = {
           "oneClick" : false,
           "perMachine" : false,
           "allowElevation" : false,
+          "include" : "build/installer.nsh"
         }
         // options placed here will be merged with default configuration and passed to electron-builder
       },
